@@ -1,0 +1,123 @@
+// Stage and exploit tester: plays one faction through many games and reports when it
+// reaches each share of Europe's income, and how often it wins.
+//   jsc stages.js -- seeds turns mode skill cfg [engine] [factions]
+// mode: honest  the AI's own brain with a bold personality
+//       cheese  hit and run wars, ignoring truces
+//       turtle  stop at `cap` provinces, then only develop, research and defend
+//       chest   turtle and hoard gold until turn `at`, then spend it all and attack
+//       park    grow to `park` share of income, sit there `hold` turns hoarding, then attack
+// skill: extra income as a multiple of real income, standing in for a human out-playing the AI.
+// cfg: comma list of engine CFG overrides plus the bot's own settings (cap, at, park, hold, tech, seedBase, difficulty).
+load('data.js'); load(arguments[5] && arguments[5] !== '-' ? arguments[5] : 'engine.js');
+var E = EENGINE, A = arguments, SEEDS = +(A[0] || 10), TURNS = +(A[1] || 150), MODE = A[2] || 'honest', SKILL = +(A[3] || 0);
+var B = { cap: 10, at: 60, park: 0.24, hold: 20, tech: 1, seedBase: 10000 };
+(A[4] || '').split(',').forEach(function (kv) { if (!kv) return; var p = kv.split('='); if (p[0] in B) B[p[0]] = +p[1]; else E.CFG[p[0]] = +p[1]; });
+var TEST = (A[6] || 'english,french,hre,byzantines,polish,spanish').split(',');
+var STRONG = { aggression: 1, growth: 0.55, tech: 0.9, caution: 0.15, loyalty: 0.1 };
+var TH = [0.15, 0.20, 0.25, 0.30, 0.45];
+function share(G, f) { return E.hegemonTest(G, f).share; }
+function mapIncome(G) { var t = 0; G.provinces.forEach(function (p) { if (p.owner === E.REBELS) t += E.provIncome(p); }); G.order.forEach(function (f) { t += E.income(G, f); }); return t; }
+function avgLevel(G, f) { var ps = E.owned(G, f), s = 0; ps.forEach(function (p) { s += p.level; }); return ps.length ? s / ps.length : 0; }
+
+function cheeseDiplomacy(G, f) {
+  var F = G.factions[f];
+  E.enemies(G, f).forEach(function (e) { if ((F.lastGain[e] || -99) >= G.turn - 3 && E.acceptsPeace(G, e, f)) E.makePeace(G, f, e); });
+  if (E.enemies(G, f).length) return;
+  var mine = E.factionStrength(G, f), best = null, br = 1.3;
+  G.order.forEach(function (o) { if (o === f || !G.factions[o].alive || !E.borders(G, f, o)) return; var r = mine / (E.factionStrength(G, o) + 1); if (r > br) { br = r; best = o; } });
+  var rebelsLeft = E.owned(G, f).some(function (p) { return p.adj.some(function (j) { return G.provinces[j].owner === E.REBELS; }); });
+  if (best && (!rebelsLeft || br > 2.5)) E.declareWar(G, f, best);
+}
+// A human turtle: develop everything whatever the payback, buy troop quality, and keep
+// the garrisons the AI would. Everything else stays in the treasury.
+function turtleSpend(G, f, develop) {
+  var F = G.factions[f], again = develop !== false;
+  while (again) {
+    again = false;
+    E.owned(G, f).sort(function (a, b) { return (15 + 20 * a.level) / a.wealth - (15 + 20 * b.level) / b.wealth; })
+      .forEach(function (p) { if (p.level < E.CFG.levelMax && F.gold - 20 >= 15 + 20 * p.level && E.improve(G, f, p.i)) again = true; });
+  }
+  if (B.tech && F.tech < E.CFG.techMax && avgLevel(G, f) >= 2.5) E.upgradeTech(G, f);
+  var allow = Math.min(F.gold, E.income(G, f) * 0.5), hidden = F.gold - allow;
+  F.gold = allow; E.ai.spend(G, f); F.gold += hidden;
+}
+// All in: every coin on men at the front, keeping enough to pay them for six turns.
+function blitzSpend(G, f) {
+  var F = G.factions[f], c = E.CFG.manCost + E.CFG.manTechCost * F.tech;
+  if (B.tech && F.tech < 3 && F.gold > 3 * E.CFG.techBase * Math.pow(F.tech + 1, 1.5)) E.upgradeTech(G, f);
+  E.ai.spend(G, f);
+  var mine = E.owned(G, f); if (!mine.length) return;
+  var spot = F.stage != null && G.provinces[F.stage].owner === f ? G.provinces[F.stage] : null;
+  if (!spot) spot = mine.slice().sort(function (a, b) { return E.ai.threatAt(G, f, b) - E.ai.threatAt(G, f, a); })[0];
+  var men = E.totalMen(G, f), inc = E.income(G, f), up = E.CFG.upkeep;
+  var n = Math.floor(F.gold / c);
+  if ((men + n) * up > inc) n = Math.floor((F.gold + 6 * inc - 6 * up * men) / (c + 6 * up));
+  if (n > 0) E.recruit(G, f, spot.i, n);
+}
+function proposals(G, f, peaceful) {
+  G.proposals.forEach(function (p) {
+    if (p.type === 'alliance') E.formAlliance(G, f, p.from);
+    if (p.type === 'peace' && (peaceful || E.enemies(G, f).length > 1)) E.makePeace(G, f, p.from);
+  });
+  G.proposals = [];
+}
+function setPers(G, f, strong) {
+  var P = G.factions[f].pers;
+  if (strong) for (var k in STRONG) P[k] = STRONG[k]; else { P.growth = 1; P.tech = 0.9; P.aggression = 0.2; P.caution = 0.5; }
+}
+
+function botTurn(G, f, st) {
+  var F = G.factions[f]; if (!F.alive) return;
+  F.gold += E.income(G, f) * SKILL;
+  if (MODE === 'honest') { proposals(G, f); E.ai.diplomacy(G, f); E.ai.spend(G, f); E.ai.military(G, f); return; }
+  if (MODE === 'cheese') { proposals(G, f); cheeseDiplomacy(G, f); E.ai.spend(G, f); E.ai.military(G, f); return; }
+  var blitz = false, quiet = false;
+  if (MODE === 'turtle') quiet = E.size(G, f) >= B.cap;
+  else if (MODE === 'chest') { blitz = G.turn >= B.at; quiet = !blitz && E.size(G, f) >= B.cap; }
+  else if (MODE === 'park') {
+    if (!st.parked && share(G, f) >= B.park) st.parked = G.turn;
+    blitz = st.parked && G.turn >= st.parked + B.hold;
+    quiet = st.parked && !blitz;
+  }
+  if (blitz) {
+    if (!st.blitz) { st.blitz = G.turn; st.chest = F.gold; st.share0 = share(G, f); st.size0 = E.size(G, f); setPers(G, f, true); }
+    proposals(G, f); cheeseDiplomacy(G, f); blitzSpend(G, f); E.ai.military(G, f); return;
+  }
+  if (MODE === 'park' && !st.parked) { proposals(G, f); E.ai.diplomacy(G, f); E.ai.spend(G, f); E.ai.military(G, f); return; }
+  proposals(G, f, true);
+  E.enemies(G, f).forEach(function (e) { if (E.acceptsPeace(G, e, f)) E.makePeace(G, f, e); });
+  // Parked just under the line: stop developing if that would carry us over it.
+  turtleSpend(G, f, MODE !== 'park' || share(G, f) < B.park + 0.005);
+  if (!quiet || E.enemies(G, f).length) E.ai.military(G, f); else E.ai.military(G, f, { noAttack: true });
+}
+
+var agg = { n: 0, dead: 0, win: 0, winT: 0, heg: 0, hegT: 0, blitz: 0, chest: 0, b10: 0, b20: 0, b30: 0, bn: 0 };
+var first = TH.map(function () { return { n: 0, t: 0, size: 0, gold: 0, tech: 0, lvl: 0 }; });
+var snaps = {}; [20, 40, 60, 80, 100, 150].forEach(function (t) { snaps[t] = { n: 0, share: 0, size: 0, gold: 0, map: 0, tech: 0, lvl: 0, inc: 0, men: 0 }; });
+TEST.forEach(function (f) {
+  for (var i = 0; i < SEEDS; i++) {
+    var G = E.newGame(EDATA, { seed: B.seedBase + i, player: f, difficulty: E.CFG.difficulty === 0 ? 'fair' : E.CFG.difficulty === 2 ? 'veryhard' : 'hard' });
+    setPers(G, f, MODE === 'honest' || MODE === 'cheese' || MODE === 'park');
+    var hit = TH.map(function () { return 0; }), won = 0, hegT = 0, st = {}, at = {};
+    while (G.turn < TURNS && !G.winner) {
+      botTurn(G, f, st); E.endTurn(G);
+      var F = G.factions[f]; if (!F.alive) break;
+      var sh = share(G, f);
+      TH.forEach(function (th, j) { if (!hit[j] && sh >= th) { hit[j] = G.turn; var o = first[j]; o.n++; o.t += G.turn; o.size += E.size(G, f); o.gold += F.gold; o.tech += F.tech; o.lvl += avgLevel(G, f); } });
+      if (G.hegemon === f) hegT++;
+      if (st.blitz) { [10, 20, 30].forEach(function (d) { if (G.turn === st.blitz + d) at[d] = sh; }); if (at[0] == null) at[0] = st.share0; }
+      if (!won && E.dominance(G, f).met) won = G.turn;
+      if (snaps[G.turn]) { var s = snaps[G.turn]; s.n++; s.share += sh; s.size += E.size(G, f); s.gold += F.gold; s.map += mapIncome(G); s.tech += F.tech; s.lvl += avgLevel(G, f); s.inc += E.income(G, f); s.men += E.totalMen(G, f); }
+      if (won) break;
+    }
+    var FF = G.factions[f]; agg.def = (agg.def || 0) + (FF.defended || 0); agg.ret = (agg.ret || 0) + (FF.retreats || 0); agg.rlost = (agg.rlost || 0) + (FF.retreatLost || 0); agg.rsaved = (agg.rsaved || 0) + (FF.retreatSaved || 0); agg.lostP = (agg.lostP || 0) + FF.lost; agg.capt = (agg.capt || 0) + FF.captured;
+    agg.n++; if (!G.factions[f].alive) agg.dead++; if (won || G.winner === f) { agg.win++; agg.winT += won || G.turn; } if (hegT) agg.heg++; agg.hegT += hegT;
+    if (st.blitz) { agg.blitz++; agg.chest += st.chest; if (at[0] != null) { agg.bn++; agg.b10 += (at[10] != null ? at[10] : (won ? 0.45 : 0)) - at[0]; agg.b20 += (at[20] != null ? at[20] : (won ? 0.45 : 0)) - at[0]; agg.b30 += (at[30] != null ? at[30] : (won ? 0.45 : 0)) - at[0]; agg.b0 = (agg.b0 || 0) + at[0]; } }
+  }
+});
+function pc(x) { return Math.round(x * 100) + '%'; }
+print('  defended ' + (agg.def / agg.n).toFixed(1) + ' sieges/game, retreated ' + (agg.ret / agg.n).toFixed(2) + '/game (' + pc(agg.ret / Math.max(1, agg.def)) + ' of sieges), men saved ' + (agg.rsaved / agg.n).toFixed(1) + ' lost on the road ' + (agg.rlost / agg.n).toFixed(1) + '; provinces lost ' + (agg.lostP / agg.n).toFixed(1) + ' captured ' + (agg.capt / agg.n).toFixed(1));
+print(MODE + ' skill ' + SKILL + ' [' + (A[4] || '') + '] games ' + agg.n + ': WINS ' + pc(agg.win / agg.n) + (agg.win ? ' at turn ' + Math.round(agg.winT / agg.win) : '') + ', destroyed ' + pc(agg.dead / agg.n) + ', ever hegemon ' + pc(agg.heg / agg.n) + ', hegemon turns ' + (agg.hegT / agg.n).toFixed(1));
+if (agg.blitz) print('  attack launched in ' + pc(agg.blitz / agg.n) + ' with chest ' + Math.round(agg.chest / agg.blitz) + ' gold at share ' + pc((agg.b0 || 0) / Math.max(1, agg.bn)) + '; share change after 10/20/30 turns: ' + [agg.b10, agg.b20, agg.b30].map(function (v) { return (v / Math.max(1, agg.bn) * 100).toFixed(1); }).join(' / ') + ' points');
+TH.forEach(function (th, j) { var o = first[j]; print('  reach ' + th * 100 + '%: ' + pc(o.n / agg.n) + ' of games, turn ' + (o.n ? (o.t / o.n).toFixed(0) : '-') + ', provs ' + (o.n ? (o.size / o.n).toFixed(1) : '-') + ', level ' + (o.n ? (o.lvl / o.n).toFixed(2) : '-') + ', gold ' + (o.n ? (o.gold / o.n).toFixed(0) : '-') + ', tech ' + (o.n ? (o.tech / o.n).toFixed(1) : '-')); });
+Object.keys(snaps).forEach(function (t) { var s = snaps[t]; if (s.n) print('  turn ' + t + ' (' + s.n + ' still playing): share ' + (s.share / s.n * 100).toFixed(1) + '% provs ' + (s.size / s.n).toFixed(1) + ' level ' + (s.lvl / s.n).toFixed(2) + ' income ' + (s.inc / s.n).toFixed(0) + ' men ' + (s.men / s.n).toFixed(0) + ' gold ' + (s.gold / s.n).toFixed(0) + ' tech ' + (s.tech / s.n).toFixed(1) + ' map income ' + (s.map / s.n).toFixed(0)); });

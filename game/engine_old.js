@@ -1,0 +1,893 @@
+// Europe - Domination: game rules, diplomacy and computer opponents.
+// Pure logic with no DOM access, so it runs in the browser and headless.
+
+var EENGINE = (function () {
+  var CFG = {
+    upkeep: 0.25,         // gold per man per turn
+    manCost: 4,           // gold per man at quality 0
+    manTechCost: 1.5,     // extra gold per man per quality level
+    levelMax: 5,          // province economy levels
+    techMax: 5,           // unit quality levels
+    qualityBonus: 0.35,   // strength per quality level
+    defenceBonus: 1.2,    // defenders fight from walls
+    battlePower: 2.2,     // how sharply bigger armies win
+    winnerLoss: 0.55,     // scales the winner's casualties
+    improveBase: 15,
+    improvePerLevel: 20,
+    techBase: 45,
+    growthWindow: 8,      // turns over which expansion is measured
+    truceTurns: 15,
+    maxAllies: 3,
+    // Brakes on runaway empires (see bot.js for the experiments behind them).
+    sprawl: 0.02,         // income lost per province beyond sprawlFree
+    sprawlFree: 10,
+    unrestTurns: 6,       // newly taken provinces pay half and may revolt
+    revoltChance: 0.12,
+    playerFear: 1.4,      // the courts of Europe watch a human ruler more warily
+    oathTurns: 20,        // how long breaking a truce or alliance stays in memory
+    // Computer aggression.
+    attackOdds: 0.70,     // win chance needed to attack, minus 0.25 x aggression
+    warRatio: 1.5,        // strength edge needed to start a war, minus 0.6 x aggression
+    warEagerness: 0.18,
+    armyShare: 0.7,       // share of income the AI will spend on upkeep
+    playerTarget: 1.3,
+    // Early victory: from victory.js, a lead this big was never lost.
+    victoryShare: 0.45,   // share of the whole map's income
+    victoryRatio: 2       // times the size of the next biggest power
+  };
+
+  var REBELS = 'rebels';
+
+  // ---------- helpers ----------
+  // Seeded RNG whose state lives on G, so a saved game carries on exactly.
+  function makeRand(G) {
+    return function () {
+      var s = G.rs = (G.rs | 0) + 0x6D2B79F5 | 0;
+      var t = Math.imul(s ^ s >>> 15, 1 | s);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  function pairKey(a, b) { return a < b ? a + '|' + b : b + '|' + a; }
+  function shuffle(G, arr) {
+    for (var i = arr.length - 1; i > 0; i--) {
+      var j = Math.floor(G.rand() * (i + 1)); var t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+    }
+    return arr;
+  }
+
+  // ---------- setup ----------
+  function newGame(data, opts) {
+    opts = opts || {};
+    var seed = opts.seed != null ? opts.seed : Math.floor(Math.random() * 1e9);
+    var G = {
+      seed: seed, rs: seed | 0, turn: 0, cfg: CFG, orders: [], reports: [],
+      provinces: [], byId: {}, factions: {}, order: [],
+      rel: {}, base: {}, wars: {}, alliances: {}, truces: {},
+      log: [], history: [], winner: null, player: opts.player || null,
+      proposals: []
+    };
+    G.rand = makeRand(G);
+    data.provinces.forEach(function (p, i) {
+      var prov = { i: i, id: p[0], name: p[1], x: p[2], y: p[3], wealth: p[4], level: 1,
+        owner: REBELS, men: 0, q: 0, fresh: 0, adj: [], sea: {} };
+      G.provinces.push(prov); G.byId[prov.id] = prov;
+    });
+    function link(list, sea) {
+      list.forEach(function (e) {
+        var ab = e.split('-'), a = G.byId[ab[0]], b = G.byId[ab[1]];
+        if (!a || !b) throw new Error('Unknown province in border ' + e);
+        if (a.adj.indexOf(b.i) < 0) { a.adj.push(b.i); b.adj.push(a.i); }
+        if (sea) { a.sea[b.i] = true; b.sea[a.i] = true; }
+      });
+    }
+    link(data.land, false); link(data.sea, true);
+
+    data.factions.forEach(function (f) {
+      G.factions[f[0]] = { id: f[0], name: f[1], color: f[2], pers: f[3], gold: 60, tech: f[3].startTech || 0,
+        alive: true, isPlayer: f[0] === G.player, captured: 0, lost: 0, battlesWon: 0, battlesLost: 0,
+        peakSize: 0, lastGain: {}, lastLoss: {} };
+      G.order.push(f[0]);
+    });
+    G.order.forEach(function (a) {
+      G.rel[a] = {}; G.base[a] = {};
+      G.order.forEach(function (b) { if (a !== b) { G.rel[a][b] = 0; G.base[a][b] = 0; } });
+    });
+    data.relations.forEach(function (r) {
+      G.rel[r[0]][r[1]] = G.rel[r[1]][r[0]] = r[2];
+      G.base[r[0]][r[1]] = G.base[r[1]][r[0]] = r[2];
+    });
+    Object.keys(data.start).forEach(function (f) {
+      data.start[f].forEach(function (pid) {
+        var F = G.factions[f];
+        var p = G.byId[pid]; p.owner = f; p.q = F.tech;
+        p.men = Math.round((4 + p.wealth / 2) * (F.pers.startMen || 1));
+      });
+    });
+    G.provinces.forEach(function (p) {
+      if (p.owner === REBELS) p.men = 2 + Math.round(p.wealth * 0.9 + G.rand() * 3);
+    });
+    recordHistory(G);
+    startTurn(G);
+    return G;
+  }
+
+  // ---------- queries ----------
+  function leaderRank(G, f) {
+    var n = size(G, f), r = 0;
+    G.order.forEach(function (o) { if (o !== f && size(G, o) > n) r++; });
+    return r;
+  }
+  function owned(G, f) { return G.provinces.filter(function (p) { return p.owner === f; }); }
+  function size(G, f) { var n = 0; G.provinces.forEach(function (p) { if (p.owner === f) n++; }); return n; }
+  function strengthOf(men, q) { return men * (1 + CFG.qualityBonus * q); }
+  function provStrength(p) { return strengthOf(p.men, p.q); }
+  function factionStrength(G, f) {
+    var s = 0; G.provinces.forEach(function (p) { if (p.owner === f) s += provStrength(p); }); return s;
+  }
+  function income(G, f) {
+    var g = 0; G.provinces.forEach(function (p) { if (p.owner === f) g += provIncome(p); }); return g * efficiency(G, f);
+  }
+  function grossIncome(G, f) { var g = 0; G.provinces.forEach(function (p) { if (p.owner === f) g += provIncome(p); }); return g; }
+  // Large realms are harder to govern: each province past sprawlFree costs a little of all income.
+  function efficiency(G, f) { return 1 / (1 + CFG.sprawl * Math.max(0, size(G, f) - CFG.sprawlFree)); }
+  function provIncome(p) { return p.wealth * (1 + 0.5 * (p.level - 1)) * (p.unrest > 0 ? 0.5 : 1); }
+  function unrestGarrison(p) { return Math.ceil(2 + p.wealth * 0.6); }
+  function totalMen(G, f) { var n = 0; G.provinces.forEach(function (p) { if (p.owner === f) n += p.men; }); return n; }
+  function upkeep(G, f) { return totalMen(G, f) * CFG.upkeep; }
+  function atWar(G, a, b) { return !!G.wars[pairKey(a, b)]; }
+  function allied(G, a, b) { return !!G.alliances[pairKey(a, b)]; }
+  function hostile(G, a, b) { return b === REBELS || a === REBELS || atWar(G, a, b); }
+  function available(p) { return Math.max(0, p.men - p.fresh); }
+  function improveCost(p) { return CFG.improveBase + CFG.improvePerLevel * p.level; }
+  function techCost(f) { return Math.round(CFG.techBase * Math.pow(f.tech + 1, 1.5)); }
+  function manCost(f) { return CFG.manCost + CFG.manTechCost * f.tech; }
+  function allies(G, f) { return G.order.filter(function (o) { return o !== f && allied(G, f, o); }); }
+  function enemies(G, f) { return G.order.filter(function (o) { return o !== f && atWar(G, f, o); }); }
+  function borders(G, a, b) {
+    return G.provinces.some(function (p) {
+      return p.owner === a && p.adj.some(function (j) { return G.provinces[j].owner === b; });
+    });
+  }
+  function winProb(att, def) {
+    if (def <= 0) return 1;
+    if (att <= 0) return 0;
+    var a = Math.pow(att, CFG.battlePower), d = Math.pow(def, CFG.battlePower);
+    return a / (a + d);
+  }
+  // Developed provinces have better walls.
+  function defenceOf(p) { return provStrength(p) * (CFG.defenceBonus + 0.08 * (p.level - 1)); }
+
+  function log(G, type, text, who, where) {
+    G.log.push({ turn: G.turn, type: type, text: text, who: who || [], where: where });
+    if (G.log.length > 4000) G.log.splice(0, 1000);
+  }
+  function fname(G, f) { return f === REBELS ? 'Rebels' : G.factions[f].name; }
+  function changeRel(G, a, b, d) { if (a !== b && G.rel[a] && G.rel[a][b] != null) G.rel[a][b] = clamp(G.rel[a][b] + d, -100, 100); }
+
+  // ---------- diplomacy actions ----------
+  function declareWar(G, a, b, opts) {
+    opts = opts || {};
+    if (a === b || atWar(G, a, b) || !G.factions[b].alive) return false;
+    var betrayal = allied(G, a, b), truce = G.truces[pairKey(a, b)] && !opts.defensive;
+    if (betrayal) {
+      delete G.alliances[pairKey(a, b)];
+      G.order.forEach(function (x) { if (x !== a) changeRel(G, x, a, -35); });
+      changeRel(G, b, a, -40);
+      G.factions[a].oath = G.turn;
+      log(G, 'betrayal', fname(G, a) + ' broke their alliance with ' + fname(G, b) + '. All of Europe trusts them less.', [a, b]);
+    } else if (truce) {
+      G.order.forEach(function (x) { if (x !== a) changeRel(G, x, a, -20); });
+      changeRel(G, b, a, -25);
+      G.factions[a].oath = G.turn;
+      log(G, 'betrayal', fname(G, a) + ' broke their truce with ' + fname(G, b) + '. All of Europe trusts them less.', [a, b]);
+    }
+    G.wars[pairKey(a, b)] = { since: G.turn, aggressor: a };
+    delete G.truces[pairKey(a, b)];
+    changeRel(G, b, a, -55);
+    changeRel(G, a, b, -20);
+    if (!opts.defensive) {
+      // Bullying a much smaller nation alarms everyone, most of all its neighbours.
+      var bully = size(G, a) > 2 * size(G, b);
+      G.order.forEach(function (x) {
+        if (x === a || x === b) return;
+        changeRel(G, x, a, -5 - (bully ? 5 : 0) - (bully && borders(G, x, b) ? 10 : 0));
+      });
+    }
+    var how = opts.defensive ? ' honoured their alliance and joined the war against ' :
+      opts.coalition ? ' joined the coalition against ' : ' declared war on ';
+    log(G, opts.coalition ? 'coalition' : 'war', fname(G, a) + how + fname(G, b) + '.', [a, b]);
+    if (!opts.noCall) callAllies(G, b, a);
+    return true;
+  }
+
+  // When a faction is attacked, its allies may join in.
+  function callAllies(G, victim, aggressor) {
+    allies(G, victim).forEach(function (c) {
+      if (c === aggressor || atWar(G, c, aggressor) || allied(G, c, aggressor)) return;
+      var F = G.factions[c];
+      if (!F.alive) return;
+      var willing = F.isPlayer ? false : G.rand() < F.pers.loyalty + (G.rel[c][aggressor] < -30 ? 0.2 : 0);
+      if (willing) declareWar(G, c, aggressor, { defensive: true, noCall: true });
+      else if (!F.isPlayer) {
+        changeRel(G, victim, c, -15);
+        log(G, 'diplo', fname(G, c) + ' ignored a call to arms from ' + fname(G, victim) + '.', [c, victim]);
+      } else {
+        G.proposals.push({ type: 'callToArms', from: victim, against: aggressor, turn: G.turn });
+      }
+    });
+  }
+
+  function makePeace(G, a, b) {
+    var k = pairKey(a, b);
+    if (!G.wars[k]) return false;
+    delete G.wars[k];
+    dropOrdersBetween(G, a, b);
+    G.truces[k] = G.turn + CFG.truceTurns;
+    G.rel[a][b] = Math.max(G.rel[a][b], -35); G.rel[b][a] = Math.max(G.rel[b][a], -35);
+    log(G, 'peace', fname(G, a) + ' and ' + fname(G, b) + ' signed a peace treaty.', [a, b]);
+    return true;
+  }
+
+  function formAlliance(G, a, b) {
+    if (allied(G, a, b) || atWar(G, a, b)) return false;
+    G.alliances[pairKey(a, b)] = { since: G.turn };
+    dropOrdersBetween(G, a, b);
+    changeRel(G, a, b, 10); changeRel(G, b, a, 10);
+    log(G, 'alliance', fname(G, a) + ' and ' + fname(G, b) + ' formed an alliance.', [a, b]);
+    return true;
+  }
+
+  function breakAlliance(G, a, b) {
+    if (!allied(G, a, b)) return false;
+    delete G.alliances[pairKey(a, b)];
+    G.order.forEach(function (x) { if (x !== a) changeRel(G, x, a, -12); });
+    changeRel(G, b, a, -25);
+    log(G, 'betrayal', fname(G, a) + ' dissolved their alliance with ' + fname(G, b) + '.', [a, b]);
+    return true;
+  }
+
+  // Would `b` accept an alliance from `a`?
+  function acceptsAlliance(G, b, a) {
+    if (allied(G, a, b) || atWar(G, a, b)) return false;
+    if (allies(G, b).length >= CFG.maxAllies) return false;
+    var r = G.rel[b][a];
+    var sharedFoe = G.order.some(function (x) {
+      return x !== a && x !== b && G.factions[x].alive && G.rel[b][x] < -40 && G.rel[a][x] < -40;
+    });
+    return r >= 35 || (sharedFoe && r >= 15);
+  }
+
+  function acceptsPeace(G, b, a) {
+    var w = G.wars[pairKey(a, b)];
+    if (!w) return false;
+    if (G.turn - w.since < 4) return false;
+    var F = G.factions[b];
+    var gainedRecently = (F.lastGain[a] || -99) > G.turn - 5;
+    var lostRecently = (F.lastLoss[a] || -99) > G.turn - 5;
+    var ratio = (factionStrength(G, b) + 1) / (factionStrength(G, a) + 1);
+    if (lostRecently || (F.lastLoss[a] || -99) > G.turn - 10) return ratio < 0.55;
+    if (gainedRecently && ratio > 0.8) return false;
+    if (!borders(G, a, b)) return true;
+    return G.rand() < 0.35 * (1 - F.pers.aggression) + (ratio < 0.7 ? 0.3 : 0);
+  }
+
+  // ---------- orders ----------
+  // Everyone queues moves during the turn; they all resolve together at its end.
+  function reserved(G, from) {
+    var n = 0; G.orders.forEach(function (o) { if (o.from === from) n += o.men; }); return n;
+  }
+  function orderable(G, from) { return Math.max(0, available(G.provinces[from]) - reserved(G, from)); }
+
+  function addOrder(G, f, from, to, men) {
+    var p = G.provinces[from];
+    if (!p || p.owner !== f || p.adj.indexOf(to) < 0) return null;
+    men = Math.min(Math.floor(men), orderable(G, from));
+    if (men <= 0) return null;
+    var o = G.orders.filter(function (x) { return x.f === f && x.from === from && x.to === to; })[0];
+    if (o) o.men += men;
+    else { o = { f: f, from: from, to: to, men: men }; G.orders.push(o); }
+    return o;
+  }
+  function removeOrder(G, o) { var i = G.orders.indexOf(o); if (i >= 0) G.orders.splice(i, 1); }
+  function ordersOf(G, f) { return G.orders.filter(function (o) { return o.f === f; }); }
+  function dropOrdersBetween(G, a, b) {
+    G.orders = G.orders.filter(function (o) {
+      var t = G.provinces[o.to].owner;
+      return !((o.f === a && t === b) || (o.f === b && t === a));
+    });
+  }
+
+  // What f has ordered against a province, and the odds against its current garrison.
+  function attackPreview(G, f, to) {
+    var t = G.provinces[to], men = 0, str = 0, from = [];
+    G.orders.forEach(function (o) {
+      if (o.f !== f || o.to !== to) return;
+      var p = G.provinces[o.from];
+      men += o.men; str += strengthOf(o.men, p.q); from.push(o);
+    });
+    return { men: men, strength: str, from: from, defence: defenceOf(t), chance: t.owner === f ? 1 : winProb(str, defenceOf(t)) };
+  }
+
+  // One fight. Returns whether side A won and the winner's share of men lost.
+  function fight(G, A, D) {
+    if (D <= 0) return { win: true, p: 1, loss: 0 };
+    var p = winProb(A, D), win = G.rand() < p;
+    var loss = clamp(CFG.winnerLoss * (win ? D / A : A / D) * (0.7 + 0.6 * G.rand()), 0.05, 0.9);
+    return { win: win, p: p, loss: loss };
+  }
+  function survivors(men, loss) { return Math.max(1, Math.round(men * (1 - loss))); }
+  function wall(t) { return CFG.defenceBonus + 0.08 * (t.level - 1); }
+  function men(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
+
+  function resolveOrders(G) {
+    var orders = G.orders;
+    G.orders = [];
+    G.reports = [];
+    var lastTaker = {};
+
+    // 1. Every army leaves home at once.
+    var used = {}, armies = {}, list = [];
+    orders.forEach(function (o) {
+      var p = G.provinces[o.from];
+      if (!G.factions[o.f] || !G.factions[o.f].alive || p.owner !== o.f || p.adj.indexOf(o.to) < 0) return;
+      var m = Math.min(o.men, available(p) - (used[o.from] || 0));
+      if (m <= 0) return;
+      used[o.from] = (used[o.from] || 0) + m;
+      var key = o.f + '>' + o.to;
+      var a = armies[key];
+      if (!a) { a = armies[key] = { f: o.f, to: o.to, men: 0, qm: 0, from: [] }; list.push(a); }
+      a.men += m; a.qm += m * p.q; a.from.push({ p: o.from, men: m });
+    });
+    Object.keys(used).forEach(function (i) { G.provinces[i].men -= used[i]; });
+    list.forEach(function (a) { a.q = a.qm / a.men; a.start = a.men; });
+
+    // 2. Marches between your own provinces arrive before any fighting.
+    list.forEach(function (a) {
+      var t = G.provinces[a.to];
+      if (t.owner !== a.f) return;
+      t.q = (t.q * t.men + a.q * a.men) / Math.max(1, t.men + a.men);
+      t.men += a.men; a.done = true;
+    });
+    var attacks = list.filter(function (a) { return !a.done; });
+
+    // 3. Attacking a neighbour you were at peace with is a declaration of war.
+    attacks.forEach(function (a) {
+      var d = G.provinces[a.to].owner;
+      if (d !== REBELS && !atWar(G, a.f, d) && G.factions[d].alive) declareWar(G, a.f, d);
+    });
+
+    // 4. Armies marching on each other's homes meet in the field.
+    attacks.forEach(function (a) {
+      if (a.done) return;
+      var home = a.from[0].p;
+      attacks.forEach(function (b) {
+        if (a.done || b.done || a === b || b.to !== home) return;
+        if (!b.from.some(function (s) { return s.p === a.to; }) || !hostile(G, a.f, b.f)) return;
+        var r = fight(G, strengthOf(a.men, a.q), strengthOf(b.men, b.q));
+        var w = r.win ? a : b, l = r.win ? b : a;
+        var text = fname(G, w.f) + ' (' + w.men + ') met ' + fname(G, l.f) + ' (' + l.men + ') in the field between ' +
+          G.provinces[a.to].name + ' and ' + G.provinces[b.to].name + ' and destroyed them.';
+        w.men = survivors(w.men, r.loss);
+        l.men = 0; l.done = true;
+        G.factions[w.f].battlesWon++; G.factions[l.f].battlesLost++;
+        log(G, 'clash', text, [w.f, l.f], a.to);
+        G.reports.push({ type: 'clash', who: [a.f, b.f], where: a.to, text: text, winner: w.f });
+      });
+    });
+
+    // 5. Battles for each province. A defender facing several armies splits its
+    //    garrison between them, then the victors fight it out for the province.
+    var byTarget = {};
+    attacks.forEach(function (a) { if (!a.done && a.men > 0) (byTarget[a.to] = byTarget[a.to] || []).push(a); });
+    Object.keys(byTarget).forEach(function (k) { siege(G, G.provinces[+k], byTarget[k], lastTaker); });
+
+    G.order.forEach(function (f) {
+      if (G.factions[f].alive && size(G, f) === 0) eliminate(G, f, lastTaker[f] || REBELS);
+    });
+    checkVictory(G);
+  }
+
+  function siege(G, t, atk, lastTaker) {
+    var d = t.owner, Fd = G.factions[d], g = t.men, lines = [];
+    var who = [d].concat(atk.map(function (a) { return a.f; }));
+    var defMen0 = g;
+    atk.sort(function (a, b) { return strengthOf(b.men, b.q) - strengthOf(a.men, a.q); });
+    var total = atk.reduce(function (s, a) { return s + strengthOf(a.men, a.q); }, 0);
+    // Split the garrison in proportion to each attacker's strength.
+    var shares = atk.map(function (a) { return Math.floor(g * strengthOf(a.men, a.q) / total); });
+    var left = g - shares.reduce(function (s, x) { return s + x; }, 0);
+    for (var i = 0; left > 0; i = (i + 1) % shares.length, left--) shares[i]++;
+
+    var defSurv = 0, defWon = false, victors = [];
+    atk.forEach(function (a, i) {
+      var share = shares[i], Fa = G.factions[a.f];
+      var r = fight(G, strengthOf(a.men, a.q), strengthOf(share, t.q) * wall(t));
+      a.chance = r.p;
+      if (r.win) {
+        var m0 = a.men;
+        a.men = share > 0 ? survivors(a.men, r.loss) : a.men;
+        victors.push(a);
+        Fa.battlesWon++; if (Fd) Fd.battlesLost++;
+        if (atk.length > 1) lines.push(share ? fname(G, a.f) + ' (' + m0 + ') beat ' + men(share, 'defender') + ' and lost ' + (m0 - a.men) + '.' : fname(G, a.f) + ' (' + m0 + ') met no defenders.');
+      } else {
+        defWon = true;
+        defSurv += survivors(share, r.loss);
+        Fa.battlesLost++; if (Fd) { Fd.battlesWon++; changeRel(G, d, a.f, -4); }
+        if (atk.length > 1) lines.push(fname(G, a.f) + ' (' + a.men + ') were destroyed by ' + men(share, 'defender') + '.');
+        a.men = 0;
+      }
+    });
+
+    // Victors (the defender too, if it won any battle) fight for the province.
+    var champ = defWon ? { f: d, men: defSurv, q: t.q, defender: true } : victors.shift();
+    victors.forEach(function (a) {
+      if (a.f !== champ.f && !hostile(G, a.f, champ.f) && allied(G, a.f, champ.f)) {
+        // Allies don't fight each other: the smaller army goes home.
+        var stay = strengthOf(a.men, a.q) > strengthOf(champ.men, champ.q) && !champ.defender ? a : champ;
+        var go = stay === a ? champ : a;
+        sendHome(G, go);
+        lines.push(fname(G, go.f) + ' left ' + t.name + ' to their allies.');
+        champ = stay;
+        return;
+      }
+      var foe = champ.f;
+      var cs = strengthOf(champ.men, champ.q) * (champ.defender ? wall(t) : 1);
+      var r = fight(G, strengthOf(a.men, a.q), cs);
+      if (r.win) {
+        lines.push(fname(G, a.f) + ' (' + a.men + ') then beat ' + fname(G, champ.f) + ' (' + champ.men + ').');
+        a.men = survivors(a.men, r.loss); champ = a;
+      } else {
+        lines.push(fname(G, champ.f) + ' (' + champ.men + ') then beat ' + fname(G, a.f) + ' (' + a.men + ').');
+        champ.men = survivors(champ.men, r.loss);
+      }
+      // Rivals at peace who clash over the same prize resent it.
+      if (foe !== REBELS && !atWar(G, a.f, foe)) { changeRel(G, a.f, foe, -10); changeRel(G, foe, a.f, -10); }
+    });
+
+    var atkMen = atk.map(function (a) { return a.start; });
+    var names = atk.map(function (a) { return fname(G, a.f) + ' (' + a.start + ')'; }).join(' and ');
+    var text, kind;
+    if (champ.defender) {
+      t.men = champ.men;
+      kind = 'repulse';
+      text = fname(G, d) + ' held ' + t.name + ' against ' + names + ' (' + defMen0 + ' defenders).';
+    } else {
+      var f = champ.f, Fa = G.factions[f];
+      if (d !== REBELS) { t.prev = d; t.prevTurn = G.turn; }
+      t.owner = f; t.men = champ.men; t.q = champ.q; t.level = Math.max(1, t.level - 1);
+      t.unrest = CFG.unrestTurns;
+      Fa.captured++; Fa.lastGain[d] = G.turn;
+      if (Fd) { Fd.lost++; Fd.lastLoss[f] = G.turn; changeRel(G, d, f, -10); }
+      lastTaker[d] = f;
+      kind = 'capture';
+      text = fname(G, f) + ' took ' + t.name + ' from ' + fname(G, d) + (atk.length > 1 ? ' after a ' + (atk.length + 1) + '-way battle: ' + names + ' against ' + men(defMen0, 'defender') : ' (' + atkMen[0] + ' vs ' + defMen0 + ')') + '.';
+    }
+    var quiet = kind === 'repulse' && d === REBELS && atk.length === 1 && atkMen[0] < 6;
+    if (!quiet) log(G, kind, text, who, t.i);
+    G.reports.push({ type: kind, who: who, where: t.i, text: text, lines: lines, winner: t.owner, loser: kind === 'capture' ? d : null,
+      armies: atk.map(function (a) { return { f: a.f, men: a.start, left: a.men, chance: a.chance }; }), defMen: defMen0 });
+  }
+
+  function sendHome(G, a) {
+    var home = a.from.map(function (s) { return G.provinces[s.p]; }).filter(function (p) { return p.owner === a.f; })[0];
+    if (home) { home.q = (home.q * home.men + a.q * a.men) / Math.max(1, home.men + a.men); home.men += a.men; }
+    a.men = 0;
+  }
+
+  // ---------- saving ----------
+  function serialize(G) {
+    var o = {};
+    Object.keys(G).forEach(function (k) { if (k !== 'rand' && k !== 'cfg' && k !== 'byId') o[k] = G[k]; });
+    return JSON.stringify(o);
+  }
+  function deserialize(str) {
+    var G = JSON.parse(str);
+    G.cfg = CFG; G.byId = {};
+    G.provinces.forEach(function (p) { G.byId[p.id] = p; });
+    G.orders = G.orders || []; G.reports = G.reports || [];
+    G.rand = makeRand(G);
+    return G;
+  }
+
+  // How close a faction is to an unassailable lead.
+  function dominance(G, f) {
+    var total = 0, mine = 0, next = 0, rival = null;
+    G.provinces.forEach(function (p) { var v = provIncome(p); total += v; if (p.owner === f) mine += v; });
+    G.order.forEach(function (o) { if (o !== f && size(G, o) > next) { next = size(G, o); rival = o; } });
+    var share = total ? mine / total : 0, ratio = size(G, f) / Math.max(1, next);
+    return { share: share, ratio: ratio, rival: rival, met: share >= CFG.victoryShare && ratio >= CFG.victoryRatio };
+  }
+  function claimVictory(G, f) {
+    if (G.winner || !dominance(G, f).met) return false;
+    G.winner = f; G.earlyWin = true;
+    log(G, 'victory', fname(G, f) + ' are the undisputed masters of Europe. The other courts bow to them.', [f]);
+    return true;
+  }
+
+  function eliminate(G, f, by) {
+    var F = G.factions[f];
+    F.alive = false;
+    Object.keys(G.wars).concat(Object.keys(G.alliances)).forEach(function (k) {
+      if (k.split('|').indexOf(f) >= 0) { delete G.wars[k]; delete G.alliances[k]; }
+    });
+    log(G, 'fall', fname(G, f) + ' have been destroyed by ' + fname(G, by) + '.', [f, by]);
+  }
+
+  function checkVictory(G) {
+    if (G.winner) return;
+    var o = G.provinces[0].owner;
+    if (o === REBELS) return;
+    if (G.provinces.every(function (p) { return p.owner === o; })) {
+      G.winner = o;
+      log(G, 'victory', fname(G, o) + ' dominate all of Europe!', [o]);
+    }
+  }
+
+  function improve(G, f, idx) {
+    var p = G.provinces[idx], F = G.factions[f];
+    if (p.owner !== f || p.level >= CFG.levelMax) return false;
+    var c = improveCost(p);
+    if (F.gold < c) return false;
+    F.gold -= c; p.level++;
+    return true;
+  }
+  function upgradeTech(G, f) {
+    var F = G.factions[f];
+    if (F.tech >= CFG.techMax) return false;
+    var c = techCost(F);
+    if (F.gold < c) return false;
+    F.gold -= c; F.tech++;
+    log(G, 'tech', fname(G, f) + ' can now raise quality ' + F.tech + ' troops.', [f]);
+    return true;
+  }
+  function recruit(G, f, idx, n) {
+    var p = G.provinces[idx], F = G.factions[f];
+    if (p.owner !== f) return 0;
+    n = Math.min(n, Math.floor(F.gold / manCost(F)));
+    if (n <= 0) return 0;
+    F.gold -= n * manCost(F);
+    p.q = (p.q * p.men + F.tech * n) / (p.men + n);
+    p.men += n;
+    return n;
+  }
+
+  // ---------- turn flow ----------
+  function startTurn(G) {
+    G.turn++;
+    G.provinces.forEach(function (p) {
+      p.fresh = 0;
+      if (p.owner === REBELS && p.men < 3 + p.wealth && G.rand() < 0.25) p.men++;
+      if (p.unrest > 0) {
+        // A thinly held conquest may throw off its new rulers.
+        if (p.owner !== REBELS && p.men < unrestGarrison(p) && G.rand() < CFG.revoltChance) {
+          var was = p.owner;
+          log(G, 'revolt', p.name + ' rose in revolt against ' + fname(G, was) + '.', [was], p.i);
+          p.owner = REBELS; p.men = 2 + p.wealth; p.q = 0; p.unrest = 0;
+          if (size(G, was) === 0) eliminate(G, was, REBELS);
+        } else p.unrest--;
+      }
+    });
+    G.order.forEach(function (f) {
+      var F = G.factions[f];
+      if (!F.alive) return;
+      F.gold += income(G, f) - upkeep(G, f);
+      // Unpaid troops desert, starting with the biggest garrisons.
+      while (F.gold < 0) {
+        var ps = owned(G, f).sort(function (a, b) { return b.men - a.men; });
+        if (!ps.length || ps[0].men <= 0) { F.gold = 0; break; }
+        ps[0].men--; F.gold += CFG.manCost;
+      }
+    });
+    Object.keys(G.truces).forEach(function (k) { if (G.truces[k] <= G.turn) delete G.truces[k]; });
+    updateRelations(G);
+  }
+
+  // Expansion pressure: how alarming each faction looks to its neighbours.
+  function threatLevels(G) {
+    var past = G.history[Math.max(0, G.history.length - 1 - CFG.growthWindow)];
+    var th = {};
+    G.order.forEach(function (f) {
+      var s = size(G, f);
+      var growth = s - (past.sizes[f] || 0);
+      th[f] = Math.max(0, s - 9) * 0.6 + Math.max(0, growth - 2) * 1.5;
+      if (G.factions[f].oath != null && G.turn - G.factions[f].oath < CFG.oathTurns) th[f] += 3;
+      if (G.factions[f].isPlayer) th[f] *= CFG.playerFear;
+      if (CFG.coalitions === false) th[f] = 0;
+    });
+    return th;
+  }
+
+  function updateRelations(G) {
+    var th = threatLevels(G);
+    G.threat = th;
+    var alive = G.order.filter(function (f) { return G.factions[f].alive; });
+    var nb = {};
+    alive.forEach(function (a) { nb[a] = {}; alive.forEach(function (b) { if (a !== b) nb[a][b] = borders(G, a, b); }); });
+    alive.forEach(function (b) {
+      alive.forEach(function (a) {
+        if (a === b) return;
+        var target = G.base[b][a] + (nb[b][a] ? -10 : 5) + (allied(G, a, b) ? 15 : 0);
+        G.rel[b][a] += (target - G.rel[b][a]) * 0.04;
+        // Fear of a fast-growing neighbour, stronger for smaller nations.
+        if (th[a] > 0) {
+          var near = nb[b][a] ? 1 : (alive.some(function (c) { return nb[b][c] && nb[c][a]; }) ? 0.35 : 0);
+          var scale = Math.sqrt((size(G, a) + 1) / (size(G, b) + 1));
+          changeRel(G, b, a, -th[a] * 0.3 * near * clamp(scale, 0.5, 2));
+        }
+        if (atWar(G, a, b)) changeRel(G, b, a, -1);
+      });
+    });
+    // A common enemy brings nations together.
+    alive.forEach(function (b) {
+      alive.forEach(function (c) {
+        if (b >= c) return;
+        alive.forEach(function (a) {
+          if (a === b || a === c) return;
+          var both = (G.rel[b][a] < -40 && G.rel[c][a] < -40) || (atWar(G, b, a) && atWar(G, c, a));
+          if (both) { changeRel(G, b, c, 2 + th[a] * 0.2); changeRel(G, c, b, 2 + th[a] * 0.2); }
+        });
+      });
+    });
+  }
+
+  function endTurn(G) {
+    if (G.winner) return;
+    var ais = shuffle(G, G.order.filter(function (f) { return G.factions[f].alive && !G.factions[f].isPlayer; }));
+    ais.forEach(function (f) {
+      if (!G.factions[f].alive || G.winner) return;
+      aiDiplomacy(G, f);
+      aiSpend(G, f);
+      aiMilitary(G, f);
+    });
+    resolveOrders(G);
+    G.order.forEach(function (f) { var F = G.factions[f]; F.peakSize = Math.max(F.peakSize, size(G, f)); });
+    recordHistory(G);
+    if (!G.winner) startTurn(G);
+  }
+
+  function recordHistory(G) {
+    var h = { turn: G.turn, sizes: {}, strength: {}, gold: {} };
+    G.order.forEach(function (f) { h.sizes[f] = size(G, f); h.strength[f] = Math.round(factionStrength(G, f)); h.gold[f] = Math.round(G.factions[f].gold); });
+    h.sizes[REBELS] = size(G, REBELS);
+    G.history.push(h);
+  }
+
+  // ---------- computer players ----------
+  // Enemy strength that could strike a province next turn.
+  function threatAt(G, f, p) {
+    var t = 0;
+    p.adj.forEach(function (j) {
+      var q = G.provinces[j];
+      if (q.owner === f || q.owner === REBELS || allied(G, f, q.owner)) return;
+      var w = atWar(G, f, q.owner) ? 1 : (G.rel[q.owner][f] < -40 ? 0.5 : 0.15);
+      t += provStrength(q) * w;
+    });
+    return t;
+  }
+
+  function aiDiplomacy(G, f) {
+    var F = G.factions[f], P = F.pers, th = G.threat || {};
+    var myS = factionStrength(G, f) + 1;
+    var others = G.order.filter(function (o) { return o !== f && G.factions[o].alive; });
+
+    // Peace with wars that are going badly or have gone stale.
+    enemies(G, f).forEach(function (e) {
+      var w = G.wars[pairKey(f, e)];
+      if (!w || G.turn - w.since < 5) return;
+      var losing = (F.lastLoss[e] || -99) > G.turn - 4 && factionStrength(G, e) > myS * 0.9;
+      var stale = (F.lastGain[e] || -99) < G.turn - 12 && (F.lastLoss[e] || -99) < G.turn - 12;
+      if ((losing || stale || !borders(G, f, e)) && G.rand() < 0.4) {
+        if (G.factions[e].isPlayer) G.proposals.push({ type: 'peace', from: f, turn: G.turn });
+        else if (acceptsPeace(G, e, f)) makePeace(G, f, e);
+      }
+    });
+
+    // Alliances with friends and fellow victims of a common threat.
+    others.forEach(function (o) {
+      if (allied(G, f, o) || atWar(G, f, o) || allies(G, f).length >= CFG.maxAllies) return;
+      if (!acceptsAlliance(G, f, o)) return;
+      if (G.rand() > 0.5) return;
+      if (G.factions[o].isPlayer) {
+        if (!G.proposals.some(function (x) { return x.type === 'alliance' && x.from === f; }))
+          G.proposals.push({ type: 'alliance', from: f, turn: G.turn });
+      } else if (acceptsAlliance(G, o, f)) formAlliance(G, f, o);
+    });
+
+    // Drop allies we have come to hate.
+    allies(G, f).forEach(function (o) { if (G.rel[f][o] < -20 && G.rand() < 0.3) breakAlliance(G, f, o); });
+
+    // Coalition wars against a runaway power, then opportunistic wars.
+    if (enemies(G, f).length >= 2) return;
+    var best = null, bestScore = 0, bestCoalition = false;
+    others.forEach(function (o) {
+      if (atWar(G, f, o) || G.truces[pairKey(f, o)] || !borders(G, f, o)) return;
+      var theirS = factionStrength(G, o) + 1;
+      var coalition = myS;
+      G.order.forEach(function (x) {
+        if (x !== f && x !== o && G.factions[x].alive && (atWar(G, x, o) || (allied(G, x, f) && G.rel[x][o] < -20)))
+          coalition += factionStrength(G, x) * 0.6;
+      });
+      var isAlly = allied(G, f, o);
+      var score, isCoalition = false;
+      if (G.rel[f][o] < -50 && (th[o] || 0) > 3 && coalition > theirS * 0.8) {
+        score = 1 + (th[o] || 0) * 0.1;                     // coalition war
+        isCoalition = true;
+      } else {
+        var ratio = myS / theirS;
+        // A leading human is everyone's favourite target.
+        var vsPlayer = G.factions[o].isPlayer && leaderRank(G, o) < 2;
+        if (G.turn < 4 || G.rel[f][o] > 15 || ratio < CFG.warRatio - 0.6 * P.aggression - (vsPlayer ? 0.3 : 0)) return;
+        score = P.aggression * Math.min(ratio - 1 + (vsPlayer ? 0.4 : 0), 2) * 0.5 - G.rel[f][o] / 100 + (vsPlayer ? 0.25 : 0);
+        if (isAlly) score -= P.loyalty * 2;
+        // Land-hungry factions look for wars once rebel land runs out.
+        var rebelTargets = owned(G, f).some(function (p) { return p.adj.some(function (j) { return G.provinces[j].owner === REBELS; }); });
+        if (rebelTargets) score -= 0.4;
+      }
+      if (score > bestScore) { bestScore = score; best = o; bestCoalition = isCoalition; }
+    });
+    var chance = bestCoalition ? Math.min(0.6, bestScore * 0.35) : Math.min(0.4, bestScore * CFG.warEagerness * (0.5 + P.aggression));
+    if (best && G.rand() < chance) declareWar(G, f, best, { coalition: bestCoalition });
+  }
+
+  // Where would extra troops do the most good?
+  function frontNeeds(G, f) {
+    return owned(G, f).map(function (p) {
+      var th = threatAt(G, f, p);
+      var opp = 0;
+      p.adj.forEach(function (j) {
+        var q = G.provinces[j];
+        if (q.owner !== f && hostile(G, f, q.owner)) opp = Math.max(opp, defenceOf(q) * 1.4 + q.wealth);
+      });
+      var mine = provStrength(p);
+      return { p: p, threat: th, opp: opp, need: Math.max(th * 1.1, opp) - mine };
+    });
+  }
+
+  function aiSpend(G, f) {
+    var F = G.factions[f], P = F.pers;
+    var gross = income(G, f);
+    var needs = frontNeeds(G, f);
+    var danger = needs.reduce(function (s, n) { return s + Math.max(0, n.threat * 1.1 - provStrength(n.p)); }, 0);
+    var opportunity = needs.some(function (n) { return n.opp > 0 && n.need > 0; });
+    for (var iter = 0; iter < 25; iter++) {
+      var men = totalMen(G, f);
+      var armyCap = gross * CFG.armyShare / CFG.upkeep;
+      var opts = [];
+      var cheapest = null;
+      owned(G, f).forEach(function (p) {
+        if (p.level < CFG.levelMax && (!cheapest || p.wealth / improveCost(p) > cheapest.wealth / improveCost(cheapest))) cheapest = p;
+      });
+      if (cheapest && F.gold >= improveCost(cheapest)) opts.push(['eco', P.growth * (danger > 0 ? 0.4 : 1.2)]);
+      if (F.tech < CFG.techMax && F.gold >= techCost(F)) opts.push(['tech', P.tech * 0.9]);
+      if (men < armyCap && F.gold >= manCost(F) * 2)
+        opts.push(['army', (1 - P.growth) * 0.8 + P.aggression * 0.4 + (danger > 0 ? 1.5 : 0) + (opportunity ? 0.5 : 0)]);
+      if (!opts.length) break;
+      // Saving up for something better is sometimes the right call.
+      if (danger <= 0 && G.rand() < 0.15) break;
+      var tot = opts.reduce(function (s, o) { return s + o[1]; }, 0), r = G.rand() * tot, pick = opts[0][0];
+      for (var i = 0; i < opts.length; i++) { r -= opts[i][1]; if (r <= 0) { pick = opts[i][0]; break; } }
+      if (pick === 'eco') improve(G, f, cheapest.i);
+      else if (pick === 'tech') upgradeTech(G, f);
+      else {
+        var n = Math.max(2, Math.floor(F.gold * 0.6 / manCost(F)));
+        n = Math.min(n, Math.ceil(armyCap - men));
+        needs.sort(function (a, b) { return b.need - a.need; });
+        var spot = needs[0] ? needs[0].p : owned(G, f)[0];
+        var worst = needs.filter(function (x) { return x.threat * 1.1 > provStrength(x.p); })[0];
+        if (!worst && F.stage != null && G.provinces[F.stage].owner === f) spot = G.provinces[F.stage];
+        if (!spot) break;
+        recruit(G, f, spot.i, n);
+        needs = frontNeeds(G, f);
+        danger = needs.reduce(function (s, x) { return s + Math.max(0, x.threat * 1.1 - provStrength(x.p)); }, 0);
+      }
+    }
+  }
+
+  function aiMilitary(G, f) {
+    var F = G.factions[f], P = F.pers;
+    var thresh = CFG.attackOdds - 0.25 * P.aggression;
+    function spare(p) { return orderable(G, p.i) - keep(p); }
+    function keep(p) {
+      var t = threatAt(G, f, p);
+      if (t <= 0) return 0;
+      return Math.ceil(t / (1 + CFG.qualityBonus * p.q) * (0.5 + P.caution));
+    }
+    function hostileTargets() {
+      var targets = {};
+      owned(G, f).forEach(function (p) {
+        p.adj.forEach(function (j) {
+          var q = G.provinces[j];
+          if (q.owner !== f && hostile(G, f, q.owner)) targets[j] = true;
+        });
+      });
+      return Object.keys(targets).map(Number);
+    }
+
+    // 1. Attack orders, best prizes first, pooling troops from every adjacent province.
+    var chosen = {};
+    for (var round = 0; round < 8; round++) {
+      var plans = [];
+      hostileTargets().forEach(function (j) {
+        if (chosen[j]) return;
+        var t = G.provinces[j];
+        var srcs = [], tot = 0;
+        t.adj.forEach(function (k) {
+          var p = G.provinces[k];
+          if (p.owner !== f) return;
+          var n = spare(p);
+          if (n > 0) { srcs.push({ p: k, men: n }); tot += strengthOf(n, p.q); }
+        });
+        if (!tot) return;
+        var wp = winProb(tot, defenceOf(t));
+        if (wp < thresh) return;
+        var value = (t.wealth + t.level) * (t.owner === REBELS ? 1 : 1.25) * wp;
+        if (t.prev === f && G.turn - t.prevTurn < 30) value *= 1.6;          // take back what was ours
+        if (t.owner !== REBELS && G.factions[t.owner].isPlayer) value *= CFG.playerTarget;
+        plans.push({ t: j, srcs: srcs, tot: tot, wp: wp, value: value });
+      });
+      if (!plans.length) break;
+      plans.sort(function (a, b) { return b.value - a.value; });
+      var pl = plans[0];
+      // Commit only as much as needed for a confident win.
+      var D = defenceOf(G.provinces[pl.t]);
+      var frac = 1;
+      for (var x = 0.4; x < 1; x += 0.1) { if (winProb(pl.tot * x, D) >= 0.93) { frac = x; break; } }
+      pl.srcs.forEach(function (s) { addOrder(G, f, s.p, pl.t, Math.max(1, Math.round(s.men * frac))); });
+      chosen[pl.t] = true;
+    }
+
+    // 2. Pick the next objective and mass troops beside it.
+    var best = null, bestScore = -1;
+    hostileTargets().forEach(function (j) {
+      var t = G.provinces[j];
+      var sc = (t.wealth + t.level + (t.owner === REBELS ? 0 : 2)) / (defenceOf(t) + 4);
+      if (j === F.focus) sc *= 1.5;     // stick with a plan
+      if (sc > bestScore) { bestScore = sc; best = j; }
+    });
+    F.focus = best;
+    if (best == null) return;
+    var stage = null;
+    G.provinces[best].adj.forEach(function (k) {
+      var p = G.provinces[k];
+      if (p.owner === f && (!stage || provStrength(p) > provStrength(stage))) stage = p;
+    });
+    if (!stage) return;
+    F.stage = stage.i;
+    var dist = {}; dist[stage.i] = 0;
+    var queue = [stage.i];
+    while (queue.length) {
+      var i = queue.shift();
+      G.provinces[i].adj.forEach(function (j) {
+        if (G.provinces[j].owner === f && dist[j] == null) { dist[j] = dist[i] + 1; queue.push(j); }
+      });
+    }
+    owned(G, f).filter(function (p) { return dist[p.i] > 0; })
+      .sort(function (a, b) { return dist[b.i] - dist[a.i]; })
+      .forEach(function (p) {
+        var n = spare(p);
+        if (n <= 0) return;
+        var step = null;
+        p.adj.forEach(function (j) { if (dist[j] === dist[p.i] - 1 && (step == null || provStrength(G.provinces[j]) < provStrength(G.provinces[step]))) step = j; });
+        if (step != null) addOrder(G, f, p.i, step, n);
+      });
+  }
+
+  return {
+    CFG: CFG, REBELS: REBELS, newGame: newGame, endTurn: endTurn, startTurn: startTurn,
+    addOrder: addOrder, removeOrder: removeOrder, ordersOf: ordersOf, orderable: orderable, reserved: reserved,
+    attackPreview: attackPreview, resolveOrders: resolveOrders, serialize: serialize, deserialize: deserialize,
+    hostile: hostile, dominance: dominance, claimVictory: claimVictory, efficiency: efficiency, grossIncome: grossIncome,
+    unrestGarrison: unrestGarrison, threatLevels: threatLevels, ai: { diplomacy: aiDiplomacy, spend: aiSpend, military: aiMilitary },
+    improve: improve, upgradeTech: upgradeTech, recruit: recruit,
+    declareWar: declareWar, makePeace: makePeace, formAlliance: formAlliance, breakAlliance: breakAlliance,
+    acceptsAlliance: acceptsAlliance, acceptsPeace: acceptsPeace,
+    size: size, income: income, upkeep: upkeep, totalMen: totalMen, factionStrength: factionStrength,
+    provIncome: provIncome, provStrength: provStrength, defenceOf: defenceOf, strengthOf: strengthOf,
+    winProb: winProb, available: available, improveCost: improveCost, techCost: techCost, manCost: manCost,
+    atWar: atWar, allied: allied, allies: allies, enemies: enemies, borders: borders, owned: owned, fname: fname
+  };
+})();
+
+if (typeof module !== 'undefined') module.exports = EENGINE;
