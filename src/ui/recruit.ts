@@ -1,15 +1,16 @@
 // @ts-nocheck: typed as each part moves to Preact
 // The Raise troops dialog, and holding − or + to keep counting.
+import { h, render } from 'preact';
 import { $, E, S } from './core.ts';
-import { esc, menText } from './format.ts';
+import { RecruitBody } from './dialogs/Recruit.tsx';
 import { renderAll } from './frame.ts';
 import { moveStep, refreshMove } from './map/orders.ts';
 import { SFX } from './sound.ts';
 
 // One overlay: pick a ready-made mix and a number of men, or set each kind in the table yourself.
 // The presets are the computer's own mixes (E.presetMix), so the player buys the way the courts do.
-export const MIX_NAME = { offensive: 'Offensive', balanced: 'Balanced', defensive: 'Defensive', custom: 'By kind' };
-export const MIX_BLURB = {
+export const MIX_NAME: Record<string, string> = { offensive: 'Offensive', balanced: 'Balanced', defensive: 'Defensive', custom: 'By kind' };
+export const MIX_BLURB: Record<string, string> = {
   offensive: 'Knights and men-at-arms, to take land.',
   balanced: 'Your court’s usual mix.',
   defensive: 'Spearmen and archers, to hold it.',
@@ -52,7 +53,7 @@ export function maxKind(F, u, k) {
   return Math.max(0, Math.floor((F.gold - E.armyCost(F, u)) / E.unitCost(F, k)));
 }
 // The screen opens on the mix last chosen; By kind starts empty.
-export const REC_MODES = ['offensive', 'balanced', 'defensive', 'custom'];
+export const REC_MODES: string[] = ['offensive', 'balanced', 'defensive', 'custom'];
 export function lastMix() {
   var m = null;
   try {
@@ -84,211 +85,8 @@ export function openRecruit(i) {
   SFX.tick();
 }
 export function showRecruit() {
-  $('recBody').innerHTML = S.rec.help ? recruitHelp() : recruitHtml();
+  render(h(RecruitBody, {}), $('recBody'));
   $('recHelp').setAttribute('aria-pressed', S.rec.help);
-}
-export function recruitHtml() {
-  var G = S.G,
-    me = G.player,
-    F = G.factions[me],
-    R = S.rec,
-    p = G.provinces[R.at],
-    h = '';
-  h +=
-    '<div class="rtop"><span class="gold num"><span class="coin"></span><b>' +
-    Math.floor(F.gold) +
-    '</b> gold</span><span class="hint">Here: ' +
-    (p.men ? esc(armyText(G, me, p.u)) : 'nobody') +
-    '</span></div>';
-  h += '<div class="mixes" role="radiogroup" aria-label="Mix of troops">';
-  REC_MODES.forEach(function (m) {
-    var tip = MIX_BLURB[m] + (m === 'custom' ? '' : ' ' + mixSplit(E.presetMix(G, me, m)) + '.');
-    h +=
-      '<button role="radio" id="rm-' +
-      m +
-      '" title="' +
-      esc(tip) +
-      '" aria-checked="' +
-      (R.mode === m) +
-      '" data-rmode="' +
-      m +
-      '" class="' +
-      (R.mode === m ? 'on' : '') +
-      '">' +
-      MIX_NAME[m] +
-      '</button>';
-  });
-  h += '</div>';
-  h +=
-    '<div class="rmen" id="rnrow"' +
-    (R.mode === 'custom' ? ' hidden' : '') +
-    '><span>Men</span><div class="stepper"><button data-rstep="-1" data-hold="1" aria-label="One man fewer">−</button><b id="rn">' +
-    R.n +
-    '</b><button data-rstep="1" data-hold="1" aria-label="One man more">+</button></div><button class="kmax" data-rmax="1" title="As many as your gold pays for">Max</button></div>';
-  h += '<ul class="rkinds">';
-  E.KINDS.filter(function (k) {
-    return E.canRaise(F, k);
-  }).forEach(function (k) {
-    var U = E.UNITS[k];
-    h +=
-      '<li id="rr-' +
-      k +
-      '" class="' +
-      (R.u[k] ? 'on' : '') +
-      '" title="' +
-      esc(U.blurb + ' ' + beats(k)) +
-      '"><div class="rk"><b>' +
-      U.name +
-      '</b>' +
-      boostTag(G, me, k) +
-      '<small>' +
-      E.unitCost(F, k) +
-      ' gold' +
-      (p.u[k] ? ' · ' + p.u[k] + ' here' : '') +
-      '</small></div>' +
-      '<div class="stepper"><button data-kstep="-1" data-k="' +
-      k +
-      '" data-hold="1" aria-label="One ' +
-      esc(U.name) +
-      ' fewer">−</button><b id="rk-' +
-      k +
-      '">' +
-      (R.u[k] || 0) +
-      '</b><button data-kstep="1" data-k="' +
-      k +
-      '" data-hold="1" aria-label="One ' +
-      esc(U.name) +
-      ' more">+</button></div>' +
-      '<button class="kmax" data-kmax="' +
-      k +
-      '" title="Spend the rest of your gold on ' +
-      esc(U.name.toLowerCase()) +
-      '">Max</button></li>';
-  });
-  h += '</ul>';
-  h += '<div id="rafter">' + recruitAfter() + '</div>';
-  return h;
-}
-// The ? view: the presets, the full table of kinds, and how recruits work.
-export function recruitHelp() {
-  var G = S.G,
-    me = G.player,
-    F = G.factions[me],
-    p = G.provinces[S.rec.at],
-    h = '';
-  h +=
-    '<p style="margin:4px 0 8px">Choose a mix and how many men, or buy each kind yourself with By kind. Max fills the order with as many as your gold pays for. Recruits are quality ' +
-    F.tech +
-    ': they defend at once and can march from next turn.</p>';
-  h += '<ul style="margin:0 0 8px;padding-left:20px">';
-  ['offensive', 'balanced', 'defensive'].forEach(function (m) {
-    h +=
-      '<li><b>' +
-      MIX_NAME[m] +
-      '.</b> ' +
-      esc(MIX_BLURB[m]) +
-      ' <span class="hint">' +
-      esc(mixSplit(E.presetMix(G, me, m))) +
-      '</span></li>';
-  });
-  h += '</ul>';
-  h +=
-    '<table class="kinds"><thead><tr><th>Kind</th><th>Attack</th><th>Defence</th><th>Price</th><th>Upkeep</th><th>Here</th></tr></thead><tbody>';
-  E.KINDS.filter(function (k) {
-    return E.canRaise(F, k);
-  }).forEach(function (k) {
-    var U = E.UNITS[k];
-    h +=
-      '<tr><td><b>' +
-      U.name +
-      '</b>' +
-      boostTag(G, me, k) +
-      '<small>' +
-      esc(U.blurb) +
-      ' ' +
-      esc(beats(k)) +
-      '</small></td><td>' +
-      U.att +
-      '</td><td>' +
-      U.def +
-      '</td><td>' +
-      E.unitCost(F, k) +
-      'g</td><td>' +
-      (U.up * E.CFG.upkeep).toFixed(2) +
-      '</td><td>' +
-      (p.u[k] || '–') +
-      '</td></tr>';
-  });
-  h += '</tbody></table>';
-  h += '<p class="hint">Upkeep is gold a turn for each man. The Rules list every matchup.</p>';
-  h += '<div class="action"><button class="primary" data-rhelp="0">Back</button></div>';
-  return h;
-}
-export function recruitAfter() {
-  var G = S.G,
-    me = G.player,
-    F = G.factions[me],
-    R = S.rec,
-    u = R.u,
-    p = G.provinces[R.at],
-    men = E.total(u),
-    cost = E.armyCost(F, u),
-    h = '';
-  var after = {
-    owner: me,
-    u: E.addArmy(E.copyArmy(p.u), u),
-    level: p.level,
-    q: men + p.men ? (p.q * p.men + F.tech * men) / (p.men + men) : 0,
-  };
-  var net = E.income(G, me) - E.upkeep(G, me);
-  h +=
-    '<div class="rsum"><span><b>' +
-    menText(men) +
-    '</b> · ' +
-    cost +
-    ' gold</span><span class="hint" title="Defence of ' +
-    esc(p.name) +
-    ', and income a turn after upkeep">Defence ' +
-    Math.round(E.defenceOf(p, G)) +
-    ' → <b style="color:var(--ink)">' +
-    Math.round(E.defenceOf(after, G)) +
-    '</b> · income ' +
-    signed(net) +
-    ' → <b style="color:var(--ink)">' +
-    signed(net - E.upkeepOf(u)) +
-    '</b></span></div>';
-  if (cost > F.gold)
-    h += '<p style="margin:6px 0 0;color:var(--war)">That costs ' + cost + ' gold and you have ' + Math.floor(F.gold) + '.</p>';
-  h +=
-    '<div class="action"><button class="primary" data-act="dorecruit"' +
-    (men && cost <= F.gold ? '' : ' disabled') +
-    '>Raise ' +
-    menText(men) +
-    '</button><button data-rclear="1"' +
-    (men ? '' : ' disabled') +
-    '>Clear</button><button data-act="recclose">Cancel</button></div>';
-  return h;
-}
-// A boosted kind, from a fortune card.
-export function boostTag(G, f, k) {
-  var b = E.boostOf(G, f),
-    c = G.factions[f].cheap,
-    h = '';
-  if (b && b[k])
-    h +=
-      '<span class="bst" title="Fights ' +
-      Math.round(b[k] * 100) +
-      '% harder, from a fortune card">+' +
-      Math.round(b[k] * 100) +
-      '%</span>';
-  if (c && c[k])
-    h +=
-      '<span class="bst cheap" title="Costs ' +
-      Math.round(c[k] * 100) +
-      '% less, from an armourers’ guild">' +
-      Math.round(c[k] * 100) +
-      '% off</span>';
-  return h;
 }
 // What a kind is good and bad against, from the matchup table.
 export function beats(k) {
@@ -319,24 +117,9 @@ export function leaderOf(G, f) {
 export function signed(x) {
   return (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(1);
 }
-// Refreshes the numbers without rebuilding the buttons, so a held button keeps counting.
+// A redraw keeps the same button elements, so a held − or + keeps counting.
 export function refreshRecruit() {
-  var R = S.rec;
-  if (R.help) return;
-  E.KINDS.forEach(function (k) {
-    var el = $('rk-' + k);
-    if (el) el.textContent = R.u[k] || 0;
-    var li = $('rr-' + k);
-    if (li) li.className = R.u[k] ? 'on' : '';
-  });
-  REC_MODES.forEach(function (m) {
-    var b = $('rm-' + m);
-    b.className = R.mode === m ? 'on' : '';
-    b.setAttribute('aria-checked', R.mode === m);
-  });
-  $('rnrow').hidden = R.mode === 'custom';
-  $('rn').textContent = R.n;
-  $('rafter').innerHTML = recruitAfter();
+  if (!S.rec.help) showRecruit();
 }
 // One step of a − or + button: the men of a mix, or one kind (which turns the order into By kind, keeping its numbers).
 export function recruitStep(b) {
