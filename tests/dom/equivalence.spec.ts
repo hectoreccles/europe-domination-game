@@ -264,19 +264,29 @@ for (let s = 0; s < SESSIONS; s++) {
   });
 }
 
-// Past games sits in the menu, where the monkey rarely goes: open it on purpose, then clear it.
+/** Both pages' regions match, or the first difference is thrown. */
+async function same(L: Page, A: Page, when: string) {
+  const [sl, sa] = await Promise.all([L.evaluate(snapshot), A.evaluate(snapshot)]);
+  for (const k of Object.keys(sl))
+    if (sl[k] !== sa[k]) throw new Error(`${when}, region ${k} differs:\n${firstDiff(sl[k]!, sa[k] ?? '(missing)')}`);
+}
+
+// The menu's dialogs, where the monkey rarely goes: open each on purpose.
 test('past games', async ({ browser }) => {
   const [L, A] = await Promise.all([boot(browser, LEGACY, 'english'), boot(browser, APP, 'english')]);
-  const same = async (when: string) => {
-    const [sl, sa] = await Promise.all([L.evaluate(snapshot), A.evaluate(snapshot)]);
-    for (const k of Object.keys(sl))
-      if (sl[k] !== sa[k]) throw new Error(`${when}, region ${k} differs:\n${firstDiff(sl[k]!, sa[k] ?? '(missing)')}`);
-  };
   for (const id of ['#menuBtn', '#pastBtn']) await Promise.all([L.click(id), A.click(id)]);
   const rows = await A.locator('#pastBody tr').count();
   expect(rows).toBe(4); // the header and the three games boot() leaves in storage
-  await same('with three games');
+  await same(L, A, 'with three games');
   await Promise.all([L.click('[data-act=clearpast]'), A.click('[data-act=clearpast]')]);
-  await same('after Clear history');
+  await same(L, A, 'after Clear history');
+  await Promise.all([L.close(), A.close()]);
+});
+
+test('rules', async ({ browser }) => {
+  const [L, A] = await Promise.all([boot(browser, LEGACY, 'polish'), boot(browser, APP, 'polish')]);
+  for (const id of ['#menuBtn', '#rulesBtn']) await Promise.all([L.click(id), A.click(id)]);
+  expect(await A.locator('#rulesBody h3').count()).toBe(13);
+  await same(L, A, 'with the rules open');
   await Promise.all([L.close(), A.close()]);
 });

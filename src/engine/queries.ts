@@ -101,7 +101,7 @@ export function grossIncome(G: GameState, f: FactionId) {
   return g;
 }
 // Large realms are harder to govern: every point of income past taxFree costs a little of all income.
-export function keepShare(land: number, n: number, rate: number, free: number) {
+export function keepShare(land: number, n: number, rate?: number, free?: number) {
   const x = Math.max(0, n - CFG.sprawlFree);
   return (
     1 /
