@@ -548,11 +548,10 @@ table.provs { width: 100%; border-collapse: collapse; font-size: 14px; }
 </dialog>
 
 <div id="qtip" role="tooltip" hidden></div>
-<script src="data.js"></script>
-<script src="geometry.js"></script>
-<script src="engine.js"></script>
+<script type="module" src="/src/legacy-bridge.ts"></script>
 <script>
-(function () {
+// Started by src/legacy-bridge.ts once the engine, data and geometry modules have loaded.
+window.startGame = function () {
   var E = EENGINE, D = EDATA, R = E.REBELS;
   var $ = function (id) { return document.getElementById(id); };
   var S = { G: null, running: true, timer: null, tab: 'standings', sel: null, moveFrom: null, moveTo: null, moveMen: 0,
@@ -2883,7 +2882,7 @@ table.provs { width: 100%; border-collapse: collapse; font-size: 14px; }
     if (!resumeAuto()) newGame();
   }
   init();
-})();
+};
 </script>
 
 </body></html>

@@ -17,21 +17,26 @@ export type ProvIndex = number;
 export type Difficulty = 'easy' | 'medium' | 'hard' | 'veryhard' | 'extreme' | 'outrageous' | 'absurd';
 export type GameStyle = 'feudal' | 'cunning' | 'varied' | 'vigilant';
 
+/** [id, name, longitude, latitude, wealth] */
+export type ProvinceRow = [string, string, number, number, number];
+/** [id, name, colour, personality] */
+export type FactionRow = [FactionId, string, string, Personality];
+/** [rating, description, strong bot's win %, decent bot's win %] */
+export type Rating = [string, string, number, number];
+
 /** The static map and courts a game starts from (src/data). */
 export interface GameData {
-  /** [id, name, longitude, latitude, wealth] */
-  provinces: [string, string, number, number, number][];
+  provinces: ProvinceRow[];
   /** Land borders as 'a-b' pairs of province ids. */
   land: string[];
   /** Sea crossings as 'a-b' pairs of province ids. */
   sea: string[];
-  /** [id, name, colour, personality] */
-  factions: [FactionId, string, string, Personality][];
+  factions: FactionRow[];
   /** Each court's starting provinces; the first holds its ruler. */
   start: Record<FactionId, string[]>;
   /** [a, b, starting relation] */
   relations: [FactionId, FactionId, number][];
-  ratings?: Record<FactionId, string>;
+  ratings?: Record<FactionId, Rating>;
   leaders?: Record<FactionId, string>;
 }
 
