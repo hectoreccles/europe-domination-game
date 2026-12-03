@@ -54,7 +54,7 @@ export function diffName(G) {
   return DIFF_NAME[G.difficulty] || 'Medium';
 }
 // How the computer courts play: one style for all, or Varied, a style dealt to each court.
-export const STYLE_NAME = {
+export const STYLE_NAME: Record<string, string> = {
   feudal: 'Feudal',
   charlemagne: 'Charlemagne',
   cunning: 'Cunning',
@@ -65,7 +65,7 @@ export const STYLE_NAME = {
   frederick: 'Frederick',
   machiavelli: 'Machiavelli',
 };
-export const STYLE_TAG = {
+export const STYLE_TAG: Record<string, string> = {
   feudal: 'the classic court',
   charlemagne: 'a great standing army',
   cunning: 'a patient builder',

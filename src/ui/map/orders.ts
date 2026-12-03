@@ -19,7 +19,6 @@ import {
   sw,
   turnsText,
 } from '../format.ts';
-import { ordersSummary } from '../panes/command.ts';
 import { armyText, beats, HOLD, leaderOf } from '../recruit.ts';
 import { conquestRule, settlingText } from '../rules.ts';
 import { SFX } from '../sound.ts';
@@ -706,4 +705,77 @@ export function cameFrom(G, a) {
       return esc(q.name) + (!left ? '' : one ? (q.men > 0 ? ', where ' + left : ', ' + left) : ' (' + left + ')');
     });
   return parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1] : parts[0];
+}
+
+// Orders grouped by destination, with the total of every army sent there (an HTML string until this card moves
+// to Preact; the Command tab uses OrdersSummary).
+export function ordersSummary(G, me, onlyTo) {
+  var groups = {},
+    keys = [];
+  E.ordersOf(G, me).forEach(function (o) {
+    if (onlyTo != null && o.to !== onlyTo) return;
+    var k = o.march != null ? 'm' + o.march : o.to;
+    if (!groups[k]) {
+      groups[k] = [];
+      keys.push(k);
+    }
+    groups[k].push(o);
+  });
+  var h = '';
+  keys.forEach(function (key) {
+    var first = groups[key][0],
+      march = first.march != null ? E.marchById(G, first.march) : null,
+      to = march ? march.to : first.to;
+    var t = G.provinces[to],
+      mine = t.owner === me,
+      pv = E.attackPreview(G, me, to);
+    h +=
+      '<div class="ogroup"><h3><span>' +
+      (mine ? 'March to ' : 'Attack ') +
+      esc(t.name) +
+      '</span>' +
+      (mine
+        ? ''
+        : '<span class="num" tabindex="0" data-tip="Chance if the garrison stays as it is now">' + oddsPct(pv.chance) + '</span>') +
+      '</h3><ul class="olist">';
+    groups[key].forEach(function (o) {
+      h +=
+        '<li><span>' +
+        esc(G.provinces[o.from].name) +
+        ' <span class="num">' +
+        o.men +
+        ' men</span>' +
+        (march
+          ? ' <span class="hint">next stop ' + esc(G.provinces[o.to].name) + ', arrives in ' + turnsText(march.left) + '</span>'
+          : '') +
+        '</span><button data-act="unorder" data-from="' +
+        o.from +
+        '" data-to="' +
+        o.to +
+        '"' +
+        (o.march != null ? ' data-march="' + o.march + '"' : '') +
+        ' aria-label="Cancel order from ' +
+        esc(G.provinces[o.from].name) +
+        '">Cancel</button></li>';
+    });
+    h += '</ul>';
+    if (groups[key].length > 1 || !mine)
+      h +=
+        '<div class="total"><span>Total</span><span class="num">' +
+        pv.men +
+        ' men' +
+        (mine ? '' : ' · strength ' + Math.round(pv.strength) + ' vs ' + Math.round(pv.defence)) +
+        '</span></div>';
+    if (!mine)
+      h +=
+        '<div class="hint">' +
+        paint('Held by ' + E.fname(G, t.owner) + ' with ' + menText(t.men)) +
+        qm(
+          'The chance assumes the garrison stays as it is.' +
+            (t.owner === R ? ' Other powers may attack it at the same time.' : ' They may recruit or move men before the battle.'),
+        ) +
+        '</div>';
+    h += '</div>';
+  });
+  return h;
 }

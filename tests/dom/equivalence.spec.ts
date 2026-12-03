@@ -77,11 +77,20 @@ function snapshot(): Record<string, string> {
     if (el instanceof HTMLInputElement && (el.type === 'radio' || el.type === 'checkbox')) attrs.push(`:checked=${el.checked}`);
     if (el instanceof HTMLSelectElement) attrs.push(`:value=${el.value}`);
     if (el instanceof HTMLDialogElement) attrs.push(`:open=${el.open}`);
-    let inner = '';
+    // Adjacent text nodes are one run of text (Preact may split what an HTML string kept whole).
+    let inner = '',
+      text = '';
+    const flush = () => {
+      inner += text.replace(/\s+/g, ' ');
+      text = '';
+    };
     for (const n of Array.from(el.childNodes)) {
-      if (n.nodeType === 1) inner += norm(n as Element);
-      else if (n.nodeType === 3) inner += (n.textContent || '').replace(/\s+/g, ' ');
+      if (n.nodeType === 1) {
+        flush();
+        inner += norm(n as Element);
+      } else if (n.nodeType === 3) text += n.textContent || '';
     }
+    flush();
     return `<${tag}${attrs.length ? ` ${attrs.join(' ')}` : ''}>${inner}</${tag}>`;
   };
   const out: Record<string, string> = {};
@@ -149,7 +158,7 @@ async function act(page: Page, [kind, i]: [string, number, string], pick: number
   if (kind === 'select') {
     const values = await el.locator('option').evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value));
     await el.selectOption(values[pick % values.length]!);
-  } else await el.click({ timeout: 2000 });
+  } else await el.click({ timeout: 2000, force: true }); // candidates() checked it is visible and hit
 }
 
 const CHROME = ['menuBtn', '+', '−', 'zoomHome', '⤢', 'surrenderBtn', 'pastBtn', 'rulesBtn', 'saveBtn', 'endTurnBtn', 'stepBtn', 'playBtn'];

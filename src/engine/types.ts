@@ -373,6 +373,8 @@ export interface GameState {
   _nbr?: { turn: number } & Record<FactionId, { h: FactionId | null; a: number }>;
   _loc?: { turn: number; rs: Record<FactionId, number> };
   _bal?: { turn: number } & Record<FactionId, FactionId | null>;
+  /** Set by the page: the turn each court last refused the player's offer of peace (one answer a turn). */
+  peaceAsked?: Record<FactionId, number>;
   [k: string]: unknown;
 }
 
