@@ -224,8 +224,8 @@ export function VictoryMeter({ G, me }: { G: GameState; me: FactionId }) {
   );
 }
 
-/** The player's choice of pope, while a schism is announced. */
-export function PopeChoice({ G, me, w }: { G: GameState; me: FactionId; w: EventWarning }) {
+/** The player's choice of pope, while a schism is announced. Without onPick the buttons go by their data-act. */
+export function PopeChoice({ G, me, w, onPick }: { G: GameState; me: FactionId; w: EventWarning; onPick?: (side: string) => void }) {
   const sides = w.sides;
   if (!sides || sides[me] == null) return <small>Only the Catholic courts take sides; you stay out of it.</small>;
   return (
@@ -236,7 +236,7 @@ export function PopeChoice({ G, me, w }: { G: GameState; me: FactionId; w: Event
       </small>
       <div class="action" style={{ marginTop: '6px' }}>
         {Object.keys(E.POPES).map((k) => (
-          <button data-act="pope" data-side={k} class={sides[me] === k ? 'primary' : undefined}>
+          <button data-act="pope" data-side={k} class={sides[me] === k ? 'primary' : undefined} onClick={onPick && (() => onPick(k))}>
             Back {E.POPES[k]} (
             {Object.keys(sides)
               .filter((f) => f !== me && sides[f] === k)

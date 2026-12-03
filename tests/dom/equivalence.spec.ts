@@ -28,51 +28,59 @@ function rng(seed: number) {
   };
 }
 
-async function boot(browser: Browser, url: string, who: string): Promise<Page> {
+/**
+ * A page with the game loaded, as `who` on Medium (or watching, for ''), with `store` added to its localStorage.
+ * Math.random is replaced by a generator started from `seed`, so both pages deal the same game.
+ */
+async function boot(browser: Browser, url: string, who: string, store: Record<string, string> = {}, seed = 12345): Promise<Page> {
   // Reduced motion: the map jumps instead of gliding, since a glide is timed by animation frames, which the fake
   // clock does not pace exactly alike on two pages.
   const page = await browser.newPage({ viewport: { width: 1400, height: 1000 }, reducedMotion: 'reduce' });
-  await page.addInitScript(() => {
-    let s = 12345;
-    Math.random = () => {
-      s = (Math.imul(s, 1103515245) + 12345) & 0x7fffffff;
-      return s / 0x80000000;
-    };
-    try {
-      localStorage.setItem('edf-sound', 'off');
-      // A few finished games, so Past games draws its table and not only its empty notice.
-      const game = (o: object) => ({
-        at: Date.UTC(2025, 5, 1),
-        mode: 'Hard',
-        lv: 2,
-        faction: 'french',
-        name: 'French',
-        color: '#3a6bc4',
-        result: 'win',
-        how: 'Early victory',
-        turns: 61,
-        peak: 30,
-        peakShare: 0.42,
-        final: 28,
-        captured: 22,
-        lost: 5,
-        won: 31,
-        lostB: 9,
-        wars: 4,
-        betrayals: 0,
-        hegTurns: 12,
-        ...o,
-      });
-      localStorage.setItem(
-        'edf-past',
-        JSON.stringify([
-          game({}),
-          game({ mode: 'Hard · Cunning', name: 'Turks & Co', result: 'loss', how: 'Destroyed', betrayals: 2 }),
-          game({ mode: 'Easy', result: 'surrender', how: '', turns: 14 }),
-        ]),
-      );
-    } catch {}
-  });
+  await page.addInitScript(
+    ([store, seed]) => {
+      let s = seed;
+      Math.random = () => {
+        s = (Math.imul(s, 1103515245) + 12345) & 0x7fffffff;
+        return s / 0x80000000;
+      };
+      try {
+        localStorage.setItem('edf-sound', 'off');
+        // A few finished games, so Past games draws its table and not only its empty notice.
+        const game = (o: object) => ({
+          at: Date.UTC(2025, 5, 1),
+          mode: 'Hard',
+          lv: 2,
+          faction: 'french',
+          name: 'French',
+          color: '#3a6bc4',
+          result: 'win',
+          how: 'Early victory',
+          turns: 61,
+          peak: 30,
+          peakShare: 0.42,
+          final: 28,
+          captured: 22,
+          lost: 5,
+          won: 31,
+          lostB: 9,
+          wars: 4,
+          betrayals: 0,
+          hegTurns: 12,
+          ...o,
+        });
+        localStorage.setItem(
+          'edf-past',
+          JSON.stringify([
+            game({}),
+            game({ mode: 'Hard · Cunning', name: 'Turks & Co', result: 'loss', how: 'Destroyed', betrayals: 2 }),
+            game({ mode: 'Easy', result: 'surrender', how: '', turns: 14 }),
+          ]),
+        );
+        for (const [k, v] of Object.entries(store)) localStorage.setItem(k, v);
+      } catch {}
+    },
+    [store, seed] as const,
+  );
   page.on('dialog', (d) => d.accept()); // confirm(): yes, on both pages
   // No web fonts on either page (Google Fonts on the legacy one, bundled files on the app), so both lay out
   // text with the same fallback font from the start.
@@ -100,8 +108,12 @@ function snapshot(): Record<string, string> {
       if (a.name === 'checked' || a.name === 'selected') continue;
       let v = a.value;
       // Pixel positions to the whole pixel: text split into several nodes is not kerned across them, which can
-      // move a measured position by a fraction of a pixel.
-      if (a.name === 'style') v = (el as HTMLElement).style.cssText.replace(/(-?\d+\.\d+)px/g, (_, n) => `${Math.round(Number(n))}px`);
+      // move a measured position by a fraction of a pixel. Percentages to two places: Chrome keeps the last digit
+      // of one parsed from a style attribute differently from one set through element.style, as Preact does.
+      if (a.name === 'style')
+        v = (el as HTMLElement).style.cssText
+          .replace(/(-?\d+\.\d+)px/g, (_, n) => `${Math.round(Number(n))}px`)
+          .replace(/(-?\d+\.\d+)%/g, (_, n) => `${Number(n).toFixed(2)}%`);
       else if (a.name === 'class') v = v.split(/\s+/).filter(Boolean).sort().join(' ');
       attrs.push(`${a.name}="${v}"`);
     }
@@ -290,3 +302,52 @@ test('rules', async ({ browser }) => {
   await same(L, A, 'with the rules open');
   await Promise.all([L.close(), A.close()]);
 });
+
+// Events come from turn 25 at the earliest, further than the monkey plays: end turn after turn, with the replay
+// off, answering whatever the turn asks, until three events have been announced or begun. These courts live long
+// enough to see them while doing nothing, and the Polish game (seed 5) has a schism, where they choose a pope.
+const ANSWERS = ['card', 'roomplay', 'drop', 'stand', 'fighton', 'endTurnBtn'];
+for (const [who, seed] of [
+  ['egyptians', 12345],
+  ['byzantines', 12345],
+  ['polish', 5],
+] as const) {
+  test(`events (${who}, seed ${seed})`, async ({ browser }) => {
+    test.setTimeout(300_000);
+    const store = { 'edf-replay': '0' };
+    const [L, A] = await Promise.all([boot(browser, LEGACY, who, store, seed), boot(browser, APP, who, store, seed)]);
+    const errors: string[] = [];
+    A.on('pageerror', (e) => errors.push(`app: ${e.message}`));
+    L.on('pageerror', (e) => errors.push(`legacy: ${e.message}`));
+    const both = (f: (p: Page) => Promise<unknown>) => Promise.all([f(L), f(A)]);
+    let seen = 0,
+      popes = 0;
+    for (let step = 0; step < 250 && seen < 3; step++) {
+      if (await A.evaluate(() => (document.getElementById('cardwin') as HTMLDialogElement).open)) {
+        seen++;
+        await same(L, A, `event ${seen}`);
+        // Under a schism, back the first pope (the choice goes through PopeChoice's own handler); else Understood.
+        const pick = (await A.locator('#cardwin [data-act=pope]').count()) ? '#cardwin [data-act=pope] >> nth=0' : '#cardwinOk';
+        if (pick !== '#cardwinOk') popes++;
+        await both((p) => p.click(pick));
+        await both((p) => p.clock.runFor(500));
+        await same(L, A, `after answering event ${seen}`);
+        continue;
+      }
+      const [cl, ca] = await Promise.all([L.evaluate(candidates), A.evaluate(candidates)]);
+      expect(ca, `step ${step}: the same things to click`).toEqual(cl);
+      // Answer what the map card asks (take a fortune card, make room for it, stand and fight, play on after
+      // winning); otherwise end the turn.
+      const c = ANSWERS.map((k) => cl.find((x) => x[2] === k)).find(Boolean);
+      if (!c) break;
+      await both((p) => act(p, c, 0));
+      await both((p) => p.mouse.move(2, 2));
+      await both((p) => p.clock.runFor(c[2] === 'endTurnBtn' ? 3000 : 300));
+      await same(L, A, `step ${step} (${c[2]})`);
+    }
+    expect(seen, 'events seen').toBe(3);
+    if (who === 'polish') expect(popes, 'a pope chosen in the schism').toBe(1);
+    expect(errors).toEqual([]);
+    await both((p) => p.close());
+  });
+}

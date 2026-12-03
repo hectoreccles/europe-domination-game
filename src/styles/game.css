@@ -289,46 +289,6 @@ input[type="number"] {
   padding: 4px 18px 16px;
   font-size: 14px;
 }
-.wincard {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  gap: 4px;
-  margin-top: 10px;
-  padding: 18px 14px 14px;
-  border: 2px solid var(--rc);
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--rc) 7%, var(--panel));
-}
-.wincard .rname {
-  margin: 8px 0 0;
-}
-.wincard .cname {
-  font-family: var(--display);
-  font-size: 22px;
-  line-height: 1.1;
-}
-.wincard p {
-  margin: 4px 0 0;
-}
-.wincard small {
-  color: var(--muted);
-}
-.cbadge.lg {
-  width: 76px;
-  height: 76px;
-  border-width: 3px;
-  border-radius: 14px;
-}
-.cbadge.lg svg {
-  width: 48px;
-  height: 48px;
-  stroke-width: 1.5;
-}
-.cbadge.lg.r-legendary {
-  box-shadow: 0 0 0 5px color-mix(in srgb, var(--rc) 22%, transparent);
-}
 #recruit .rhead {
   position: sticky;
   top: 0;

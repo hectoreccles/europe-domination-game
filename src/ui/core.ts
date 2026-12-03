@@ -89,7 +89,8 @@ export interface UiState {
   replay: Replay | null;
   /** The turn just played, as it was played back, for the Chronicle's Last turn. */
   lastTurn: { turn: number; items: ReplayItem[] } | null;
-  logMark: number | null;
+  /** The last log entry before the turn was played ('start' when the log was empty), so the turn's own entries can be found. */
+  logMark: LogEntry | 'start' | null;
   rec?: RecruitState;
   /** The fortune card picked from an offer, waiting for a place in the hand. */
   pickK?: number | null;

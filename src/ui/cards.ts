@@ -2,7 +2,6 @@
 // Fortune cards: the Cards tab, the card picker and the cards won this turn.
 import type { Card, FactionId, GameState } from '../engine/types.ts';
 import { E, S } from './core.ts';
-import { esc } from './format.ts';
 
 // A little picture for each type of card, drawn in its rarity's colour.
 export const CARD_ICONS: Record<string, string> = {
@@ -38,19 +37,6 @@ export function sortHint(c) {
   return 'Play it when you choose. It is then used up.';
 }
 export const RARITY_NAME: Record<string, string> = { common: 'Common', uncommon: 'Uncommon', rare: 'Rare', legendary: 'Legendary' };
-export function cardBadge(type, rarity, sm, title, lg) {
-  return (
-    '<span class="cbadge r-' +
-    rarity +
-    (sm ? ' sm' : '') +
-    (lg ? ' lg' : '') +
-    '"' +
-    (title ? ' data-tip="' + esc(title) + '" tabindex="0" role="img" aria-label="' + esc(title) + '"' : ' aria-hidden="true"') +
-    '><svg viewBox="0 0 24 24">' +
-    (CARD_ICONS[type] || '') +
-    '</svg></span>'
-  );
-}
 // Gold a turn from pilgrim roads still open.
 export function pilgrimGold(G, f) {
   var n = 0;

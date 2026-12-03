@@ -1,14 +1,11 @@
 // @ts-nocheck: typed as each part moves to Preact
 // Driving the game: watching the computer, new games and ending turns.
-import { cardBadge, heldText, RARITY_NAME } from './cards.ts';
 import { $, D, E, S } from './core.ts';
 import { showEvents } from './events.ts';
-import { esc } from './format.ts';
 import { renderAll } from './frame.ts';
 import { renderOrders } from './map/orders.ts';
 import { focusOn, fullW, setView } from './map/zoom.ts';
 import { popWars } from './news.ts';
-import { leaderOf } from './recruit.ts';
 import { finishReplay, replayItems, replaySpeed, startReplay, stepReplay } from './replay.ts';
 import { gameLabel, writeSave } from './saves.ts';
 import { SFX } from './sound.ts';
@@ -191,48 +188,4 @@ export function turnDone(replayed) {
   if (!replayed) popWars(G, t0);
   if (G.offer && !G.winner) SFX.victory(); // a choice of cards waits in the map card
   if (me && showEvents(G, me)) SFX.defeat();
-}
-// The cards your leader won this turn, shown in a dialog once the turn is over.
-export function showWonCards(G, me, t0) {
-  var won = (G.factions[me].hand || []).filter(function (c) {
-    return c.won && c.turn === t0;
-  });
-  if (!won.length || G.winner) return;
-  $('cardwinTitle').textContent = won.length > 1 ? won.length + ' fortune cards' : 'Fortune card';
-  var h = '';
-  won.forEach(function (c) {
-    var did = c.text ? c.text.replace(/\btheir\b/g, 'your') : heldText(G, me, c);
-    h +=
-      '<div class="wincard r-' +
-      c.rarity +
-      '">' +
-      cardBadge(c.type, c.rarity, false, null, true) +
-      '<span class="rname">' +
-      RARITY_NAME[c.rarity] +
-      '</span><span class="cname">' +
-      esc(E.CARD_NAMES[c.type]) +
-      '</span>' +
-      '<p>' +
-      esc(did.charAt(0).toUpperCase() + did.slice(1)) +
-      '.</p>' +
-      (c.type === 'guard' ? '<p><small>' + esc(heldText(G, me, c)) + '.</small></p>' : '') +
-      '<p><small>' +
-      esc(leaderOf(G, me)) +
-      '’s victory at ' +
-      esc(c.won) +
-      '</small></p></div>';
-  });
-  $('cardwinBody').innerHTML =
-    h +
-    '<div class="action" style="justify-content:center;margin-top:14px"><button class="primary" id="cardwinOk">' +
-    (won.length > 1 ? 'Take them' : 'Take it') +
-    '</button></div>';
-  $('cardwinOk').onclick = function () {
-    $('cardwin').close();
-  };
-  var d = $('cardwin');
-  if (d.open) d.close();
-  if (d.showModal) d.showModal();
-  else d.setAttribute('open', '');
-  SFX.victory();
 }
