@@ -1,5 +1,6 @@
 // @ts-nocheck: typed as each part moves to Preact
 // Fortune cards: the Cards tab, the card picker and the cards won this turn.
+import type { Card, FactionId, GameState } from '../engine/types.ts';
 import { E, S } from './core.ts';
 import { esc, menText, oddsPct, paint, pct, qm, sw, tipq } from './format.ts';
 import { cameFrom } from './map/orders.ts';
@@ -7,7 +8,7 @@ import { armyText, leaderOf } from './recruit.ts';
 import { saveIndex } from './saves.ts';
 
 // A little picture for each type of card, drawn in its rarity's colour.
-export const CARD_ICONS = {
+export const CARD_ICONS: Record<string, string> = {
   land: '<path d="M4 21h16M6 21V10h12v11M6 10V6h2.5v2H11V6h2v2h2.5V6H18v4"/><path d="M10.5 21v-3.5a1.5 1.5 0 0 1 3 0V21"/>',
   garrison: '<path d="M12 3l7 3v5c0 5-3.2 8.3-7 10-3.8-1.7-7-5-7-10V6z"/><path d="M12 7v10M8.5 11h7"/>',
   gold: '<ellipse cx="12" cy="6.5" rx="6" ry="2.5"/><path d="M6 6.5v5c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5v-5M6 11.5v5c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5v-5"/>',
@@ -30,7 +31,7 @@ export const CARD_ICONS = {
   masons: '<path d="M3 20h18M4.5 20v-4h7v4M12.5 20v-4h7v4M8 16v-4h8v4"/><path d="M14.5 3.5l5 5-2 2-5-5z"/>',
   drill: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1"/>',
 };
-export const SORT_NAME = { tactic: 'Tactic', timed: 'Timed', edict: 'Edict' };
+export const SORT_NAME: Record<string, string> = { tactic: 'Tactic', timed: 'Timed', edict: 'Edict' };
 // What each sort of card does with its place in the hand, in a few words.
 export function sortHint(c) {
   var s = E.sortOf(c);
@@ -42,7 +43,7 @@ export function sortHint(c) {
 export function sortTag(c) {
   return tipq(SORT_NAME[E.sortOf(c)], sortHint(c));
 }
-export const RARITY_NAME = { common: 'Common', uncommon: 'Uncommon', rare: 'Rare', legendary: 'Legendary' };
+export const RARITY_NAME: Record<string, string> = { common: 'Common', uncommon: 'Uncommon', rare: 'Rare', legendary: 'Legendary' };
 export function cardBadge(type, rarity, sm, title, lg) {
   return (
     '<span class="cbadge r-' +
@@ -134,23 +135,8 @@ export function canPlayCards(G, me) {
   var F = me && G.factions[me];
   return !!(F && F.alive && !G.winner && !G.surrendered && !G.pending && !G.offer && !(S.replay && !S.replay.wait));
 }
-// A held card in the Cards tab, with its Play and Discard buttons.
-export function heldLine(G, me, c, i, live) {
-  var why = E.cannotPlay(G, me, c),
-    ed = E.sortOf(c) === 'edict',
-    h = '<div class="cact">';
-  if (ed) h += '<span class="atwork">At work</span>';
-  else h += '<button class="primary" data-act="playcard" data-i="' + i + '"' + (why || !live ? ' disabled' : '') + '>Play</button>';
-  h +=
-    S.discardI === i
-      ? '<button data-act="discard" data-i="' + i + '">Discard for good?</button><button data-act="nodiscard">Keep</button>'
-      : '<button data-act="discard" data-i="' + i + '"' + (live ? '' : ' disabled') + '>Discard</button>';
-  h += '</div>';
-  if (why && !ed) h += '<small class="why">' + esc(why) + '.</small>';
-  return cardLine(G, me, c, h);
-}
 // Every card at work for f: edicts held, timed cards still running, alliances that hold.
-export function atWork(G, f) {
+export function atWork(G: GameState, f: FactionId): Card[] {
   var F = G.factions[f];
   return (F.held || [])
     .filter(function (c) {
@@ -161,94 +147,6 @@ export function atWork(G, f) {
         return E.cardActive(G, f, c);
       }),
     );
-}
-// The Cards tab: your hand, your cards still running, those already played, and every other court's cards at work.
-export function cardsPane() {
-  var G = S.G,
-    me = G.player,
-    h = '',
-    C = E.CFG;
-  var odds =
-    'Each card offered is ' +
-    E.RARITIES.map(function (r) {
-      return RARITY_NAME[r].toLowerCase() + ' ' + Math.round(C.cardOdds[r] * 100) + '%';
-    }).join(', ') +
-    '. Hover or tap a badge for what it does.';
-  if (me && G.factions[me].alive) {
-    var F = G.factions[me],
-      held = F.held || [],
-      live = canPlayCards(G, me);
-    h += '<div class="eyebrow" style="margin-top:4px">Your hand · ' + held.length + ' of ' + C.handMax + qm(odds) + '</div>';
-    h += held.length
-      ? '<ul class="clist">' +
-        held
-          .map(function (c, i) {
-            return heldLine(G, me, c, i, live);
-          })
-          .join('') +
-        '</ul>'
-      : '<p class="hint" style="margin:0">Empty' +
-        qm('Every battle ' + leaderOf(G, me) + ' wins offers a choice of ' + C.cardOffer + ' cards.') +
-        '</p>';
-    var run = (F.hand || [])
-        .filter(function (c) {
-          return E.cardActive(G, me, c);
-        })
-        .reverse(),
-      off = (F.hand || [])
-        .filter(function (c) {
-          return !E.cardActive(G, me, c);
-        })
-        .reverse();
-    if (run.length)
-      h +=
-        '<div class="eyebrow">Still at work</div><ul class="clist">' +
-        run
-          .map(function (c) {
-            return cardLine(G, me, c);
-          })
-          .join('') +
-        '</ul>';
-    if (off.length)
-      h +=
-        '<div class="eyebrow">Played</div><ul class="clist spent">' +
-        off
-          .map(function (c) {
-            return cardLine(G, me, c);
-          })
-          .join('') +
-        '</ul>';
-  }
-  var rows = G.order
-    .filter(function (f) {
-      return f !== me && G.factions[f].alive;
-    })
-    .map(function (f) {
-      var on = atWork(G, f);
-      return (
-        '<span class="fname">' +
-        sw(f) +
-        esc(E.fname(G, f)) +
-        '</span><span class="mini">' +
-        (on.length
-          ? on
-              .map(function (c) {
-                return cardBadge(c.type, c.rarity, true, RARITY_NAME[c.rarity] + ' ' + E.CARD_NAMES[c.type] + ': ' + heldText(G, f, c));
-              })
-              .join('')
-          : '<span class="hint">none</span>') +
-        '</span>'
-      );
-    });
-  h +=
-    '<div class="eyebrow"' +
-    (me ? '' : ' style="margin-top:4px"') +
-    '>' +
-    (me ? 'Other courts’ cards at work' : 'Cards at work' + qm(odds)) +
-    '</div><div class="courtcards">' +
-    rows.join('') +
-    '</div>';
-  return h;
 }
 export function offerLand(G) {
   var c = (G.offer || []).filter(function (x) {
