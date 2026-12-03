@@ -1,47 +1,45 @@
-// @ts-nocheck: typed in a later pass
 // Fortunes of War engine: game rules, diplomacy and computer opponents.
 // Pure logic with no DOM access, so it runs in the browser and headless (tests, tools).
 // EENGINE keeps the shape of the original single-file engine, so callers can use `E.fn(G, ...)`.
 import { improve, planMix, recruit, recruitMix, upgradeTech } from './actions.ts';
 import { garrisonNeed, threatAt } from './ai/assess.ts';
-import { BRAIN, STYLES, STYLE_AIV, STYLE_IDS, TRAINED, gene } from './ai/brains.ts';
+import { BRAIN, gene, STYLE_AIV, STYLE_IDS, STYLES, TRAINED } from './ai/brains.ts';
 import { aiDiplomacy } from './ai/diplomacy.ts';
 import { aiMilitaryLookahead } from './ai/lookahead.ts';
 import { aiMilitary } from './ai/military.ts';
 import { aiSpend } from './ai/spend.ts';
 import {
   ALL_KINDS,
-  KINDS,
-  PRESETS,
-  UNITS,
-  VS,
   addArmy,
   canRaise,
   copyArmy,
   describe,
   drawArmy,
+  KINDS,
   mixArmy,
+  PRESETS,
   presetMix,
   subArmy,
   total,
+  UNITS,
+  VS,
 } from './army.ts';
 import {
+  aiPickCard,
+  aiTakeCard,
   CARD_NAMES,
   CARD_RARITY,
   CARD_SORT,
   CARD_TYPES,
-  RARITIES,
-  aiPickCard,
-  aiTakeCard,
   cannotPlay,
   cardActive,
   cardLv,
   cardPool,
   cardScale,
   cardSize,
+  cardsOn,
   cardText,
   cardTurns,
-  cardsOn,
   discardCard,
   drawCards,
   garrisonCard,
@@ -50,6 +48,7 @@ import {
   pickCard,
   plagueTarget,
   playCard,
+  RARITIES,
   rarityOf,
   recalcCards,
   skipOffer,
@@ -60,7 +59,7 @@ import {
 import { assaultOdds, attackPreview, takeLosses } from './combat.ts';
 import { CFG, REBELS } from './config.ts';
 import { acceptsAlliance, acceptsPeace, allianceGround, breakAlliance, declareWar, formAlliance, makePeace } from './diplomacy.ts';
-import { CATHOLIC, EVENT_NAMES, POPES, REGION_NAMES, chooseSide, eventStatus, regionOf, unrestTarget } from './events.ts';
+import { CATHOLIC, chooseSide, EVENT_NAMES, eventStatus, POPES, REGION_NAMES, regionOf, unrestTarget } from './events.ts';
 import { HOOK, leaderAt } from './leaders.ts';
 import { addMarch, marchById, marchesOf, roadThrough } from './marches.ts';
 import { addOrder, orderable, orderableArmy, ordersOf, removeOrder, reserved, reservedArmy } from './orders.ts';
@@ -69,8 +68,8 @@ import {
   allied,
   allies,
   armyCost,
-  atWar,
   attackStrength,
+  atWar,
   available,
   availableArmy,
   boostOf,

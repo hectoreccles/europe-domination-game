@@ -1,9 +1,6 @@
-// @ts-nocheck: typed in a later pass
 // Computer courts' attack and defence orders.
-import { depthOf, expectedDefence, garrisonNeed, havenScore, intentOf, threatAt, underAttack } from './assess.ts';
-import { aiv, gene } from './brains.ts';
-import { unrestRide } from './spend.ts';
-import { ATTACKERS, UNITS, addArmy, copyArmy, drawArmy, subArmy, total } from '../army.ts';
+
+import { ATTACKERS, addArmy, copyArmy, drawArmy, subArmy, total, UNITS } from '../army.ts';
 import { wall } from '../combat.ts';
 import { CFG, REBELS } from '../config.ts';
 import { HOOK, leaderAt } from '../leaders.ts';
@@ -12,8 +9,8 @@ import { addOrder, orderableArmy, reservedArmy } from '../orders.ts';
 import { balanced, threatOf } from '../power.ts';
 import {
   allied,
-  atWar,
   attackStrength,
+  atWar,
   boostOf,
   defendStrength,
   holding,
@@ -23,9 +20,39 @@ import {
   qualityMult,
   winProb,
 } from '../queries.ts';
+import type { Army, FactionId, GameState, ProvIndex, Province } from '../types.ts';
 import { clamp } from '../util.ts';
+import { depthOf, expectedDefence, garrisonNeed, havenScore, intentOf, threatAt, underAttack } from './assess.ts';
+import { aiv, gene } from './brains.ts';
+import { unrestRide } from './spend.ts';
 
-export function aiMilitary(G, f, opts) {
+/** One attack the computer weighs: its target, the armies it could gather, and what it is worth. */
+interface AttackPlan {
+  t: ProvIndex;
+  srcs: { p: ProvIndex; u: Army; men: number; q: number }[];
+  tot: number;
+  men: number;
+  D: number;
+  value: number;
+  lead: ProvIndex | null;
+  hunt: boolean | number;
+}
+
+/** Variations the lookahead tries on the standard plan (see ai/lookahead.ts). */
+export interface MilitaryOpts {
+  /** Added to the odds an attack needs. */
+  threshDelta?: number;
+  /** The odds at which an attack goes ahead with everything. */
+  commit?: number;
+  /** No attacks at all this turn. */
+  noAttack?: boolean;
+  /** Targets to leave alone. */
+  skip?: ProvIndex[];
+  /** Leave alone whatever the standard plan attacks first. */
+  skipFirst?: boolean;
+}
+
+export function aiMilitary(G: GameState, f: FactionId, opts?: MilitaryOpts | null): ProvIndex[] {
   opts = opts || {};
   const F = G.factions[f],
     P = F.pers;
@@ -33,8 +60,8 @@ export function aiMilitary(G, f, opts) {
     commit = opts.commit || gene(G, f, 'commit');
   const rt = gene(G, f, 'revengeTurns'),
     revenge = gene(G, f, 'revenge');
-  const need = {},
-    avenge = {},
+  const need: Record<ProvIndex, number> = {},
+    avenge: Record<FactionId, boolean> = {},
     pinned = aiv(G, f, 'unrest') ? unrestRide(G, f) : false;
   owned(G, f).forEach((p) => {
     need[p.i] = garrisonNeed(G, f, p);
@@ -44,14 +71,14 @@ export function aiMilitary(G, f, opts) {
   });
   // Men free to leave: this turn's recruits cannot march, but they do count towards the garrison left behind.
   // The best attackers go first and the best defenders stay.
-  function spare(p, bold) {
+  function spare(p: Province, bold?: boolean): Army {
     const keep = need[p.i] * (bold ? gene(G, f, 'counterGarrison') : 1);
     const stay = subArmy(copyArmy(p.u), reservedArmy(G, p.i));
     delete stay.lead; // the leader may ride off, so the garrison must hold without him
-    let free = orderableArmy(G, p.i),
-      D = defendStrength(stay, p.q, null),
+    const free = orderableArmy(G, p.i),
       qm = qualityMult(p.q),
-      send = {};
+      send: Army = {};
+    let D = defendStrength(stay, p.q, null);
     ATTACKERS.forEach((k) => {
       const have = free[k] || 0;
       if (!have) return;
@@ -65,11 +92,11 @@ export function aiMilitary(G, f, opts) {
     return send;
   }
   const intent = intentOf(G, f);
-  function foe(o) {
+  function foe(o: FactionId) {
     return hostile(G, f, o) || (intent != null && o === intent);
   }
   function hostileTargets() {
-    const targets = {};
+    const targets: Record<ProvIndex, boolean> = {};
     owned(G, f).forEach((p) => {
       p.adj.forEach((j) => {
         const q = G.provinces[j];
@@ -90,7 +117,7 @@ export function aiMilitary(G, f, opts) {
           const q = G.provinces[k];
           if (gap <= 0 || q.owner !== f || (q.wealth + q.level > x.p.wealth + x.p.level && need[k] > 0)) return;
           const u = spare(q),
-            send = {};
+            send: Army = {};
           ATTACKERS.slice()
             .reverse()
             .forEach((kk) => {
@@ -108,20 +135,20 @@ export function aiMilitary(G, f, opts) {
   }
   // 1. Attack orders, best prizes first, pooling troops from every adjacent province.
   //    Each is sized against the defence expected when it lands.
-  const chosen = {},
-    attacked = [],
+  const chosen: Record<ProvIndex, boolean> = {},
+    attacked: ProvIndex[] = [],
     TM = threatOf(G, f);
   for (let round = 0; round < (opts.noAttack ? 0 : 8); round++) {
-    const plans = [];
+    const plans: AttackPlan[] = [];
     hostileTargets().forEach((j) => {
       if (chosen[j] || (opts.skip && opts.skip.indexOf(j) >= 0)) return;
       const t = G.provinces[j],
-        counter = !!avenge[t.owner] || (t.prev === f && G.turn - t.prevTurn < rt);
-      let srcs = [],
-        pool = {},
-        qm = 0,
+        counter = !!avenge[t.owner] || (t.prev === f && G.turn - t.prevTurn! < rt);
+      const srcs: AttackPlan['srcs'] = [],
+        pool: Army = {};
+      let qm = 0,
         men = 0,
-        leadAt = null;
+        leadAt: ProvIndex | null = null;
       t.adj.forEach((k) => {
         const p = G.provinces[k];
         if (p.owner !== f) return;
@@ -138,7 +165,7 @@ export function aiMilitary(G, f, opts) {
       if (!men && leadAt == null) return;
       // Allies share their plans: a garrison facing several armies splits between them.
       const friends = balanced(G) ? alliedAttack(G, f, j) : 0;
-      function odds(u, q) {
+      function odds(u: Army, q: number) {
         let s = attackStrength(u, q, t.u, boostOf(G, f)),
           d = expectedDefence(G, f, t, u);
         if (friends) d *= s / (s + friends);
@@ -163,7 +190,7 @@ export function aiMilitary(G, f, opts) {
         wp = o0.wp;
       if (wp < thresh - (counter ? gene(G, f, 'counterOdds') : 0)) return;
       let value = (t.wealth + t.level) * (t.owner === REBELS ? 1 : gene(G, f, 'warPrize')) * wp;
-      if (t.prev === f && G.turn - t.prevTurn < 30) value *= gene(G, f, 'retake'); // take back what was ours
+      if (t.prev === f && G.turn - t.prevTurn! < 30) value *= gene(G, f, 'retake'); // take back what was ours
       // At war, go for the provinces the enemy has left thinly held.
       if (t.owner !== REBELS && (atWar(G, f, t.owner) || t.owner === intent))
         value *= 1 + gene(G, f, 'raid') * clamp(1 - (2 * D) / tot, 0, 1);
@@ -219,7 +246,7 @@ export function aiMilitary(G, f, opts) {
       if (chosen[j] || t.owner === REBELS || !(atWar(G, f, t.owner) || t.owner === intent) || (opts.skip && opts.skip.indexOf(j) >= 0))
         return;
       const D0 = defendStrength(t.u, t.q, null, boostOf(G, t.owner)) * wall(t);
-      let best = null;
+      let best: { k: ProvIndex; u: Army } | null = null;
       t.adj.forEach((k) => {
         const p = G.provinces[k];
         if (p.owner !== f) return;
@@ -228,8 +255,8 @@ export function aiMilitary(G, f, opts) {
         const keep = need[k] * 0.6,
           stay = subArmy(copyArmy(p.u), reservedArmy(G, k));
         delete stay.lead;
-        let D = defendStrength(stay, p.q, null),
-          send = {},
+        let D = defendStrength(stay, p.q, null);
+        const send: Army = {},
           qm = qualityMult(p.q);
         for (let a = 0; a < ATTACKERS.length; a++) {
           let kk = ATTACKERS[a],
@@ -244,12 +271,13 @@ export function aiMilitary(G, f, opts) {
         if (
           total(send) &&
           winProb(attackStrength(send, p.q, t.u, boostOf(G, f)), D0) >= CFG.aiRaidOdds &&
-          (!best || total(send) < total(best.u))
+          (!best || total(send) < total((best as { u: Army }).u))
         )
           best = { k: k, u: send };
       });
-      if (best) {
-        addOrder(G, f, best.k, j, best.u);
+      const raid = best as { k: ProvIndex; u: Army } | null; // set inside forEach, which TS cannot see
+      if (raid) {
+        addOrder(G, f, raid.k, j, raid.u);
         chosen[j] = true;
         attacked.push(j);
       }
@@ -291,7 +319,7 @@ export function aiMilitary(G, f, opts) {
 
   // 2. Pick the next objective and mass troops beside it, favouring targets
   //    an ally is also fighting for.
-  let best = null,
+  let best: ProvIndex | null = null,
     bestScore = -1;
   hostileTargets().forEach((j) => {
     const t = G.provinces[j];
@@ -309,18 +337,19 @@ export function aiMilitary(G, f, opts) {
   });
   F.focus = best;
   if (best == null) return attacked;
-  let stage = null;
+  let found: Province | null = null;
   G.provinces[best].adj.forEach((k) => {
     const p = G.provinces[k];
-    if (p.owner === f && (!stage || provStrength(p) > provStrength(stage))) stage = p;
+    if (p.owner === f && (!found || provStrength(p) > provStrength(found))) found = p;
   });
+  const stage = found as Province | null; // set inside forEach, which TS cannot see
   if (!stage) return attacked;
   F.stage = stage.i;
-  const dist = {};
+  const dist: Record<ProvIndex, number> = {};
   dist[stage.i] = 0;
   const queue = [stage.i];
   while (queue.length) {
-    const i = queue.shift();
+    const i = queue.shift()!;
     G.provinces[i].adj.forEach((j) => {
       if (G.provinces[j].owner === f && dist[j] == null) {
         dist[j] = dist[i] + 1;
@@ -335,7 +364,7 @@ export function aiMilitary(G, f, opts) {
       const u = spare(p);
       if (!total(u)) return;
       // Step towards the front, topping up any neighbour that is short on the way.
-      let step = null;
+      let step: ProvIndex | null = null;
       p.adj.forEach((j) => {
         if (dist[j] !== dist[p.i] - 1) return;
         const q = G.provinces[j],
@@ -350,7 +379,7 @@ export function aiMilitary(G, f, opts) {
 }
 
 // Strength f's allies have already ordered against province j.
-export function alliedAttack(G, f, j) {
+export function alliedAttack(G: GameState, f: FactionId, j: ProvIndex) {
   let s = 0;
   G.orders.forEach((o) => {
     if (o.to === j && o.f !== f && allied(G, f, o.f)) s += attackStrength(o.u, G.provinces[o.from].q, null);
@@ -364,7 +393,7 @@ export function alliedAttack(G, f, j) {
 // included, plays the standard plan. It plays out this turn and the next
 // (everyone's replies), several times with different dice, and keeps the plan
 // that leaves it best off.
-export const VARIANTS = [
+export const VARIANTS: MilitaryOpts[] = [
   {}, // the standard plan
   { threshDelta: 0.12 }, // cautious: only the surest attacks
   { threshDelta: -0.15, commit: 0.97 }, // bold: more attacks, sent in force

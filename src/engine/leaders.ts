@@ -1,14 +1,18 @@
-// @ts-nocheck: typed in a later pass
 // Rulers in the field: capture, escape, and disbanding.
+
 import { roadsOut } from './ai/assess.ts';
 import { syncMen, total } from './army.ts';
 import { merge } from './combat.ts';
 import { CFG, REBELS } from './config.ts';
 import { fname, log, owned } from './queries.ts';
+import type { Attacker, FactionId, GameState, ProvIndex } from './types.ts';
 
 // The province holding f's leader, or null.
-export const HOOK = {}; // test harnesses may watch leader battles here
-export function leaderAt(G, f) {
+export const HOOK: {
+  leader?: (G: GameState, f: FactionId, p: number, outs: number, kind: string, got: boolean | number, by: FactionId) => void;
+  plan?: (G: GameState, f: FactionId, plan: unknown) => void;
+} = {}; // test harnesses may watch leader battles here
+export function leaderAt(G: GameState, f: FactionId) {
   for (let i = 0; i < G.provinces.length; i++) {
     const p = G.provinces[i];
     if (p.owner === f && p.u.lead) return i;
@@ -17,10 +21,10 @@ export function leaderAt(G, f) {
 }
 // Where a beaten leader can ride: the provinces in `first`, then any of his court's next to `around`,
 // those not still to be fought for this turn first. Never `exclude`, the province being lost.
-export function leaderEscape(G, f, around, first, exclude) {
+export function leaderEscape(G: GameState, f: FactionId, around: ProvIndex, first: ProvIndex[] | null, exclude?: ProvIndex | null) {
   const later = G.pending && G.pending.todo ? G.pending.todo : [],
-    seen = {},
-    list = [];
+    seen: Record<ProvIndex, boolean> = {},
+    list: ProvIndex[] = [];
   (first || []).concat(G.provinces[around].adj).forEach((j) => {
     if (!seen[j] && j !== exclude && G.provinces[j].owner === f) {
       seen[j] = true;
@@ -33,12 +37,21 @@ export function leaderEscape(G, f, around, first, exclude) {
 }
 // f's leader was with an army that lost a battle it had chance p of winning. With that same chance he gets
 // away to a province of his own nearby; otherwise he falls, and so does his realm.
-export function leaderFalls(G, f, p, around, first, by, exclude) {
+export function leaderFalls(
+  G: GameState,
+  f: FactionId,
+  /** The chance the leader is caught. */
+  p: number,
+  around: ProvIndex,
+  first: ProvIndex[] | null,
+  by: FactionId,
+  exclude: ProvIndex | null,
+) {
   const F = G.factions[f];
   if (!F || !F.alive) return true;
   const outs = leaderEscape(G, f, around, first, exclude),
     name = F.leader || 'The king';
-  const got = outs.length && G.rand() < 1 - (1 - p) * Math.pow(1 - CFG.cardGuard, F.guard || 0); // a bodyguard turns some falls into escapes
+  const got = outs.length && G.rand() < 1 - (1 - p) * (1 - CFG.cardGuard) ** (F.guard || 0); // a bodyguard turns some falls into escapes
   if (HOOK.leader && !G.clone)
     HOOK.leader(G, f, p, outs.length, exclude == null ? 'field' : G.provinces[around].owner === f ? 'defence' : 'attack', got, by);
   if (got) {
@@ -53,7 +66,7 @@ export function leaderFalls(G, f, p, around, first, by, exclude) {
   return false;
 }
 // An army of a fallen court goes home and disbands into the garrison there, which is now rebel land.
-export function disband(G, a) {
+export function disband(G: GameState, a: Attacker) {
   const home = a.from && a.from.length ? G.provinces[a.from[0].p] : null;
   if (home && total(a.u)) merge(home, a.u, a.q);
   a.u = {};
@@ -61,7 +74,7 @@ export function disband(G, a) {
   a.done = true;
 }
 // A court whose leader has fallen breaks apart: every province it holds rises in revolt and keeps its troops.
-export function ruin(G, f, by, at) {
+export function ruin(G: GameState, f: FactionId, by: FactionId, at: ProvIndex) {
   const F = G.factions[f],
     P = G.pending,
     name = F.leader || 'The king',
@@ -79,8 +92,9 @@ export function ruin(G, f, by, at) {
   G.orders = G.orders.filter((o) => o.f !== f);
   G.proposals = (G.proposals || []).filter((x) => x.from !== f && x.to !== f);
   if (P) {
-    Object.keys(P.armies).forEach((i) => {
-      const list = P.armies[i];
+    Object.keys(P.armies).forEach((key) => {
+      const i = +key,
+        list = P.armies[i];
       if (!list.some((a) => a.f === f)) return;
       list.forEach((a) => {
         if (a.f === f) disband(G, a);

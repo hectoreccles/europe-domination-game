@@ -1,5 +1,5 @@
-// @ts-nocheck: typed in a later pass
 // Resolving a turn's orders: battles, sieges and retreats.
+
 import { roadsOut } from './ai/assess.ts';
 import { gene } from './ai/brains.ts';
 import { addArmy, copyArmy, drawArmy, subArmy, syncMen, total } from './army.ts';
@@ -11,8 +11,8 @@ import { disband, leaderFalls } from './leaders.ts';
 import { dropMarch, marchById } from './marches.ts';
 import {
   allied,
-  atWar,
   attackStrength,
+  atWar,
   availableArmy,
   boostOf,
   changeRel,
@@ -24,29 +24,30 @@ import {
   strengthOf,
 } from './queries.ts';
 import { snapshot } from './turn.ts';
+import type { Army, Attacker, FactionId, Fled, GameState, Pending, ProvIndex, Province, RetreatOption } from './types.ts';
 import { checkVictory, eliminate } from './victory.ts';
 
 // Carries out every order: the first half up to the retreat decision, then the battles.
-export function resolveOrders(G) {
+export function resolveOrders(G: GameState) {
   beginResolve(G);
   finishResolve(G);
 }
-export function beginResolve(G) {
+export function beginResolve(G: GameState) {
   const orders = G.orders;
   G.orders = [];
   G.reports = [];
-  const lastTaker = {};
+  const lastTaker: Record<FactionId, FactionId> = {};
 
   // 1. Every army leaves home at once.
-  const used = {},
-    armies = {},
-    list = [];
+  const used: Record<ProvIndex, Army> = {},
+    armies: Record<string, Attacker> = {},
+    list: Attacker[] = [];
   orders.forEach((o) => {
     const p = G.provinces[o.from],
       march = o.march != null ? marchById(G, o.march) : null;
     const ok = G.factions[o.f] && G.factions[o.f].alive && p.owner === o.f && p.adj.indexOf(o.to) >= 0;
-    const free = ok ? subArmy(availableArmy(p), used[o.from] || {}) : {},
-      m = {};
+    const free: Army = ok ? subArmy(availableArmy(p), used[o.from] || {}) : {},
+      m: Army = {};
     for (const k in o.u) {
       const n = Math.min(o.u[k], free[k] || 0);
       if (n > 0) m[k] = n;
@@ -65,7 +66,7 @@ export function beginResolve(G) {
     const key = `${o.f}>${o.to}`;
     let a = armies[key];
     if (!a) {
-      a = armies[key] = { f: o.f, to: o.to, u: {}, men: 0, qm: 0, from: [] };
+      a = armies[key] = { f: o.f, to: o.to, u: {}, men: 0, qm: 0, from: [] } as unknown as Attacker; // q is set below, once all have left
       list.push(a);
     }
     addArmy(a.u, m);
@@ -74,8 +75,8 @@ export function beginResolve(G) {
     a.from.push({ p: o.from, u: m, men: mm });
   });
   Object.keys(used).forEach((i) => {
-    const p = G.provinces[i];
-    subArmy(p.u, used[i]);
+    const p = G.provinces[+i];
+    subArmy(p.u, used[+i]);
     syncMen(p);
   });
   list.forEach((a) => {
@@ -146,8 +147,8 @@ export function beginResolve(G) {
         winner: w.f,
         loser: l.f,
         armies: [
-          { f: a.f, to: a.to, men: am, u: a.startU, left: a.men, from: a.from },
-          { f: b.f, to: b.to, men: bm, u: b.startU, left: b.men, from: b.from },
+          { f: a.f, to: a.to, men: am, u: a.startU!, left: a.men, from: a.from },
+          { f: b.f, to: b.to, men: bm, u: b.startU!, left: b.men, from: b.from },
         ],
       });
       if (lostLead)
@@ -169,30 +170,36 @@ export function beginResolve(G) {
   // 5. The battles for each province are fought in the order of play (see siegeOrder). Every attacked
   //    garrison with a way out may fall back: the computer decides now, the player is asked when the
   //    turn reaches that province.
-  const byTarget = {};
+  const byTarget: Record<ProvIndex, Attacker[]> = {};
   attacks.forEach((a) => {
     if (!a.done && a.men > 0) (byTarget[a.to] = byTarget[a.to] || []).push(a);
   });
-  const P = (G.pending = { targets: Object.keys(byTarget).map(Number), armies: byTarget, lastTaker: lastTaker, decisions: {}, queue: [] });
+  const P = (G.pending = {
+    targets: Object.keys(byTarget).map(Number),
+    armies: byTarget,
+    lastTaker: lastTaker,
+    decisions: {},
+    queue: [],
+  } as unknown as Pending);
   P.todo = siegeOrder(G, P);
   P.todo.forEach((i) => {
     const t = G.provinces[i],
       r = retreatOption(G, t, byTarget[i], P.targets);
     if (!r.can) return;
     if (G.manual && t.owner === G.player) P.queue.push(i);
-    else if (aiRetreats(G, t, r)) P.decisions[i] = r.to;
+    else if (aiRetreats(G, t, r)) P.decisions[i] = r.to!; // set whenever r.can
   });
   return runSieges(G);
 }
 
 // The order the provinces under attack are fought for: each belongs to the first of its attackers in
 // the order of play, and one power's battles go by province.
-export function siegeOrder(G, P) {
-  const rank = {};
+export function siegeOrder(G: GameState, P: Pick<Pending, 'armies' | 'targets'>) {
+  const rank: Record<FactionId, number> = {};
   G.order.forEach((f, k) => {
     rank[f] = k;
   });
-  function lead(i) {
+  function lead(i: ProvIndex) {
     let m = 1e9;
     P.armies[i].forEach((a) => {
       if (rank[a.f] != null && rank[a.f] < m) m = rank[a.f];
@@ -203,7 +210,7 @@ export function siegeOrder(G, P) {
 }
 // Fights the battles still to come, in order. A garrison that falls back leaves just before its
 // attackers arrive. Stops, returning true, at a province the player has yet to answer for.
-export function runSieges(G) {
+export function runSieges(G: GameState) {
   const P = G.pending;
   if (!P) return false;
   if (!P.todo) {
@@ -228,7 +235,7 @@ export function runSieges(G) {
 // The second half: whatever battles are left, then the reckoning. A garrison nobody answered for
 // stands. A defender facing several armies splits its garrison between them, then the victors fight
 // it out for the province.
-export function finishResolve(G) {
+export function finishResolve(G: GameState) {
   const P = G.pending,
     lastTaker = P ? P.lastTaker : {};
   if (P) {
@@ -246,7 +253,7 @@ export function finishResolve(G) {
 // Whether the garrison of t can fall back from the armies atk, where to, and what it costs:
 // retreatToll of its men times the attackers' chance of winning. attacked lists every province
 // under attack this turn; nobody falls back into one of those.
-export function retreatOption(G, t, atk, attacked) {
+export function retreatOption(G: GameState, t: Province, atk: Attacker[], attacked: ProvIndex[]) {
   let d = t.owner,
     all = {},
     qm = 0,
@@ -256,7 +263,7 @@ export function retreatOption(G, t, atk, attacked) {
     qm += a.men * a.q;
     n += a.men;
   });
-  const p = t.men ? assaultOdds(G, all, n ? qm / n : 0, t, atk.length ? atk[0].f : null).chance : 1;
+  const p = t.men ? assaultOdds(G, all, n ? qm / n : 0, t, (atk.length ? atk[0].f : null) as FactionId).chance : 1;
   const outs =
     d === REBELS || !t.men
       ? []
@@ -284,30 +291,30 @@ export function retreatOption(G, t, atk, attacked) {
     keptU: kept,
   };
 }
-export function aiRetreats(G, t, r) {
+export function aiRetreats(G: GameState, t: Province, r: RetreatOption) {
   if (r.can && t.u.lead) return r.p >= gene(G, t.owner, 'leaderFlee'); // the leader is not risked on poor odds
   return r.can && t.men >= 3 && r.p >= gene(G, t.owner, 'aiRetreatOdds');
 }
 // The garrison of t marches out to province `to` before the attackers arrive, paying the toll on the road.
-export function retreat(G, t, atk, to, attacked) {
+export function retreat(G: GameState, t: Province, atk: Attacker[], to: ProvIndex | null, attacked: ProvIndex[]) {
   const r = retreatOption(G, t, atk, attacked);
   if (!r.can) return null;
-  if (r.outs.indexOf(to) < 0) to = r.to;
-  const dest = G.provinces[to],
+  if (r.outs.indexOf(to as ProvIndex) < 0) to = r.to;
+  const dest = G.provinces[to as ProvIndex],
     before = t.men,
     u0 = copyArmy(t.u);
   merge(dest, r.keptU, t.q);
   t.u = {};
   t.fresh = {};
   syncMen(t);
-  return { to: to, men: before, u: u0, left: r.left, lost: r.lost };
+  return { to: to as ProvIndex, men: before, u: u0, left: r.left, lost: r.lost };
 }
 
-export function siege(G, t, atk, lastTaker, fled) {
+export function siege(G: GameState, t: Province, atk: Attacker[], lastTaker: Record<FactionId, FactionId>, fled: Fled | null) {
   const d = t.owner,
     Fd = G.factions[d],
     g = t.men,
-    lines = [];
+    lines: string[] = [];
   const who = [d].concat(atk.map((a) => a.f));
   const defMen0 = g,
     defU0 = copyArmy(t.u);
@@ -316,10 +323,10 @@ export function siege(G, t, atk, lastTaker, fled) {
     a.arrivedU = copyArmy(a.u);
     a.vs = attackStrength(a.u, a.q, t.u, boostOf(G, a.f));
   });
-  atk.sort((a, b) => b.vs - a.vs);
-  const total0 = atk.reduce((s, a) => s + a.vs, 0);
+  atk.sort((a, b) => b.vs! - a.vs!);
+  const total0 = atk.reduce((s, a) => s + a.vs!, 0);
   // Split the garrison in proportion to each attacker's strength.
-  const shares = atk.map((a) => (total0 ? Math.floor((g * a.vs) / total0) : 0));
+  const shares = atk.map((a) => (total0 ? Math.floor((g * a.vs!) / total0) : 0));
   let left = g - shares.reduce((s, x) => s + x, 0);
   for (let i = 0; left > 0; i = (i + 1) % shares.length, left--) shares[i]++;
   const pool = copyArmy(t.u);
@@ -329,9 +336,9 @@ export function siege(G, t, atk, lastTaker, fled) {
     return s;
   });
 
-  let defSurv = {},
-    defWon = false,
-    victors = [];
+  let defSurv: Army = {},
+    defWon = false;
+  const victors: Attacker[] = [];
   atk.forEach((a, i) => {
     const su = shareU[i],
       share = total(su),
@@ -382,7 +389,7 @@ export function siege(G, t, atk, lastTaker, fled) {
   });
 
   // Victors (the defender too, if it won any battle) fight for the province.
-  let champ = defWon ? { f: d, u: defSurv, men: total(defSurv), q: t.q, defender: true } : victors.shift();
+  let champ = (defWon ? { f: d, u: defSurv, men: total(defSurv), q: t.q, defender: true } : victors.shift()) as Attacker;
   victors.forEach((a) => {
     if (a.f !== champ.f && !hostile(G, a.f, champ.f) && allied(G, a.f, champ.f)) {
       // Allies don't fight each other: the smaller army goes home.
@@ -434,7 +441,7 @@ export function siege(G, t, atk, lastTaker, fled) {
 
   const atkMen = atk.map((a) => a.start);
   const names = atk.map((a) => `${fname(G, a.f)} (${a.start})`).join(' and ');
-  let text, kind;
+  let text: string, kind: string;
   if (champ.defender) {
     t.u = champ.u;
     syncMen(t);
@@ -478,7 +485,7 @@ export function siege(G, t, atk, lastTaker, fled) {
           ? `${fname(G, f)} took ${t.name} unopposed: ${fname(G, d)} fell back to ${G.provinces[fled.to].name}${gone}`
           : `${fname(G, f)} took ${t.name} from ${fname(G, d)}${atk.length > 1 ? ` after a ${atk.length + 1}-way battle: ${names} against ${men(defMen0, 'defender')}` : ` (${atkMen[0]} vs ${defMen0})`}.`;
   }
-  const quiet = kind === 'repulse' && d === REBELS && atk.length === 1 && atkMen[0] < 6;
+  const quiet = kind === 'repulse' && d === REBELS && atk.length === 1 && atkMen[0]! < 6;
   if (!quiet) log(G, kind, text, who, t.i);
   G.reports.push({
     type: kind,
@@ -491,8 +498,8 @@ export function siege(G, t, atk, lastTaker, fled) {
     armies: atk.map((a) => ({
       f: a.f,
       to: t.i,
-      men: a.start,
-      u: a.startU,
+      men: a.start!,
+      u: a.startU!,
       arrived: a.arrived,
       arrivedU: a.arrivedU,
       left: a.men,
@@ -510,7 +517,7 @@ export function siege(G, t, atk, lastTaker, fled) {
   });
 }
 
-export function sendHome(G, a) {
+export function sendHome(G: GameState, a: Attacker) {
   const home = a.from.map((s) => G.provinces[s.p]).filter((p) => p.owner === a.f)[0];
   const n = a.men;
   if (home) merge(home, a.u, a.q);

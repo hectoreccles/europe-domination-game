@@ -1,15 +1,16 @@
-// @ts-nocheck: typed in a later pass
 // Dominance, claiming victory and eliminating courts.
+
 import { CFG, REBELS } from './config.ts';
 import { balanced, fullHegemon, hegemonTest, victoryBar } from './power.ts';
 import { atWar, borders, fname, income, log, size } from './queries.ts';
+import type { FactionId, GameState } from './types.ts';
 
 // How close a faction is to an unassailable lead.
 // A court's rival among its neighbours (or null), worked out once a turn.
-export function balRival(G, f) {
+export function balRival(G: GameState, f: FactionId) {
   if (!CFG.bal || !balanced(G) || !f || !G.factions[f] || !G.factions[f].alive || G.factions[f].isPlayer || G.factions[f].external)
     return null;
-  const C = (G._bal = G._bal && G._bal.turn === G.turn ? G._bal : { turn: G.turn });
+  const C = (G._bal = G._bal && G._bal.turn === G.turn ? G._bal : ({ turn: G.turn } as NonNullable<GameState['_bal']>));
   if (f in C) return C[f];
   let fh = fullHegemon(G),
     R = null;
@@ -35,15 +36,15 @@ export function balRival(G, f) {
   return (C[f] = R);
 }
 // x shares f's rival: it borders the rival or fights it.
-export function balPartner(G, f, x) {
+export function balPartner(G: GameState, f: FactionId, x: FactionId) {
   const R = balRival(G, f);
   return !!R && x !== R && x !== f && G.factions[x].alive && !G.factions[x].isPlayer && (borders(G, x, R) || atWar(G, x, R));
 }
-export function dominance(G, f) {
+export function dominance(G: GameState, f: FactionId) {
   const t = hegemonTest(G, f);
   return { share: t.share, ratio: t.ratio, rival: t.rival, met: t.share >= victoryBar(G).share && t.ratio >= victoryBar(G).ratio };
 }
-export function claimVictory(G, f) {
+export function claimVictory(G: GameState, f: FactionId) {
   if (G.winner || !dominance(G, f).met) return false;
   G.winner = f;
   G.earlyWin = true;
@@ -51,7 +52,7 @@ export function claimVictory(G, f) {
   return true;
 }
 
-export function eliminate(G, f, by) {
+export function eliminate(G: GameState, f: FactionId, by: FactionId) {
   const F = G.factions[f];
   F.alive = false;
   Object.keys(G.wars)
@@ -65,7 +66,7 @@ export function eliminate(G, f, by) {
   log(G, 'fall', `${fname(G, f)} have been destroyed by ${fname(G, by)}.`, [f, by]);
 }
 
-export function checkVictory(G) {
+export function checkVictory(G: GameState) {
   if (G.winner) return;
   const o = G.provinces[0].owner;
   if (o === REBELS) return;

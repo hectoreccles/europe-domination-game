@@ -1,9 +1,7 @@
-// @ts-nocheck: typed in a later pass
 // Computer courts' spending.
+
 import { improve, nextKind, recruit, upgradeTech } from '../actions.ts';
-import { garrisonNeed, menace, threatAt } from './assess.ts';
-import { gene } from './brains.ts';
-import { DEFAULT_MIX, MIX_ATTACK, MIX_DEFEND, UNITS, addArmy, blendMix, ownMix, total } from '../army.ts';
+import { addArmy, blendMix, DEFAULT_MIX, MIX_ATTACK, MIX_DEFEND, ownMix, total, UNITS } from '../army.ts';
 import { wall } from '../combat.ts';
 import { CFG } from '../config.ts';
 import { leaderAt } from '../leaders.ts';
@@ -32,9 +30,12 @@ import {
   upkeep,
   winProb,
 } from '../queries.ts';
+import type { Army, FactionId, GameState, Mix, Province } from '../types.ts';
+import { garrisonNeed, menace, threatAt } from './assess.ts';
+import { gene } from './brains.ts';
 
 // opp: worth of o's border land next to f that f's men next door would take at good odds.
-export function openLand(G, f, o) {
+export function openLand(G: GameState, f: FactionId, o: FactionId) {
   let v = 0;
   G.provinces.forEach((q) => {
     if (q.owner !== o) return;
@@ -49,10 +50,10 @@ export function openLand(G, f, o) {
 }
 
 // What to raise in p: the faction's own taste blended with the job, then bent to counter the enemies next door.
-export function aiMix(G, f, p, role) {
+export function aiMix(G: GameState, f: FactionId, p: Province, role: string) {
   const F = G.factions[f],
     mix = blendMix(role === 'defend' ? MIX_DEFEND : MIX_ATTACK, F.pers.mix || DEFAULT_MIX);
-  const foe = {};
+  const foe: Army = {};
   p.adj.forEach((j) => {
     const q = G.provinces[j];
     if (q.owner === f) return;
@@ -90,7 +91,7 @@ export function aiMix(G, f, p, role) {
 }
 
 // Spending by payback rather than dice: defend first, then whatever returns most.
-export function aiSpend(G, f) {
+export function aiSpend(G: GameState, f: FactionId) {
   const F = G.factions[f],
     P = F.pers;
   const mine = owned(G, f);
@@ -115,9 +116,9 @@ export function aiSpend(G, f) {
   if (invaded) wantMen *= gene(G, f, 'mobilise'); // losing land: put the money into the army
 
   // Raises men of the mix in p, one at a time, until the gold, the budget or the defence wanted runs out.
-  function raise(p, mix, budget, want) {
-    let bought = {},
-      n = 0,
+  function raise(p: Province, mix: Mix, budget: number, want?: number | null) {
+    const bought: Army = {};
+    let n = 0,
       got = 0;
     for (let guard = 0; guard < 400; guard++) {
       if (want != null && got >= want) break;
@@ -161,7 +162,7 @@ export function aiSpend(G, f) {
     (atWarNow ? gene(G, f, 'devWarCut') : 0) +
     (gene(G, f, 'devTurnSlope') * G.turn) / 100;
   for (let k = 0, kn = gene(G, f, 'devPerTurn'); k < kn; k++) {
-    let best = null,
+    let found: Province | null = null,
       bestPay = Infinity;
     mine.forEach((p) => {
       if (p.level >= CFG.levelMax || threatAt(G, f, p) > holding(p) * wall(p)) return;
@@ -169,9 +170,10 @@ export function aiSpend(G, f) {
       const pay = improveCost(p) / gain;
       if (pay < bestPay) {
         bestPay = pay;
-        best = p;
+        found = p;
       }
     });
+    const best = found as Province | null; // set inside forEach, which TS cannot see
     if (!best || bestPay > horizon || F.gold - reserve < improveCost(best)) break;
     if (invaded && force(G, f) < wantMen) break;
     // Leave money for the army when it is short.
@@ -214,7 +216,7 @@ export function aiSpend(G, f) {
 // Returns the targets attacked, best first.
 // With a general unrest announced, the leader rides for the province that will rise, if he can reach it in time,
 // and stays there. Returns true when the leader is spoken for.
-export function unrestRide(G, f) {
+export function unrestRide(G: GameState, f: FactionId) {
   const w = G.events && G.events.warn,
     t = w && w.type === 'unrest' && w.targets ? w.targets[f] : null;
   if (t == null || G.provinces[t].owner !== f) return false;
@@ -223,6 +225,6 @@ export function unrestRide(G, f) {
   if (la === t) return true;
   if (!orderableArmy(G, la).lead) return false;
   const road = roadThrough(G, f, la, t);
-  if (!road || road.length - 1 > w.at - G.turn) return false;
+  if (!road || road.length - 1 > w!.at - G.turn) return false;
   return !!addOrder(G, f, la, road[1], { lead: 1 });
 }

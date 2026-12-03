@@ -1,23 +1,24 @@
-// @ts-nocheck: typed in a later pass
 // How a computer court sizes up threats, garrisons and targets.
-import { aiv, gene } from './brains.ts';
+
 import { wall } from '../combat.ts';
 import { CFG, DIFFS, REBELS } from '../config.ts';
 import { allied, atWar, boostOf, defendStrength, enemies, factionStrength, hostile, provStrength, size, winProb } from '../queries.ts';
+import type { Army, FactionId, GameState, ProvIndex, Province } from '../types.ts';
 import { clamp, pairKey } from '../util.ts';
 import { balRival } from '../victory.ts';
+import { aiv, gene } from './brains.ts';
 
 // The AI sees only what a human sees: the map, every army, wars, alliances
 // and relations. It never sees queued orders and gets no bonuses.
 
 // Average strength per province of a faction, to spot an army being massed.
-export function avgStrength(G, o) {
+export function avgStrength(G: GameState, o: FactionId) {
   return factionStrength(G, o) / Math.max(1, size(G, o));
 }
 
 // How likely the owner of a neighbouring army is to use it against us.
 // Attacks declare war as they land, so peace is no guarantee.
-export function menace(G, f, o, q) {
+export function menace(G: GameState, f: FactionId, o: FactionId, q?: Province) {
   if (o === f || o === REBELS) return 0;
   if (allied(G, f, o)) return G.rel[o][f] < -20 ? 0.1 : 0;
   if (atWar(G, f, o)) return 1;
@@ -39,7 +40,7 @@ export function menace(G, f, o, q) {
 
 // Enemy strength that could strike a province next turn: the most dangerous
 // neighbour in full, the others in part, since they have other targets too.
-export function threatAt(G, f, p) {
+export function threatAt(G: GameState, f: FactionId, p: Province) {
   let top = 0,
     rest = 0;
   p.adj.forEach((j) => {
@@ -55,7 +56,7 @@ export function threatAt(G, f, p) {
 
 // How likely the leader is to be caught in province i: the chance the worst strike it could face would take it,
 // counted in full when he has fewer than two roads out.
-export function leaderDanger(G, f, i, depth) {
+export function leaderDanger(G: GameState, f: FactionId, i: ProvIndex, depth: Record<ProvIndex, number>) {
   const p = G.provinces[i],
     t = threatAt(G, f, p);
   if (t <= 0) return 0;
@@ -63,9 +64,9 @@ export function leaderDanger(G, f, i, depth) {
   return winProb(t, D) * (safeRoads(G, f, i, depth) ? 0.5 : 1);
 }
 // How many provinces lie between each of f's provinces and the nearest foreign one: 1 on the border.
-export function depthOf(G, f) {
-  const d = {},
-    q = [];
+export function depthOf(G: GameState, f: FactionId) {
+  const d: Record<ProvIndex, number> = {},
+    q: ProvIndex[] = [];
   G.provinces.forEach((p) => {
     if (p.owner === f && p.adj.some((j) => G.provinces[j].owner !== f)) {
       d[p.i] = 1;
@@ -73,7 +74,7 @@ export function depthOf(G, f) {
     }
   });
   while (q.length) {
-    const i = q.shift();
+    const i = q.shift()!;
     G.provinces[i].adj.forEach((j) => {
       if (G.provinces[j].owner === f && d[j] == null) {
         d[j] = d[i] + 1;
@@ -84,18 +85,18 @@ export function depthOf(G, f) {
   return d;
 }
 // Neighbours of i deep enough in f's land that no army can reach them this turn: a sure way out.
-export function safeRoads(G, f, i, depth) {
+export function safeRoads(G: GameState, f: FactionId, i: ProvIndex, depth: Record<ProvIndex, number>) {
   return G.provinces[i].adj.filter((j) => G.provinces[j].owner === f && depth[j] >= 2).length;
 }
 // A place for the leader to wait: low danger, and more than one road out.
-export function roadsOut(G, f, i) {
+export function roadsOut(G: GameState, f: FactionId, i: ProvIndex) {
   return G.provinces[i].adj.filter((j) => G.provinces[j].owner === f).length;
 }
-export function havenScore(G, f, i, depth) {
+export function havenScore(G: GameState, f: FactionId, i: ProvIndex, depth: Record<ProvIndex, number>) {
   return leaderDanger(G, f, i, depth) + (safeRoads(G, f, i, depth) ? 0 : roadsOut(G, f, i) ? 0.3 : 0.8);
 }
 // Men a province needs so a strike at it is likely to fail.
-export function garrisonNeed(G, f, p) {
+export function garrisonNeed(G: GameState, f: FactionId, p: Province) {
   let P = G.factions[f].pers,
     t = threatAt(G, f, p);
   if (t > 0 && aiv(G, f, 'guard2')) t *= worthFactor(G, f, p);
@@ -103,7 +104,7 @@ export function garrisonNeed(G, f, p) {
 }
 
 // guard2: a province worth more than the realm's average keeps a bigger garrison.
-export function worthFactor(G, f, p) {
+export function worthFactor(G: GameState, f: FactionId, p: Province) {
   let n = 0,
     s = 0;
   G.provinces.forEach((q) => {
@@ -117,7 +118,7 @@ export function worthFactor(G, f, p) {
 }
 // The defence an attack should expect when it lands: the garrison, plus
 // reinforcements the owner could march in, less the help of allies attacking too.
-export function expectedDefence(G, f, t, vs) {
+export function expectedDefence(G: GameState, f: FactionId, t: Province, vs?: Army) {
   let D = defendStrength(t.u, t.q, vs || null, boostOf(G, t.owner)) * wall(t),
     help = 0,
     reinf = 0;
@@ -132,7 +133,7 @@ export function expectedDefence(G, f, t, vs) {
 }
 
 // Enemies f should be hitting back at: those that took its land lately, or declared war on it.
-export function underAttack(G, f) {
+export function underAttack(G: GameState, f: FactionId) {
   const F = G.factions[f];
   return enemies(G, f).filter((e) => {
     const w = G.wars[pairKey(f, e)];
@@ -142,7 +143,7 @@ export function underAttack(G, f) {
 }
 
 // A court asks the player for peace or an alliance at most once every proposalGap turns, and never while an earlier request waits.
-export function mayAsk(G, f, type) {
+export function mayAsk(G: GameState, f: FactionId, type: string) {
   const F = G.factions[f];
   if (G.proposals.some((x) => x.type === type && x.from === f)) return false;
   F.asked = F.asked || {};
@@ -150,7 +151,7 @@ export function mayAsk(G, f, type) {
   F.asked[type] = G.turn;
   return true;
 }
-export function intentOf(G, f) {
+export function intentOf(G: GameState, f: FactionId) {
   const F = G.factions[f],
     I = F.intent;
   if (!I || !aiv(G, f, 'strike')) return null;

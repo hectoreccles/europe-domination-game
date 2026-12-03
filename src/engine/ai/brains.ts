@@ -1,13 +1,14 @@
-// @ts-nocheck: typed in a later pass
 // Computer court personalities: trained weights, styles and genes.
+
 import { CFG } from '../config.ts';
+import type { FactionId, GameState } from '../types.ts';
 import trained from './trained.json';
 
 // The computer's brain: the weights behind its decisions that are not rules of the game. A court with a
 // `brain` of its own (see train/) reads its weights from there; every other court uses these, or the CFG
 // setting of the same name.
 // biome-ignore format: aligned table
-export const BRAIN = {
+export const BRAIN: Record<string, number> = {
   threatRest: 0.4,      // share of the lesser neighbours' armies counted in the threat to a province
   garrisonBase: 0.75,   // a garrison is sized to this share of the threat...
   garrisonCaution: 0.5, // ...plus this times caution
@@ -59,7 +60,7 @@ export const TRAINED: Record<string, Record<string, number>> = trained;
 // Charlemagne, dealt only in Varied, is the classic play with the Version 24 upgrades (see aiv).
 // Vigilant (Version 30, not dealt in Varied) is Cunning retrained against a fast-growing player (train/snow.js run snow1),
 // with the switches of STYLE_AIV on.
-export const STYLES = {
+export const STYLES: Record<string, Record<string, number> | null> = {
   feudal: null,
   charlemagne: null,
   cunning: {},
@@ -156,15 +157,15 @@ export const STYLES = {
 };
 export const STYLE_IDS = ['charlemagne', 'cunning', 'turtle', 'napoleon', 'frederick', 'machiavelli'],
   GAME_STYLES = ['feudal', 'cunning', 'varied', 'vigilant'];
-export const BRAINS = {};
-export function brainFor(style, f) {
+export const BRAINS: Record<string, Record<string, number> | null> = {};
+export function brainFor(style: string, f: FactionId) {
   const key = `${style}:${f}`;
   if (!(key in BRAINS)) {
     const src = STYLES[style];
     if (!src) BRAINS[key] = null;
     else {
-      let b = { spendIdle: 1 },
-        k;
+      const b: Record<string, number> = { spendIdle: 1 };
+      let k: string;
       for (k in TRAINED[f]) b[k] = TRAINED[f][k];
       for (k in src) b[k] = src[k];
       BRAINS[key] = b;
@@ -173,7 +174,7 @@ export function brainFor(style, f) {
   return BRAINS[key];
 }
 // Varied: every style goes to one court before any style goes to a second, so all are in play and none more than twice.
-export function dealStyles(G) {
+export function dealStyles(G: GameState) {
   let r = (G.seed | 0) ^ 0x5bd1e995;
   function rnd() {
     r = (r + 0x6d2b79f5) | 0;
@@ -181,7 +182,7 @@ export function dealStyles(G) {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   }
-  function shuffle(a) {
+  function shuffle<T>(a: T[]): T[] {
     a = a.slice();
     for (let i = a.length - 1; i > 0; i--) {
       const j = Math.floor(rnd() * (i + 1)),
@@ -197,7 +198,7 @@ export function dealStyles(G) {
     G.factions[f].style = deck[k];
   });
 }
-export function attachBrains(G) {
+export function attachBrains(G: GameState) {
   G.order.forEach((f) => {
     const F = G.factions[f];
     if (f === G.player) {
@@ -218,18 +219,18 @@ export function attachBrains(G) {
 //   guard2  garrisons sized by the province's worth; men next door move in when a province is threatened
 //   mass    attacks sized by the men needed, so the main army stays together
 //   cardv2  cards for the whole army valued by its size; a holy war or manned walls by whether there is a war
-export const SMART = { strike: 1, opp: 1, guard2: 1, mass: 1, cardv2: 1 };
+export const SMART: Record<string, number> = { strike: 1, opp: 1, guard2: 1, mass: 1, cardv2: 1 };
 // Upgrades for one style only. Vigilant: rise (fears Europe's top earner from CFG.riseLow), nbr (fears a fast-growing
 // neighbour), hunt (goes after enemy leaders), loc (fears a neighbour that dominates its own region; Version 37).
-export const STYLE_AIV = { vigilant: { rise: 1, hunt: 1, nbr: 1, loc: 1 } };
+export const STYLE_AIV: Record<string, Record<string, number>> = { vigilant: { rise: 1, hunt: 1, nbr: 1, loc: 1 } };
 // AI upgrades under test: on for every court with CFG['ai_' + k], or for one court with F.aiv[k] (aitest/).
-export function aiv(G, f, k) {
+export function aiv(G: GameState, f: FactionId, k: string) {
   const F = G.factions[f];
   if (SMART[k] && F && F.style && F.style !== 'feudal' && !CFG.ai_classic) return true;
   if (F && F.style && STYLE_AIV[F.style] && STYLE_AIV[F.style][k] && !CFG.ai_classic) return true;
   return !!(CFG[`ai_${k}`] || (F && F.aiv && F.aiv[k]));
 }
-export function gene(G, f, k) {
+export function gene(G: GameState, f: FactionId, k: string): number {
   const b = G.factions[f] && G.factions[f].brain;
-  return b && b[k] != null ? b[k] : k in BRAIN ? BRAIN[k] : CFG[k];
+  return b && b[k] != null ? b[k] : k in BRAIN ? BRAIN[k] : (CFG[k] as number);
 }

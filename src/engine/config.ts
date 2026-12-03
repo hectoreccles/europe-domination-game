@@ -1,8 +1,8 @@
-// @ts-nocheck: typed in a later pass
 // Rules constants: every tunable number of the game.
+import type { Difficulty, FactionId } from './types.ts';
 
 // biome-ignore format: aligned table
-export const CFG = {
+const DEFAULTS = {
   upkeep: 0.25,         // gold per man per turn
   manCost: 4,           // gold per man at quality 0
   manTechCost: 1.5,     // extra gold per man per quality level
@@ -161,10 +161,20 @@ export const CFG = {
   raidBase: 8, raidCap: 60,               // raiders: at least this many men, at most this many
   raidMin: 0.85, raidMax: 1.35,           // their strength against the garrison's
   raidLoot: 10,                           // gold carried off from a province taken: this plus 4 x its wealth
-  cardOdds: { common: 0.6, uncommon: 0.25, rare: 0.1, legendary: 0.05 }   // how often each rarity is drawn
+  cardOdds: <Record<string, number>>{ common: 0.6, uncommon: 0.25, rare: 0.1, legendary: 0.05 }   // how often each rarity is drawn
 };
 
-export const DIFFS = ['easy', 'medium', 'hard', 'veryhard', 'extreme', 'outrageous', 'absurd'];
-export const COURT_BONUS = { extreme: 'courtBonus', outrageous: 'courtBonusOutrageous', absurd: 'courtBonusAbsurd' }; // the CFG entry each of the top levels reads
-export const OLD_DIFF = { fair: 'easy', hard: 'medium', veryhard: 'hard' }; // saves without levels: 2 are from before version 40 and use the old names (their veryhard is today's hard)
-export const REBELS = 'rebels';
+/**
+ * The live rules. Tools and tests override entries by name (`CFG.upkeep = 0.3`), and switches that
+ * are off by default (`ai_<upgrade>`, `balDrift`…) are read by name too, so any key may be looked up.
+ */
+export const CFG: typeof DEFAULTS & Record<string, number | boolean | Record<string, number>> = DEFAULTS;
+
+export const DIFFS: Difficulty[] = ['easy', 'medium', 'hard', 'veryhard', 'extreme', 'outrageous', 'absurd'];
+export const COURT_BONUS: Partial<Record<Difficulty, string>> = {
+  extreme: 'courtBonus',
+  outrageous: 'courtBonusOutrageous',
+  absurd: 'courtBonusAbsurd',
+}; // the CFG entry each of the top levels reads
+export const OLD_DIFF: Record<string, Difficulty> = { fair: 'easy', hard: 'medium', veryhard: 'hard' }; // saves without levels: 2 are from before version 40 and use the old names (their veryhard is today's hard)
+export const REBELS: FactionId = 'rebels';

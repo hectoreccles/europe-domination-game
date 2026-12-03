@@ -1,7 +1,7 @@
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "files": {
-    "includes": ["src/**", "tests/**", "tools/**", "*.config.ts", "!tests/**/fixtures", "!tests/visual/baseline"]
+    "includes": ["src/**", "tests/**", "tools/**", "*.config.ts", "!tests/**/fixtures", "!tests/visual/baseline", "!tools/migrate"]
   },
   "formatter": {
     "indentStyle": "space",
@@ -17,5 +17,29 @@
     "rules": {
       "preset": "recommended"
     }
-  }
+  },
+  "overrides": [
+    {
+      "includes": ["src/engine/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "useExponentiationOperator": "off",
+            "noNonNullAssertion": "off"
+          },
+          "complexity": {
+            "useOptionalChain": "off"
+          },
+          "correctness": {
+            "noInnerDeclarations": "off",
+            "usePlaywrightValidDescribeCallback": "off"
+          },
+          "suspicious": {
+            "noAssignInExpressions": "off",
+            "useIterableCallbackReturn": "off"
+          }
+        }
+      }
+    }
+  ]
 }

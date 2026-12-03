@@ -1,11 +1,11 @@
-// @ts-nocheck: typed in a later pass
 // The turn cycle: start of turn, end of turn, and the player's battle decisions.
+
 import { dearest } from './actions.ts';
 import { aiDiplomacy } from './ai/diplomacy.ts';
 import { aiMilitaryLookahead } from './ai/lookahead.ts';
 import { aiMilitary } from './ai/military.ts';
 import { aiSpend } from './ai/spend.ts';
-import { UNITS, drawArmy, syncMen, total } from './army.ts';
+import { drawArmy, syncMen, total, UNITS } from './army.ts';
 import { aiPlayHeld, lastingCards } from './cards.ts';
 import { assaultOdds } from './combat.ts';
 import { CFG, REBELS } from './config.ts';
@@ -28,10 +28,11 @@ import {
   upkeep,
 } from './queries.ts';
 import { beginResolve, finishResolve, retreatOption, runSieges } from './resolve.ts';
+import type { Army, FactionId, GameState, HistoryEntry, ProvIndex } from './types.ts';
 import { clamp, shuffle } from './util.ts';
 import { balPartner, balRival } from './victory.ts';
 
-export function startTurn(G) {
+export function startTurn(G: GameState) {
   G.turn++;
   G.provinces.forEach((p) => {
     p.fresh = {};
@@ -42,7 +43,7 @@ export function startTurn(G) {
       p.u[k] = (p.u[k] || 0) + 1;
       syncMen(p);
     }
-    if (p.unrest > 0) p.unrest--;
+    if (p.unrest! > 0) p.unrest!--; // undefined > 0 is false
   });
   eventsTurn(G);
   G.order.forEach((f) => {
@@ -81,7 +82,7 @@ export function startTurn(G) {
     if (m.at === m.to || p.owner !== m.f || !G.factions[m.f].alive) return false;
     const have = availableArmy(p),
       want = m.u || drawArmy(have, m.men),
-      u = {};
+      u: Army = {};
     for (const k in want) {
       const n = Math.min(want[k], have[k] || 0);
       if (n > 0) u[k] = n;
@@ -94,26 +95,26 @@ export function startTurn(G) {
 }
 
 // Expansion pressure: how alarming each faction looks to its neighbours.
-export function threatLevels(G) {
+export function threatLevels(G: GameState) {
   const past = G.history[Math.max(0, G.history.length - 1 - CFG.growthWindow)];
-  const th = {};
+  const th: Record<FactionId, number> = {};
   G.order.forEach((f) => {
     const s = size(G, f);
     const growth = s - (past.sizes[f] || 0);
     th[f] = Math.max(0, s - 9) * 0.6 + Math.max(0, growth - 2) * 1.5;
-    if (G.factions[f].oath != null && G.turn - G.factions[f].oath < CFG.oathTurns) th[f] += 3;
+    if (G.factions[f].oath != null && G.turn - (G.factions[f].oath as number) < CFG.oathTurns) th[f] += 3;
     if (balanced(G) && f === G.hegemon) th[f] += 2 * alarm(G);
     if (CFG.coalitions === false) th[f] = 0;
   });
   return th;
 }
 
-export function updateRelations(G) {
+export function updateRelations(G: GameState) {
   G.hegemon = findHegemon(G);
   const th = threatLevels(G);
   G.threat = th;
   const alive = G.order.filter((f) => G.factions[f].alive);
-  const nb = {};
+  const nb: Record<FactionId, Record<FactionId, boolean>> = {};
   alive.forEach((a) => {
     nb[a] = {};
     alive.forEach((b) => {
@@ -154,10 +155,10 @@ export function updateRelations(G) {
 // Ends the turn: the computer powers act, then everyone's orders are carried out. Returns true when the
 // turn is waiting on the player to choose, for each attacked province with a way out, whether its
 // garrison stands or falls back (see pendingBattle and decide); otherwise the turn is complete.
-export function snapshot(G) {
+export function snapshot(G: GameState) {
   return { men: G.provinces.map((p) => p.men), owner: G.provinces.map((p) => p.owner) };
 }
-export function endTurn(G) {
+export function endTurn(G: GameState) {
   if (G.winner) return false;
   if (G.pending) {
     finishTurn(G);
@@ -189,7 +190,7 @@ export function endTurn(G) {
   finishTurn(G);
   return false;
 }
-export function finishTurn(G) {
+export function finishTurn(G: GameState) {
   finishResolve(G);
   G.order.forEach((f) => {
     const F = G.factions[f];
@@ -201,7 +202,7 @@ export function finishTurn(G) {
 // The player's answer for province i: `to` is the province to fall back to, or null to stand and fight.
 // The turn then carries on to the next province of the player's that needs an answer, returning true,
 // or to its end, returning false.
-export function decide(G, i, to) {
+export function decide(G: GameState, i: ProvIndex, to: ProvIndex | null) {
   const P = G.pending;
   if (!P) return false;
   const k = P.queue.indexOf(i);
@@ -213,7 +214,7 @@ export function decide(G, i, to) {
   return false;
 }
 // The battle the turn is waiting at: the attackers, the odds and the way out.
-export function pendingBattle(G) {
+export function pendingBattle(G: GameState) {
   const P = G.pending;
   if (!P || !P.queue.length) return null;
   const i = P.queue[0],
@@ -235,8 +236,8 @@ export function pendingBattle(G) {
   };
 }
 
-export function recordHistory(G) {
-  const h = { turn: G.turn, sizes: {}, strength: {}, gold: {} };
+export function recordHistory(G: GameState) {
+  const h = { turn: G.turn, sizes: {}, strength: {}, gold: {} } as HistoryEntry; // the rest is filled in below
   G.order.forEach((f) => {
     h.sizes[f] = size(G, f);
     h.strength[f] = Math.round(factionStrength(G, f));
@@ -244,8 +245,8 @@ export function recordHistory(G) {
   });
   h.sizes[REBELS] = size(G, REBELS);
   // For the chart's tooltip: the top earner's share of the map's income, and its lead over the next.
-  let total = 0,
-    inc = {};
+  let total = 0;
+  const inc: Record<FactionId, number> = {};
   G.provinces.forEach((p) => {
     if (p.owner === REBELS) total += provIncome(p);
   });
@@ -264,7 +265,7 @@ export function recordHistory(G) {
     F.peakShare = Math.max(F.peakShare || 0, sh); // for the record of past games
   });
   if (h.topEarner) h.topRatio = Math.round(hegemonTest(G, h.topEarner).ratio * 100) / 100;
-  h.hegemon = fullHegemon(G);
+  h.hegemon = fullHegemon(G) as FactionId | null;
   h.alarm = G.hegemon ? Math.round(alarm(G) * 100) / 100 : 0;
   if (h.hegemon) G.factions[h.hegemon].hegTurns = (G.factions[h.hegemon].hegTurns || 0) + 1;
   G.history.push(h);

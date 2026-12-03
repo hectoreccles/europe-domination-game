@@ -1,18 +1,19 @@
-// @ts-nocheck: typed in a later pass
 // Starting a new game from the map data.
-import { GAME_STYLES, attachBrains, dealStyles } from './ai/brains.ts';
-import { DEFAULT_MIX, REBEL_MIX, mixArmy, syncMen } from './army.ts';
+
+import { attachBrains, dealStyles, GAME_STYLES } from './ai/brains.ts';
+import { DEFAULT_MIX, mixArmy, REBEL_MIX, syncMen } from './army.ts';
 import { startCards } from './cards.ts';
 import { CFG, DIFFS, REBELS } from './config.ts';
 import { initEvents } from './events.ts';
 import { recordHistory, startTurn } from './turn.ts';
+import type { Difficulty, GameData, GameOptions, GameState, GameStyle, Province } from './types.ts';
 import { makeRand } from './util.ts';
 
-export function newGame(data, opts) {
+export function newGame(data: GameData, opts?: GameOptions): GameState {
   opts = opts || {};
-  let style = GAME_STYLES.indexOf(opts.style) >= 0 ? opts.style : 'feudal';
+  let style = GAME_STYLES.indexOf(opts.style as string) >= 0 ? (opts.style as GameStyle) : 'feudal';
   if (opts.difficulty === 'cunning') {
-    opts = Object.assign({}, opts, { difficulty: 'hard' });
+    opts = Object.assign({}, opts, { difficulty: 'hard' as const });
     if (!opts.style) style = 'cunning';
   }
   const seed = opts.seed != null ? opts.seed : Math.floor(Math.random() * 1e9);
@@ -36,7 +37,7 @@ export function newGame(data, opts) {
     history: [],
     winner: null,
     player: opts.player || null,
-    difficulty: DIFFS.indexOf(opts.difficulty) >= 0 ? opts.difficulty : 'medium',
+    difficulty: DIFFS.indexOf(opts.difficulty as Difficulty) >= 0 ? (opts.difficulty as Difficulty) : 'medium',
     levels: 2,
     style: style,
     proposals: [],
@@ -47,7 +48,7 @@ export function newGame(data, opts) {
     cards: opts.cards ? { all: !!opts.cardsAll } : null,
     offer: null,
     cardDue: [],
-  };
+  } as unknown as GameState; // rand comes next: it needs G itself
   G.rand = makeRand(G);
   if (opts.events !== false) G.events = initEvents(G);
   data.provinces.forEach((p, i) => {
@@ -66,11 +67,11 @@ export function newGame(data, opts) {
       fresh: {},
       adj: [],
       sea: {},
-    };
+    } as Province;
     G.provinces.push(prov);
     G.byId[prov.id] = prov;
   });
-  function link(list, sea) {
+  function link(list: string[], sea: boolean) {
     list.forEach((e) => {
       const ab = e.split('-'),
         a = G.byId[ab[0]],
@@ -139,7 +140,7 @@ export function newGame(data, opts) {
     Object.keys(data.start).forEach((f) => {
       const p = G.byId[data.start[f][0]],
         F = G.factions[f];
-      F.leader = data.leaders[f] || 'The king';
+      F.leader = data.leaders![f] || 'The king';
       p.u.lead = 1;
       syncMen(p);
       F.capital = p.i;

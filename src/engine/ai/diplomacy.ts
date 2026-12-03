@@ -1,16 +1,17 @@
-// @ts-nocheck: typed in a later pass
 // Computer courts' diplomacy.
-import { intentOf, mayAsk } from './assess.ts';
-import { aiv, gene } from './brains.ts';
-import { openLand } from './spend.ts';
+
 import { CFG, REBELS } from '../config.ts';
 import { acceptsAlliance, acceptsPeace, allianceGround, breakAlliance, declareWar, formAlliance, makePeace } from '../diplomacy.ts';
 import { coalitionAgainst, fullHegemon, threatOf } from '../power.ts';
 import { allied, allies, atWar, borders, enemies, factionStrength, owned } from '../queries.ts';
+import type { FactionId, GameState } from '../types.ts';
 import { pairKey } from '../util.ts';
 import { balPartner, balRival } from '../victory.ts';
+import { intentOf, mayAsk } from './assess.ts';
+import { aiv, gene } from './brains.ts';
+import { openLand } from './spend.ts';
 
-export function aiDiplomacy(G, f) {
+export function aiDiplomacy(G: GameState, f: FactionId) {
   const F = G.factions[f],
     P = F.pers,
     th = G.threat || {};
@@ -109,7 +110,7 @@ export function aiDiplomacy(G, f) {
   others.forEach((o) => {
     if (atWar(G, f, o) || G.truces[pairKey(f, o)] || !borders(G, f, o)) return;
     if (CFG.balPeace && balPartner(G, f, o)) return;
-    if (CFG.balPeace && balRival(G, f) && o !== balRival(G, f) && atWar(G, f, balRival(G, f))) return;
+    if (CFG.balPeace && balRival(G, f) && o !== balRival(G, f) && atWar(G, f, balRival(G, f) as FactionId)) return;
     if (h && o !== h && h !== f && borders(G, f, h)) return; // no squabbles while the hegemon is at the gates
     // A power already fighting elsewhere can only turn part of its army on us.
     const busy = enemies(G, o).filter((x) => x !== f && borders(G, x, o)).length;
@@ -121,7 +122,7 @@ export function aiDiplomacy(G, f) {
         coalition += factionStrength(G, x) * 0.6;
     });
     const isAlly = allied(G, f, o);
-    let score,
+    let score: number,
       isCoalition = false;
     if (G.rel[f][o] < -50 && (th[o] || 0) > 3 && coalition > theirS * 0.8) {
       score = 1 + (th[o] || 0) * 0.1; // coalition war

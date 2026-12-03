@@ -1,13 +1,21 @@
-// @ts-nocheck: typed in a later pass
 // Wars, peace, alliances, and whether a court accepts them.
+
 import { CFG } from './config.ts';
 import { dropOrdersBetween } from './marches.ts';
 import { balanced, coalitionAgainst, threatOf } from './power.ts';
 import { allied, allies, atWar, borders, changeRel, enemies, factionStrength, fname, log, size } from './queries.ts';
+import type { FactionId, GameState } from './types.ts';
 import { pairKey } from './util.ts';
 import { balPartner, balRival } from './victory.ts';
 
-export function declareWar(G, a, b, opts) {
+/** How a war starts: in defence of an ally, by a coalition against the leading power, over the schism, or without calling allies in. */
+export interface WarOptions {
+  defensive?: boolean;
+  coalition?: boolean;
+  schism?: boolean;
+  noCall?: boolean;
+}
+export function declareWar(G: GameState, a: FactionId, b: FactionId, opts: WarOptions = {}) {
   opts = opts || {};
   if (a === b || atWar(G, a, b) || !G.factions[b].alive) return false;
   const betrayal = allied(G, a, b),
@@ -62,7 +70,7 @@ export function declareWar(G, a, b, opts) {
 
 // Punishing aggression: when the hegemon starts a new war, its other
 // neighbours may side with the victim.
-export function rally(G, a, b) {
+export function rally(G: GameState, a: FactionId, b: FactionId) {
   if (!balanced(G)) return;
   G.order.forEach((x) => {
     const X = G.factions[x],
@@ -77,7 +85,7 @@ export function rally(G, a, b) {
 }
 
 // When a faction is attacked, its allies may join in.
-export function callAllies(G, victim, aggressor) {
+export function callAllies(G: GameState, victim: FactionId, aggressor: FactionId) {
   allies(G, victim).forEach((c) => {
     if (c === aggressor || atWar(G, c, aggressor) || allied(G, c, aggressor)) return;
     const F = G.factions[c];
@@ -93,7 +101,7 @@ export function callAllies(G, victim, aggressor) {
   });
 }
 
-export function makePeace(G, a, b) {
+export function makePeace(G: GameState, a: FactionId, b: FactionId) {
   const k = pairKey(a, b);
   if (!G.wars[k]) return false;
   delete G.wars[k];
@@ -105,7 +113,7 @@ export function makePeace(G, a, b) {
   return true;
 }
 
-export function formAlliance(G, a, b) {
+export function formAlliance(G: GameState, a: FactionId, b: FactionId) {
   if (allied(G, a, b) || atWar(G, a, b)) return false;
   G.alliances[pairKey(a, b)] = { since: G.turn };
   dropOrdersBetween(G, a, b);
@@ -115,7 +123,7 @@ export function formAlliance(G, a, b) {
   return true;
 }
 
-export function breakAlliance(G, a, b) {
+export function breakAlliance(G: GameState, a: FactionId, b: FactionId) {
   if (!allied(G, a, b)) return false;
   delete G.alliances[pairKey(a, b)];
   G.order.forEach((x) => {
@@ -127,7 +135,7 @@ export function breakAlliance(G, a, b) {
 }
 
 // Would `b` accept an alliance from `a`?
-export function acceptsAlliance(G, b, a) {
+export function acceptsAlliance(G: GameState, b: FactionId, a: FactionId) {
   if (allied(G, a, b) || atWar(G, a, b)) return false;
   if (allies(G, b).length >= CFG.maxAllies) return false;
   const r = G.rel[b][a],
@@ -147,7 +155,7 @@ export function acceptsAlliance(G, b, a) {
 
 // What two courts have in common that makes an alliance worth having: a war against the same
 // power, the same leader to fear, or a shared border. Null when they have nothing to offer each other.
-export function allianceGround(G, a, b) {
+export function allianceGround(G: GameState, a: FactionId, b: FactionId) {
   const foe = enemies(G, a).filter((x) => G.factions[x].alive && atWar(G, b, x))[0];
   if (foe) return { why: 'enemy', against: foe };
   const h = threatOf(G, a).h;
@@ -156,7 +164,7 @@ export function allianceGround(G, a, b) {
   return null;
 }
 
-export function acceptsPeace(G, b, a) {
+export function acceptsPeace(G: GameState, b: FactionId, a: FactionId) {
   const w = G.wars[pairKey(a, b)];
   if (!w) return false;
   if (CFG.balPeace && G.turn - w.since >= 2 && balPartner(G, b, a)) return true;

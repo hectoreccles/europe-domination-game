@@ -1,16 +1,17 @@
-// @ts-nocheck: typed in a later pass
 // Battle odds, fighting, and casualties.
-import { KINDS, UNITS, addArmy, copyArmy, syncMen, total } from './army.ts';
+
+import { addArmy, copyArmy, KINDS, syncMen, total, UNITS } from './army.ts';
 import { CFG } from './config.ts';
 import { attackStrength, boostOf, defendStrength, winProb } from './queries.ts';
+import type { Army, FactionId, GameState, Kind, Order, ProvIndex, Province } from './types.ts';
 import { clamp } from './util.ts';
 
 // What f has ordered against a province, and the odds against its current garrison.
-export function attackPreview(G, f, to) {
-  let t = G.provinces[to],
-    u = {},
-    qm = 0,
-    from = [];
+export function attackPreview(G: GameState, f: FactionId, to: ProvIndex) {
+  const t = G.provinces[to],
+    u: Army = {},
+    from: Order[] = [];
+  let qm = 0;
   G.orders.forEach((o) => {
     if (o.f !== f || o.to !== to) return;
     addArmy(u, o.u);
@@ -23,14 +24,14 @@ export function attackPreview(G, f, to) {
   return { men: men, u: u, q: q, strength: odds.strength, from: from, defence: odds.defence, chance: t.owner === f ? 1 : odds.chance };
 }
 // The odds of one army, by kind and quality, taking a province from its present garrison.
-export function assaultOdds(G, u, q, t, f) {
+export function assaultOdds(G: GameState, u: Army, q: number, t: Province, f: FactionId) {
   const str = attackStrength(u, q, t.u, boostOf(G, f)),
     def = defendStrength(t.u, t.q, u, boostOf(G, t.owner)) * wall(t);
   return { strength: str, defence: def, chance: winProb(str, def) };
 }
 
 // One fight. Returns whether side A won and the winner's share of men lost.
-export function fight(G, A, D) {
+export function fight(G: GameState, A: number, D: number) {
   if (D <= 0) return { win: true, p: 1, loss: 0 };
   const p = winProb(A, D),
     win = G.rand() < p;
@@ -39,11 +40,11 @@ export function fight(G, A, D) {
 }
 // The army after losing a share of its men: at least one survives, and casualties fall unevenly,
 // the flimsiest kinds first. weights (by kind) tilt them further, as on a retreat.
-export function takeLosses(u, loss, weights) {
+export function takeLosses(u: Army, loss: number, weights?: Record<Kind, number>): Army {
   if (u.lead) {
     const rest = copyArmy(u);
     delete rest.lead;
-    const kept = total(rest) ? takeLosses(rest, loss, weights) : {};
+    const kept: Army = total(rest) ? takeLosses(rest, loss, weights) : {};
     kept.lead = u.lead;
     return kept;
   } // a leader dies only with a lost battle
@@ -51,15 +52,15 @@ export function takeLosses(u, loss, weights) {
     dead = Math.min(m - 1, Math.round(m * loss));
   const r = copyArmy(u);
   if (dead <= 0) return r;
-  let w = {},
-    tw = 0,
-    k;
+  const w: Record<Kind, number> = {};
+  let tw = 0,
+    k: Kind;
   for (k in r) {
     w[k] = r[k] * (1.5 - UNITS[k].coh) * (weights && weights[k] != null ? weights[k] : 1);
     tw += w[k];
   }
-  let rem = [],
-    got = 0;
+  const rem: [Kind, number][] = [];
+  let got = 0;
   for (k in r) {
     const x = (dead * w[k]) / tw,
       f = Math.min(r[k], Math.floor(x));
@@ -80,20 +81,20 @@ export function takeLosses(u, loss, weights) {
   return r;
 }
 export function retreatWeights() {
-  const w = {};
+  const w: Record<Kind, number> = {};
   KINDS.forEach((k) => {
     if (UNITS[k].horse) w[k] = CFG.retreatHorse;
   });
   return w;
 }
-export function wall(t) {
+export function wall(t: Province) {
   return CFG.defenceBonus + 0.08 * (t.level - 1);
 }
-export function men(n, w) {
+export function men(n: number, w: string) {
   return `${n} ${w}${n === 1 ? '' : 's'}`;
 }
 // Men join a garrison, averaging its quality.
-export function merge(t, u, q) {
+export function merge(t: Province, u: Army, q: number) {
   const n = total(u);
   if (!n) return;
   t.q = (t.q * t.men + q * n) / (t.men + n);

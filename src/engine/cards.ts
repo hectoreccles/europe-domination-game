@@ -1,7 +1,7 @@
-// @ts-nocheck: typed in a later pass
 // Fortune cards: drawing, holding, playing and their effects.
+
 import { aiv } from './ai/brains.ts';
-import { KINDS, UNITS, addArmy, canRaise, copyArmy, describe, drawArmy, mixArmy, presetMix, subArmy, syncMen, total } from './army.ts';
+import { addArmy, canRaise, copyArmy, describe, drawArmy, KINDS, mixArmy, presetMix, subArmy, syncMen, total, UNITS } from './army.ts';
 import { merge } from './combat.ts';
 import { CFG, REBELS } from './config.ts';
 import { formAlliance, makePeace } from './diplomacy.ts';
@@ -27,6 +27,7 @@ import {
   taxRate,
   unitCost,
 } from './queries.ts';
+import type { Army, Card, FactionId, GameState, Kind, ProvIndex, Province } from './types.ts';
 import { clamp } from './util.ts';
 
 // Each court that plays cards picks one of CFG.cardOffer at the start. Afterwards every battle its leader
@@ -37,7 +38,7 @@ import { clamp } from './util.ts';
 //   timed   played when you choose, then works for a number of turns, freeing its place in the hand;
 //   edict   works for as long as it is held, and takes up a place in the hand while it does.
 // F.held: the cards in hand. F.hand: the cards played, the timed ones counting down (left).
-export const CARD_TYPES = [
+export const CARD_TYPES: string[] = [
   'land',
   'garrison',
   'gold',
@@ -58,8 +59,8 @@ export const CARD_TYPES = [
   'masons',
   'drill',
 ];
-export const RARITIES = ['common', 'uncommon', 'rare', 'legendary'];
-export const CARD_RARITY = {
+export const RARITIES: string[] = ['common', 'uncommon', 'rare', 'legendary'];
+export const CARD_RARITY: Record<string, string> = {
   gold: 'common',
   troops: 'common',
   garrison: 'common',
@@ -80,7 +81,7 @@ export const CARD_RARITY = {
   truce: 'rare',
   charter: 'legendary',
 };
-export const CARD_SORT = {
+export const CARD_SORT: Record<string, string> = {
   land: 'tactic',
   garrison: 'tactic',
   gold: 'tactic',
@@ -101,7 +102,7 @@ export const CARD_SORT = {
   masons: 'edict',
   drill: 'edict',
 };
-export const CARD_NAMES = {
+export const CARD_NAMES: Record<string, string> = {
   land: 'Land',
   garrison: 'Garrison',
   gold: 'Treasury',
@@ -123,28 +124,28 @@ export const CARD_NAMES = {
   drill: 'Drill sergeants',
 };
 // How many turns each timed card works for, once played.
-export function cardTurns(t) {
+export function cardTurns(t: string) {
   return (
-    {
+    (<Record<string, number>>{
       pilgrim: CFG.cardPilgrimTurns,
       merc: CFG.cardMercTurns,
       harvest: CFG.cardHarvestTurns,
       fortify: CFG.cardFortifyTurns,
       crusade: CFG.cardCrusadeTurns,
-    }[t] || 0
+    })[t] || 0
   );
 }
-export function sortOf(c) {
+export function sortOf(c: Card) {
   return CARD_SORT[c.type] || 'tactic';
 }
 // Card levels: a card taken while the same card is held merges into it, one level up, without a new place in the hand.
 // Land, alliances and truces never merge.
-export const NO_MERGE = { land: 1, ally: 1, truce: 1 };
-export function cardLv(c) {
+export const NO_MERGE: Record<string, number> = { land: 1, ally: 1, truce: 1 };
+export function cardLv(c: Card) {
   return c.lv || 1;
 }
 // The held card that c would merge into, as an index into F.held, or null.
-export function mergeTarget(G, f, c) {
+export function mergeTarget(G: GameState, f: FactionId, c: Card) {
   if (NO_MERGE[c.type]) return null;
   const hs = G.factions[f].held || [];
   for (let i = 0; i < hs.length; i++)
@@ -152,12 +153,12 @@ export function mergeTarget(G, f, c) {
   return null;
 }
 // Cards of gold and men grow with the realm: by income over CFG.cardScaleIncome, never below their base.
-export function cardScale(G, f) {
+export function cardScale(G: GameState, f: FactionId) {
   return Math.max(1, income(G, f) / CFG.cardScaleIncome);
 }
 // The size of card c for f now: gold, men or gold a turn for cards of gold and men (by level and the realm's
 // income; pilgrim roads and mercenaries keep the size they had when played), a share for the rest (by level).
-export function cardSize(G, f, c) {
+export function cardSize(G: GameState, f: FactionId, c: Card) {
   const lv = cardLv(c),
     s = cardScale(G, f);
   if (c.type === 'gold') return Math.round(CFG.cardGold * s * lv);
@@ -173,39 +174,39 @@ export function cardSize(G, f, c) {
   if (c.type === 'fortify') return CFG.cardFortify * lv;
   if (c.type === 'crusade') return CFG.cardCrusade * lv;
   if (c.type === 'harvest') return CFG.cardHarvest * lv;
-  if (c.type === 'guild') return 1 - Math.pow(1 - CFG.cardGuild, lv);
-  if (c.type === 'guard') return 1 - Math.pow(1 - CFG.cardGuard, lv);
-  if (c.type === 'plague') return 1 - Math.pow(1 - CFG.cardPlague, lv);
+  if (c.type === 'guild') return 1 - (1 - CFG.cardGuild) ** lv;
+  if (c.type === 'guard') return 1 - (1 - CFG.cardGuard) ** lv;
+  if (c.type === 'plague') return 1 - (1 - CFG.cardPlague) ** lv;
   return 0;
 }
-export function cardPct(x) {
+export function cardPct(x: number) {
   return `${Math.round(x * 100)}%`;
 }
-export function rarityOf(c) {
+export function rarityOf(c: Card) {
   return CARD_RARITY[c.type] || 'common';
 }
-export function cardsOn(G, f) {
+export function cardsOn(G: GameState, f: FactionId) {
   const F = G.factions[f];
   return !!(G.cards && F && F.alive && (F.isPlayer || G.cards.all));
 }
 // Whether f chooses its own cards: the player does; the computer courts choose at once.
-export function choosesCards(G, f) {
+export function choosesCards(G: GameState, f: FactionId) {
   return f === G.player && G.factions[f].isPlayer;
 }
 // Every card f could be given now, by type. The land card names one rebel province on f's border.
-export function cardPool(G, f, start) {
+export function cardPool(G: GameState, f: FactionId, start: boolean) {
   const F = G.factions[f],
-    pool = {};
+    pool: Record<string, Card[]> = {};
   if (start) {
-    const land = [];
+    const land: ProvIndex[] = [];
     G.provinces.forEach((p) => {
       if (p.owner === REBELS && p.adj.some((j) => G.provinces[j].owner === f)) land.push(p.i);
     });
-    if (land.length) pool.land = [{ type: 'land', p: land[Math.floor(G.rand() * land.length)] }];
+    if (land.length) pool.land = [{ type: 'land', p: land[Math.floor(G.rand() * land.length)] } as Card];
   }
-  pool.garrison = [{ type: 'garrison' }];
-  pool.gold = [{ type: 'gold' }];
-  pool.boost = KINDS.filter((k) => canRaise(F, k)).map((k) => ({ type: 'boost', k: k }));
+  pool.garrison = [{ type: 'garrison' } as Card];
+  pool.gold = [{ type: 'gold' } as Card];
+  pool.boost = KINDS.filter((k) => canRaise(F, k)).map((k) => ({ type: 'boost', k: k }) as Card);
   const full = allies(G, f).length >= CFG.maxAllies;
   pool.ally = full
     ? []
@@ -219,28 +220,28 @@ export function cardPool(G, f, start) {
             !atWar(G, f, o) &&
             allies(G, o).length < CFG.maxAllies,
         )
-        .map((o) => ({ type: 'ally', f: o }));
-  pool.troops = KINDS.filter((k) => canRaise(F, k)).map((k) => ({ type: 'troops', k: k }));
-  pool.charter = [{ type: 'charter' }];
-  const cheapHeld = {};
+        .map((o) => ({ type: 'ally', f: o }) as Card);
+  pool.troops = KINDS.filter((k) => canRaise(F, k)).map((k) => ({ type: 'troops', k: k }) as Card);
+  pool.charter = [{ type: 'charter' } as Card];
+  const cheapHeld: Record<Kind, number> = {};
   (F.held || []).forEach((h) => {
     if (h.type === 'guild' && cardLv(h) >= CFG.cardLevelMax) cheapHeld[h.k] = 1;
   });
-  pool.guild = KINDS.filter((k) => k !== 'peas' && canRaise(F, k) && !cheapHeld[k]).map((k) => ({ type: 'guild', k: k }));
+  pool.guild = KINDS.filter((k) => k !== 'peas' && canRaise(F, k) && !cheapHeld[k]).map((k) => ({ type: 'guild', k: k }) as Card);
   ['guard', 'pilgrim', 'merc', 'tithe', 'plague', 'truce', 'harvest', 'fortify', 'crusade', 'masons', 'drill'].forEach((t) => {
-    pool[t] = [{ type: t }];
+    pool[t] = [{ type: t } as Card];
   });
   return pool;
 }
 // n cards of different types: each draws a rarity by CFG.cardOdds (among the rarities with a card left),
 // then a type of that rarity, then the card within the type.
-export function drawCards(G, f, n, start) {
+export function drawCards(G: GameState, f: FactionId, n: number, start: boolean) {
   const pool = cardPool(G, f, start),
-    out = [],
-    used = {};
+    out: Card[] = [],
+    used: Record<string, boolean> = {};
   for (let i = 0; i < n; i++) {
-    let tiers = {},
-      sum = 0;
+    const tiers: Record<string, string[]> = {};
+    let sum = 0;
     CARD_TYPES.forEach((t) => {
       if (pool[t] && pool[t].length && !used[t]) (tiers[CARD_RARITY[t]] = tiers[CARD_RARITY[t]] || []).push(t);
     });
@@ -267,13 +268,13 @@ export function drawCards(G, f, n, start) {
 }
 // The edicts held and the timed cards still running, written into the fields the rest of the rules read:
 // F.boost (per kind, plus _att and _def for the whole army), F.cheap, F.guard and F.charter.
-export function recalcCards(G, f) {
-  let F = G.factions[f],
-    bo = {},
-    cheap = {},
-    guard = 0,
+export function recalcCards(G: GameState, f: FactionId) {
+  const F = G.factions[f],
+    bo: Record<string, number> = {},
+    cheap: Record<Kind, number> = {};
+  let guard = 0,
     charter = 0;
-  function add(k, x) {
+  function add(k: string, x: number) {
     bo[k] = (bo[k] || 0) + x;
   }
   (F.held || []).forEach((h) => {
@@ -295,7 +296,7 @@ export function recalcCards(G, f) {
   F.charter = charter;
 }
 // The timed cards' and the edicts' effects at the start of each turn: gold, men, and the countdown.
-export function lastingCards(G, f) {
+export function lastingCards(G: GameState, f: FactionId) {
   const F = G.factions[f];
   (F.held || []).forEach((h) => {
     if (h.type === 'tithe') F.gold += cardSize(G, f, h);
@@ -311,38 +312,38 @@ export function lastingCards(G, f) {
   });
   recalcCards(G, f);
 }
-export function mercCard(G, f, n) {
+export function mercCard(G: GameState, f: FactionId, n: number) {
   return mixArmy(presetMix(G, f, 'balanced'), n == null ? CFG.cardMerc : n);
 }
 // Whether a played card still works: timed cards do, while their turns last; an alliance while it holds.
 // An edict in hand always works.
-export function cardActive(G, f, h) {
+export function cardActive(G: GameState, f: FactionId, h: Card) {
   if (CARD_SORT[h.type] === 'timed') return h.left > 0;
   if (h.type === 'ally') return G.factions[h.f].alive && allied(G, f, h.f);
   return CARD_SORT[h.type] === 'edict';
 }
 // Where new men join: the leader's province, else the strongest one.
-export function musterAt(G, f) {
+export function musterAt(G: GameState, f: FactionId) {
   const i = leaderAt(G, f);
   if (i != null) return G.provinces[i];
-  let best = null;
+  let best: Province | null = null;
   owned(G, f).forEach((p) => {
     if (!best || p.men > best.men) best = p;
   });
   return best;
 }
-export function troopsCard(G, f, k, c) {
+export function troopsCard(G: GameState, f: FactionId, k: Kind, c?: Card) {
   const F = G.factions[f];
-  const u = {};
-  u[k] = Math.max(1, Math.floor(cardSize(G, f, c || { type: 'troops' }) / unitCost(F, k)));
+  const u: Army = {};
+  u[k] = Math.max(1, Math.floor(cardSize(G, f, c || ({ type: 'troops' } as Card)) / unitCost(F, k)));
   return u;
 }
-export function garrisonCard(G, f, c) {
-  return mixArmy(presetMix(G, f, 'balanced'), cardSize(G, f, c || { type: 'garrison' }));
+export function garrisonCard(G: GameState, f: FactionId, c?: Card) {
+  return mixArmy(presetMix(G, f, 'balanced'), cardSize(G, f, c || ({ type: 'garrison' } as Card)));
 }
 // The plague's target: the biggest garrison of a court at war with f on f's border.
-export function plagueTarget(G, f) {
-  let best = null;
+export function plagueTarget(G: GameState, f: FactionId): Province | null {
+  let best: Province | null = null;
   G.provinces.forEach((p) => {
     if (p.owner === REBELS || p.owner === f || !atWar(G, f, p.owner) || !(p.men > 0)) return;
     if (!p.adj.some((j) => G.provinces[j].owner === f)) return;
@@ -351,8 +352,8 @@ export function plagueTarget(G, f) {
   return best;
 }
 // The papal truce's target: the strongest court at war with f (never the player, for a computer court).
-export function truceTarget(G, f) {
-  let best = null,
+export function truceTarget(G: GameState, f: FactionId): FactionId | null {
+  let best: FactionId | null = null,
     bs = 0;
   G.order.forEach((o) => {
     if (o === f || !G.factions[o].alive || !atWar(G, f, o)) return;
@@ -365,7 +366,7 @@ export function truceTarget(G, f) {
   return best;
 }
 // Why card c cannot be played by f now, or '' when it can.
-export function cannotPlay(G, f, c) {
+export function cannotPlay(G: GameState, f: FactionId, c: Card) {
   if (sortOf(c) === 'edict') return 'Works while held';
   if (c.type === 'land' && G.provinces[c.p].owner !== REBELS) return `${G.provinces[c.p].name} is no longer held by rebels`;
   if ((c.type === 'garrison' || c.type === 'troops' || c.type === 'merc') && !musterAt(G, f)) return 'Nowhere for the men to gather';
@@ -380,8 +381,7 @@ export function cannotPlay(G, f, c) {
   return '';
 }
 // A card in words.
-export function cardText(G, f, c) {
-  const F = G.factions[f];
+export function cardText(G: GameState, f: FactionId, c: Card) {
   if (c.type === 'land') return `Take ${G.provinces[c.p].name} from the rebels, with your troops spread across all your provinces`;
   if (c.type === 'garrison') return `A garrison of ${describe(garrisonCard(G, f, c))}`;
   if (c.type === 'gold') return `${cardSize(G, f, c)} gold`;
@@ -410,7 +410,7 @@ export function cardText(G, f, c) {
   return '';
 }
 // The effect of a tactic or timed card played by f. Returns what it did in words, or '' if it could not be played.
-export function cardEffect(G, f, c) {
+export function cardEffect(G: GameState, f: FactionId, c: Card) {
   let F = G.factions[f],
     text = '',
     at = null,
@@ -452,7 +452,7 @@ export function cardEffect(G, f, c) {
     at = t.i;
   } else if (c.type === 'garrison' || c.type === 'troops') {
     const u = c.type === 'garrison' ? garrisonCard(G, f, c) : troopsCard(G, f, c.k, c),
-      m = musterAt(G, f);
+      m = musterAt(G, f)!; // a court playing a card holds land
     merge(m, u, F.tech);
     text = `gained ${describe(u)} at ${m.name}`;
     at = m.i;
@@ -464,8 +464,8 @@ export function cardEffect(G, f, c) {
     if (!formAlliance(G, f, c.f)) return null;
     text = `won an alliance with ${fname(G, c.f).replace(/^The /, 'the ')}`;
   } else if (c.type === 'plague') {
-    let pt = plagueTarget(G, f),
-      lost = 0;
+    const pt = plagueTarget(G, f)!; // only playable with a target (see cannotPlay)
+    let lost = 0;
     const share = cardSize(G, f, c);
     for (const k in pt.u)
       if (k !== 'lead' && pt.u[k] > 0) {
@@ -478,7 +478,7 @@ export function cardEffect(G, f, c) {
     text = `poisoned the wells of ${pt.name}: ${lost}${lost === 1 ? ' man' : ' men'} of ${fname(G, pt.owner).replace(/^The /, 'the ')} died`;
     at = pt.i;
   } else if (c.type === 'truce') {
-    const o = truceTarget(G, f);
+    const o = truceTarget(G, f)!; // only playable at war (see cannotPlay)
     if (!makePeace(G, f, o)) return null;
     other = o;
     text = `won a papal truce: peace with ${fname(G, o).replace(/^The /, 'the ')}`;
@@ -496,7 +496,7 @@ export function cardEffect(G, f, c) {
     text = `proclaimed a holy war: every army attacks ${cardPct(cardSize(G, f, c))} harder for ${CFG.cardCrusadeTurns} turns`;
   return { text: text, at: at, other: other };
 }
-export function edictText(G, f, c) {
+export function edictText(G: GameState, f: FactionId, c: Card) {
   if (c.type === 'boost') return `made their ${UNITS[c.k].name.toLowerCase()} fight ${cardPct(cardSize(G, f, c))} harder`;
   if (c.type === 'charter') return `won a royal charter: the first ${taxFreeOf(G, f)} of their land is free of tax`;
   if (c.type === 'guild')
@@ -507,15 +507,15 @@ export function edictText(G, f, c) {
   if (c.type === 'drill') return `hired drill sergeants: every army attacks ${cardPct(cardSize(G, f, c))} harder`;
   return '';
 }
-export function heldCard(G, c, where) {
-  const h = { type: c.type, turn: G.turn, rarity: rarityOf(c), id: (G.cardSeq = (G.cardSeq || 0) + 1) };
+export function heldCard(G: GameState, c: Card, where: ProvIndex | null) {
+  const h = { type: c.type, turn: G.turn, rarity: rarityOf(c), id: (G.cardSeq = (G.cardSeq || 0) + 1) } as Card;
   if (c.k) h.k = c.k;
   if (c.f) h.f = c.f;
   if (c.p != null) h.p = c.p;
   if (where != null) h.won = G.provinces[where].name;
   return h;
 }
-export function wonPrefix(G, f, where) {
+export function wonPrefix(G: GameState, f: FactionId, where: ProvIndex | null) {
   const F = G.factions[f];
   return where != null
     ? `${F.leader || 'The king'}’s victory at ${G.provinces[where].name} brought ${fname(G, f).replace(/^The /, 'the ')} a card: `
@@ -523,7 +523,7 @@ export function wonPrefix(G, f, where) {
 }
 // Card c joins f's hand. drop: the index of a held card to throw away first, when the hand is full.
 // Returns false when the hand is full and nothing was dropped.
-export function takeCard(G, f, c, where, drop) {
+export function takeCard(G: GameState, f: FactionId, c: Card, where: ProvIndex | null, drop?: number | null) {
   const F = G.factions[f];
   F.held = F.held || [];
   const mi = mergeTarget(G, f, c);
@@ -544,7 +544,7 @@ export function takeCard(G, f, c, where, drop) {
     return true;
   }
   if (F.held.length >= CFG.handMax) {
-    if (drop == null || !F.held[drop]) return false;
+    if (drop == null || !F.held![drop]) return false;
     discardCard(G, f, drop, true);
   }
   const h = heldCard(G, c, where);
@@ -565,13 +565,13 @@ export function takeCard(G, f, c, where, drop) {
   return true;
 }
 // f plays the card at index i of its hand. Returns false when it cannot be played now.
-export function playCard(G, f, i) {
+export function playCard(G: GameState, f: FactionId, i: number) {
   const F = G.factions[f],
     c = (F.held || [])[i];
   if (!c || sortOf(c) === 'edict') return false;
   const r = cardEffect(G, f, c);
   if (!r) return false;
-  F.held.splice(i, 1);
+  F.held!.splice(i, 1);
   c.text = r.text;
   c.played = G.turn;
   if (sortOf(c) === 'timed') c.left = cardTurns(c.type);
@@ -587,18 +587,18 @@ export function playCard(G, f, i) {
   return true;
 }
 // f throws away the card at index i of its hand (an edict stops working).
-export function discardCard(G, f, i, quiet) {
+export function discardCard(G: GameState, f: FactionId, i: number, quiet?: boolean) {
   const F = G.factions[f],
     c = (F.held || [])[i];
   if (!c) return false;
-  F.held.splice(i, 1);
+  F.held!.splice(i, 1);
   recalcCards(G, f);
   if (!quiet || sortOf(c) === 'edict') log(G, 'card', `${fname(G, f)} gave up a card: ${CARD_NAMES[c.type].toLowerCase()}.`, [f]);
   return true;
 }
 // The player's choices, one at a time: G.offer is the choice now (the cards), G.offerWhere the battle that
 // earned it (null at the start), G.offerQueue the choices still to come.
-export function queueOffer(G, cards, where) {
+export function queueOffer(G: GameState, cards: Card[], where: ProvIndex | null) {
   if (!cards.length) return;
   if (G.offer) (G.offerQueue = G.offerQueue || []).push({ cards: cards, where: where });
   else {
@@ -606,14 +606,14 @@ export function queueOffer(G, cards, where) {
     G.offerWhere = where;
   }
 }
-export function nextOffer(G) {
+export function nextOffer(G: GameState) {
   const q = G.offerQueue || [],
     n = q.shift();
   G.offer = n ? n.cards : null;
   G.offerWhere = n ? n.where : null;
 }
 // The start: the player is offered cards to pick from; a computer court picks at once.
-export function startCards(G) {
+export function startCards(G: GameState) {
   G.order.forEach((f) => {
     if (!cardsOn(G, f)) return;
     const offer = drawCards(G, f, CFG.cardOffer, true);
@@ -623,31 +623,31 @@ export function startCards(G) {
 }
 // The player picks card k of the choice now. drop: a held card to throw away when the hand is full.
 // Returns 'full' when the hand is full and nothing was dropped.
-export function pickCard(G, k, drop) {
+export function pickCard(G: GameState, k: number, drop?: number | null) {
   if (!G.offer || !G.offer[k]) return false;
-  const F = G.factions[G.player];
-  if ((F.held || []).length >= CFG.handMax && mergeTarget(G, G.player, G.offer[k]) == null && (drop == null || !F.held[drop]))
+  const F = G.factions[G.player!];
+  if ((F.held || []).length >= CFG.handMax && mergeTarget(G, G.player!, G.offer[k]) == null && (drop == null || !F.held![drop]))
     return 'full';
   const c = G.offer[k],
-    where = G.offerWhere;
+    where = G.offerWhere as ProvIndex | null;
   nextOffer(G);
-  return takeCard(G, G.player, c, where, drop);
+  return takeCard(G, G.player!, c, where, drop);
 }
 // The player turns the choice down for a little gold.
-export function skipOffer(G) {
+export function skipOffer(G: GameState) {
   if (!G.offer) return false;
-  const F = G.factions[G.player];
+  const F = G.factions[G.player!];
   F.gold += CFG.cardSkipGold;
-  log(G, 'card', `${fname(G, G.player)} turned down a card for ${CFG.cardSkipGold} gold.`, [G.player]);
+  log(G, 'card', `${fname(G, G.player!)} turned down a card for ${CFG.cardSkipGold} gold.`, [G.player!]);
   nextOffer(G);
   return true;
 }
 // A leader's victory over another court: a choice of cards at the end of the battles.
-export function cardEarned(G, f, foe, where) {
+export function cardEarned(G: GameState, f: FactionId, foe: FactionId, where: ProvIndex | null) {
   if ((foe === REBELS && !CFG.cardRebels) || !cardsOn(G, f)) return;
   G.cardDue.push({ f: f, foe: foe, where: where });
 }
-export function dealEarned(G) {
+export function dealEarned(G: GameState) {
   const due = G.cardDue || [];
   G.cardDue = [];
   due.forEach((d) => {
@@ -658,7 +658,7 @@ export function dealEarned(G) {
   });
 }
 // A card's rough worth in gold, for the computer's choice (see stages.js cardvalue).
-export const CARD_WORTH = {
+export const CARD_WORTH: Record<string, number> = {
   charter: 150,
   guild: 110,
   guard: 90,
@@ -673,7 +673,7 @@ export const CARD_WORTH = {
   plague: 35,
   truce: 45,
 };
-export function cardWorth(G, f, c) {
+export function cardWorth(G: GameState, f: FactionId, c: Card) {
   const F = G.factions[f];
   if (c.type === 'land') return 25 + G.provinces[c.p].wealth * 8;
   const wu = !aiv(G, f, 'edictTurn'),
@@ -709,7 +709,7 @@ export function cardWorth(G, f, c) {
     return CARD_WORTH[c.type] * cardLv(c) * (c.type === 'pilgrim' || c.type === 'merc' || c.type === 'tithe' ? cardScale(G, f) : 1);
   return 0;
 }
-export function armyWorth(G, f) {
+export function armyWorth(G: GameState, f: FactionId) {
   let F = G.factions[f],
     v = 0;
   G.provinces.forEach((p) => {
@@ -722,7 +722,7 @@ export function armyWorth(G, f) {
   return v;
 }
 // A papal truce for the computer: worth little in an easy war, a great deal when the strongest foe is taking its land.
-export function truceWorth(G, f) {
+export function truceWorth(G: GameState, f: FactionId) {
   const o = truceTarget(G, f),
     F = G.factions[f];
   if (o == null) return CARD_WORTH.truce; // at peace: kept for a war to come
@@ -731,7 +731,7 @@ export function truceWorth(G, f) {
   return Math.round(30 + 150 * clamp(r - 0.6, 0, 1.4) + (lost ? 80 : 0));
 }
 // Whether the computer wants its truce now: its strongest foe is taking its land, or it is outmatched on two fronts.
-export function truceWanted(G, f) {
+export function truceWanted(G: GameState, f: FactionId) {
   const o = truceTarget(G, f),
     F = G.factions[f];
   if (o == null) return false;
@@ -742,8 +742,8 @@ export function truceWanted(G, f) {
 }
 // The computer's choice from a set of cards: the most valuable it can use, played at once unless it is an edict,
 // which it keeps while it has room, or in place of a weaker edict. With nothing worth taking, the gold.
-export function aiPickCard(G, f, offer) {
-  let best = null;
+export function aiPickCard(G: GameState, f: FactionId, offer: Card[]): Card | null {
+  let best: Card | null = null;
   const room = (G.factions[f].held || []).length < CFG.handMax;
   offer.forEach((c) => {
     if (sortOf(c) !== 'edict' && cannotPlay(G, f, c) && !(c.type === 'truce' && room)) return;
@@ -751,7 +751,7 @@ export function aiPickCard(G, f, offer) {
   });
   return best;
 }
-export function aiTakeCard(G, f, offer, where) {
+export function aiTakeCard(G: GameState, f: FactionId, offer: Card[], where: ProvIndex | null) {
   const F = G.factions[f],
     left = offer.slice();
   if (aiv(G, f, 'nocards')) {
@@ -764,7 +764,7 @@ export function aiTakeCard(G, f, offer, where) {
     if (!c) break;
     left.splice(left.indexOf(c), 1);
     if (sortOf(c) === 'edict') {
-      let drop = null;
+      let drop: number | null = null;
       if (mergeTarget(G, f, c) == null && F.held.length >= CFG.handMax) {
         let w = Infinity;
         F.held.forEach((h, i) => {
@@ -775,7 +775,7 @@ export function aiTakeCard(G, f, offer, where) {
           }
         });
         if (w >= cardWorth(G, f, c)) continue;
-        if (sortOf(F.held[drop]) !== 'edict' && !cannotPlay(G, f, F.held[drop]) && playCard(G, f, drop)) drop = null; // a held card is played, not thrown away
+        if (sortOf(F.held[drop!]) !== 'edict' && !cannotPlay(G, f, F.held[drop!]) && playCard(G, f, drop!)) drop = null; // a held card is played, not thrown away
       }
       takeCard(G, f, c, where, drop);
       return;
@@ -811,8 +811,8 @@ export function aiTakeCard(G, f, offer, where) {
   F.gold += CFG.cardSkipGold;
 }
 // Cards the computer may hold for a war: whether it wants to play c now.
-export const HOLD_FOR_WAR = { crusade: 1, fortify: 1 };
-export function aiWants(G, f, c) {
+export const HOLD_FOR_WAR: Record<string, number> = { crusade: 1, fortify: 1 };
+export function aiWants(G: GameState, f: FactionId, c: Card) {
   if (c.type === 'crusade')
     return (
       G.orders.filter((o) => o.f === f && G.provinces[o.to].owner !== f && hostile(G, f, G.provinces[o.to].owner)).length >=
@@ -824,15 +824,15 @@ export function aiWants(G, f, c) {
   return true;
 }
 // After its orders, the computer plays the held cards it now wants.
-export function aiPlayHeld(G, f) {
+export function aiPlayHeld(G: GameState, f: FactionId) {
   const F = G.factions[f];
   for (let i = (F.held || []).length - 1; i >= 0; i--) {
-    const c = F.held[i];
+    const c = F.held![i];
     if (sortOf(c) !== 'edict' && !cannotPlay(G, f, c) && aiWants(G, f, c)) playCard(G, f, i);
   }
 }
 // Saves from before the hand: lasting cards played then become edicts held now.
-export function migrateCards(G) {
+export function migrateCards(G: GameState) {
   G.order.forEach((f) => {
     const F = G.factions[f];
     if (F.held) return;
