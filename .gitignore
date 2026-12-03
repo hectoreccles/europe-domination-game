@@ -13,3 +13,9 @@ ab_*/
 
 # Your own recorded games, downloaded from the artifact (personal play data, kept local)
 aitest/records/
+
+# Node / build
+node_modules/
+dist/
+test-results/
+playwright-report/
