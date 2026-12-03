@@ -14,7 +14,7 @@ import { renderAll, renderPane, TABS } from './frame.ts';
 import { buildMap } from './map/map.ts';
 import { renderOrders } from './map/orders.ts';
 import { fullW, glideTo, homeView, PZ, setView, zoomCentre } from './map/zoom.ts';
-import { openPast, PAST_KEY, pastHtml } from './past.ts';
+import { openPast, PAST_KEY, showPast } from './past.ts';
 import { holdStop, onMoveDown, onRecruitClick, onRecruitDown } from './recruit.ts';
 import { finishReplay } from './replay.ts';
 import { byDifficulty, openRules, RATE_NAME } from './rules.ts';
@@ -98,7 +98,7 @@ export function init() {
       try {
         localStorage.removeItem(PAST_KEY);
       } catch (x) {}
-      $('pastBody').innerHTML = pastHtml();
+      showPast();
     }
   });
   $('surrender2').onclick = function () {

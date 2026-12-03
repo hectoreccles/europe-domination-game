@@ -40,6 +40,37 @@ async function boot(browser: Browser, url: string, who: string): Promise<Page> {
     };
     try {
       localStorage.setItem('edf-sound', 'off');
+      // A few finished games, so Past games draws its table and not only its empty notice.
+      const game = (o: object) => ({
+        at: Date.UTC(2025, 5, 1),
+        mode: 'Hard',
+        lv: 2,
+        faction: 'french',
+        name: 'French',
+        color: '#3a6bc4',
+        result: 'win',
+        how: 'Early victory',
+        turns: 61,
+        peak: 30,
+        peakShare: 0.42,
+        final: 28,
+        captured: 22,
+        lost: 5,
+        won: 31,
+        lostB: 9,
+        wars: 4,
+        betrayals: 0,
+        hegTurns: 12,
+        ...o,
+      });
+      localStorage.setItem(
+        'edf-past',
+        JSON.stringify([
+          game({}),
+          game({ mode: 'Hard · Cunning', name: 'Turks & Co', result: 'loss', how: 'Destroyed', betrayals: 2 }),
+          game({ mode: 'Easy', result: 'surrender', how: '', turns: 14 }),
+        ]),
+      );
     } catch {}
   });
   page.on('dialog', (d) => d.accept()); // confirm(): yes, on both pages
@@ -232,3 +263,20 @@ for (let s = 0; s < SESSIONS; s++) {
     await Promise.all([L.close(), A.close()]);
   });
 }
+
+// Past games sits in the menu, where the monkey rarely goes: open it on purpose, then clear it.
+test('past games', async ({ browser }) => {
+  const [L, A] = await Promise.all([boot(browser, LEGACY, 'english'), boot(browser, APP, 'english')]);
+  const same = async (when: string) => {
+    const [sl, sa] = await Promise.all([L.evaluate(snapshot), A.evaluate(snapshot)]);
+    for (const k of Object.keys(sl))
+      if (sl[k] !== sa[k]) throw new Error(`${when}, region ${k} differs:\n${firstDiff(sl[k]!, sa[k] ?? '(missing)')}`);
+  };
+  for (const id of ['#menuBtn', '#pastBtn']) await Promise.all([L.click(id), A.click(id)]);
+  const rows = await A.locator('#pastBody tr').count();
+  expect(rows).toBe(4); // the header and the three games boot() leaves in storage
+  await same('with three games');
+  await Promise.all([L.click('[data-act=clearpast]'), A.click('[data-act=clearpast]')]);
+  await same('after Clear history');
+  await Promise.all([L.close(), A.close()]);
+});

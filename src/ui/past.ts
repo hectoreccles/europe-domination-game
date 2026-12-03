@@ -1,7 +1,8 @@
 // @ts-nocheck: typed as each part moves to Preact
 // Past games: one record per finished game, kept in this browser (edf-past).
+import { h, render } from 'preact';
 import { $, E } from './core.ts';
-import { esc } from './format.ts';
+import { PastGames } from './dialogs/Past.tsx';
 import { modeName, renamed } from './saves.ts';
 import { SFX } from './sound.ts';
 
@@ -68,127 +69,14 @@ export function recordResult(G) {
     localStorage.setItem(PAST_KEY, JSON.stringify(list.slice(0, 200)));
   } catch (e) {}
 }
-export function pastHtml() {
-  var list = pastGames();
-  if (!list.length)
-    return '<p>No finished games yet. Every game you play to the end (a win, a loss or a surrender) is listed here. Games are kept in this browser only.</p>';
-  // Hardest first, and within a level Feudal, then the other play styles.
-  var LEVELS = ['Absurd', 'Outrageous', 'Extremely Hard', 'Very Hard', 'Hard', 'Medium', 'Easy'],
-    STY = ['', 'Cunning', 'Vigilant', 'Varied'];
-  function rank(m) {
-    var a = m.split(' · ');
-    return LEVELS.indexOf(a[0]) * 10 + STY.indexOf(a[1] || '');
-  }
-  var h = '',
-    modes = list
-      .map(function (r) {
-        return r.mode;
-      })
-      .filter(function (m, i, a) {
-        return a.indexOf(m) === i;
-      })
-      .sort(function (a, b) {
-        return rank(a) - rank(b);
-      });
-  h += '<div class="stats">';
-  h += '<div class="stat"><b>' + list.length + '</b><span class="hint">games</span></div>';
-  modes.forEach(function (m) {
-    var g = list.filter(function (r) {
-      return r.mode === m;
-    });
-    if (!g.length) return;
-    var w = g.filter(function (r) {
-      return r.result === 'win';
-    }).length;
-    h +=
-      '<div class="stat"><b>' +
-      w +
-      ' / ' +
-      g.length +
-      '</b><span class="hint">won on ' +
-      m +
-      ' (' +
-      Math.round((w / g.length) * 100) +
-      '%)</span></div>';
-  });
-  var wins = list.filter(function (r) {
-    return r.result === 'win';
-  });
-  if (wins.length)
-    h +=
-      '<div class="stat"><b>' +
-      Math.min.apply(
-        null,
-        wins.map(function (r) {
-          return r.turns;
-        }),
-      ) +
-      '</b><span class="hint">fastest win, in turns</span></div>';
-  h +=
-    '<div class="stat"><b>' +
-    Math.max.apply(
-      null,
-      list.map(function (r) {
-        return r.peak;
-      }),
-    ) +
-    '</b><span class="hint">most provinces held</span></div>';
-  h += '</div>';
-  h +=
-    '<div class="scroll"><table><tr><th>Date</th><th>Mode</th><th>Faction</th><th>Result</th><th>Turns</th><th title="Most provinces held at once">Peak provinces</th><th title="Highest share of Europe’s income">Peak income</th><th title="Provinces held at the end">Final</th><th title="Provinces taken / lost">Taken / lost</th><th title="Battles won / lost">Battles</th><th title="Wars you declared (betrayals of a truce or alliance in brackets)">Wars started</th><th title="Turns you spent as hegemon (not on Easy)">Hegemon</th></tr>';
-  list.forEach(function (r) {
-    var d = new Date(r.at);
-    h +=
-      '<tr><td>' +
-      d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) +
-      '</td><td>' +
-      r.mode +
-      '</td>' +
-      '<td><span class="sw" style="background:' +
-      r.color +
-      '"></span>' +
-      esc(r.name) +
-      '</td>' +
-      '<td><span class="r-' +
-      r.result +
-      '">' +
-      (r.result === 'win' ? 'Win' : r.result === 'loss' ? 'Loss' : 'Surrender') +
-      '</span> <span class="hint">' +
-      esc(r.how) +
-      '</span></td>' +
-      '<td class="num">' +
-      r.turns +
-      '</td><td class="num">' +
-      r.peak +
-      '</td><td class="num">' +
-      Math.round(r.peakShare * 100) +
-      '%</td><td class="num">' +
-      r.final +
-      '</td>' +
-      '<td class="num">' +
-      r.captured +
-      ' / ' +
-      r.lost +
-      '</td><td class="num">' +
-      r.won +
-      ' / ' +
-      r.lostB +
-      '</td>' +
-      '<td class="num">' +
-      r.wars +
-      (r.betrayals ? ' (' + r.betrayals + ')' : '') +
-      '</td><td class="num">' +
-      (r.mode.indexOf('Easy') !== 0 ? r.hegTurns : '–') +
-      '</td></tr>';
-  });
-  h +=
-    '</table></div><p class="hint">Kept in this browser only, newest first (up to 200 games). Games you abandon by starting a new one are not recorded. <button data-act="clearpast">Clear history</button></p>';
-  return h;
-}
 export function openPast() {
-  $('pastBody').innerHTML = pastHtml();
+  showPast();
   var d = $('past');
   if (d.showModal) d.showModal();
   else d.setAttribute('open', '');
   SFX.tick();
+}
+/** Draws the list of past games into the open dialog. */
+export function showPast() {
+  render(h(PastGames, {}), $('pastBody'));
 }
