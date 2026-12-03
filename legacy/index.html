@@ -128,8 +128,6 @@ table.send input { width: 52px; }
 .turn b { color: var(--ink); font-weight: 400; }
 .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .controls label { color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: .06em; }
-.controls label.recopt { display: inline-flex; align-items: center; gap: 6px; text-transform: none; letter-spacing: 0; }
-.controls label.recopt input { margin: 0; }
 .group { display: flex; gap: 6px; align-items: center; padding-left: 12px; border-left: 1px solid var(--line); }
 
 .layout { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 12px; align-items: start; }
@@ -487,7 +485,6 @@ table.provs { width: 100%; border-collapse: collapse; font-size: 14px; }
         <button id="saveBtn">Save / Load</button>
         <button id="pastBtn">Past games</button>
         <button id="soundBtn" aria-pressed="true">Sound on</button>
-        <label class="recopt"><input type="checkbox" id="recChk" checked> Share my games<span class="qm" tabindex="0" role="button" aria-label="Records each game you play here: the settings, your moves, how your realm and the computer courts stand each turn, and the result. No names. It helps improve the computer courts." data-tip="Records each game you play here: the settings, your moves, how your realm and the computer courts stand each turn, and the result. No names. It helps improve the computer courts.">?</span></label>
         <label for="replaySel">Turn replay<span class="qm" tabindex="0" role="button" aria-label="How the turn is shown after End turn: each battle in turn on the map, the same but faster, or the result at once." data-tip="How the turn is shown after End turn: each battle in turn on the map, the same but faster, or the result at once.">?</span></label>
         <select id="replaySel"><option value="1000">Battle by battle</option><option value="200">Fast</option><option value="0">Off</option></select>
         <button id="surrender2" class="mobileonly">Surrender</button>
@@ -688,7 +685,6 @@ table.provs { width: 100%; border-collapse: collapse; font-size: 14px; }
     $('diff').value = S.G.difficulty || 'medium';
     $('style').value = S.G.style || 'feudal';
     resetUi(who);
-    REC.start(S.G);
     return true;
   }
   // A game of yours still in play: the one the page picks up again after a reload.
@@ -734,7 +730,6 @@ table.provs { width: 100%; border-collapse: collapse; font-size: 14px; }
       var list = pastGames(); list.unshift(r);
       localStorage.setItem(PAST_KEY, JSON.stringify(list.slice(0, 200)));
     } catch (e) {}
-    REC.end(G, r);
   }
   function pastHtml() {
     var list = pastGames();
@@ -2404,7 +2399,6 @@ table.provs { width: 100%; border-collapse: collapse; font-size: 14px; }
     try { localStorage.setItem('edf-level', diff); localStorage.setItem('edf-style', style); } catch (e) {}
     S.G = E.newGame(D, { player: who, difficulty: diff, style: style, manual: !!who, cards: true, cardsAll: true });
     resetUi(who);
-    REC.start(S.G);
     if (!who) start();
   }
 
@@ -2674,124 +2668,8 @@ table.provs { width: 100%; border-collapse: collapse; font-size: 14px; }
     window.addEventListener('scroll', function () { if (QT.at) tipHide(); }, true);
     window.addEventListener('resize', function () { if (QT.at) tipHide(); });
   }
-  // ---------- game record ----------
-  // Through the page's own database, every game played here is recorded so that the computer courts can be improved:
-  // the settings and seed, what the player did each turn, how the realm stood after it, and how the game ended.
-  // No names. Each player writes only their own games (games/<their id>/g/<game>); the owner reads them all.
-  // Menu > Share my games turns it off for this browser.
-  var REC = (function () {
-    var ready = null, sid = Math.random().toString(36).slice(2, 8), q = Promise.resolve(), acts = [], open = null, chunks = {}, meta = null, noted = 0;
-    var LOGGED = ['improve', 'recruit', 'upgradeTech', 'playCard', 'pickCard', 'discardCard', 'skipOffer', 'makePeace', 'formAlliance', 'breakAlliance',
-      'declareWar', 'chooseSide', 'decide', 'claimVictory', 'addMarch', 'addOrder', 'removeOrder', 'acceptsPeace'];
-    function on() { try { return localStorage.getItem('edf-record') !== '0'; } catch (e) { return true; } }
-    function mine(G) { return !!(G && G === S.G && G.player && on()); }
-    function copy(v) { try { return JSON.parse(JSON.stringify(v)); } catch (e) { return null; } }
-    // The database and this player's id, or null where the page cannot keep a record (signed out, a saved copy).
-    function connect() {
-      if (ready) return ready;
-      ready = new Promise(function (res) {
-        var C = window.claude;
-        if (!C || typeof C.use !== 'function') { res(null); return; }
-        Promise.all([C.use('db'), C.use('user')]).then(function (x) {
-          var db = x[0], user = x[1];
-          if (!db || !user) { res(null); return; }
-          user.id().then(function (id) {
-            var c = id ? { db: db, id: String(id) } : null;
-            if (c && on()) c.db.doc('games/' + c.id).set({ seen: Date.now(), v: VERSION }).catch(function () {});   // so the owner can find this player's games
-            res(c);
-          }, function () { res(null); });
-        }, function () { res(null); });
-      });
-      return ready;
-    }
-    // One write at a time, in order; a write that fails is dropped, never retried in a loop.
-    function write(path, body) {
-      q = q.then(function () { return connect(); }).then(function (c) {
-        if (!c) return;
-        return c.db.doc('games/' + c.id + '/g/' + path).set(body).catch(function (e) { if (e && e.code === 'unavailable') return new Promise(function (r) { setTimeout(r, 1500 + Math.random() * 1500); }).then(function () { return c.db.doc('games/' + c.id + '/g/' + path).set(body); }).catch(function () {}); });
-      }).catch(function () {});
-    }
-    function state(G) {
-      var me = G.player, F = G.factions[me], men = 0;
-      E.owned(G, me).forEach(function (p) { men += p.men; });
-      var dom = E.dominance(G, me);
-      return { t: G.turn, inc: Math.round(E.income(G, me) * 10) / 10, share: Math.round(dom.share * 1000) / 1000, ratio: Math.round(dom.ratio * 100) / 100,
-        provs: E.size(G, me), men: men, gold: Math.round(F.gold), gx: Math.round(F.gold * 100) / 100, tech: F.tech, alive: F.alive,
-        held: (F.held || []).map(function (c) { return c.type + ':' + E.cardLv(c); }), cards: F.cards || 0,
-        wars: E.enemies(G, me), allies: E.allies(G, me), heg: G.hegemon || null, alarm: Math.round((G.alarm || 0) * 100) / 100,
-        provinces: E.owned(G, me).map(function (p) { return p.id + ':' + p.level + ':' + p.men; }),
-        courts: courts(G), map: G.turn % 5 === 0 ? G.provinces.map(function (p) { return p.owner; }) : undefined, rs: G.rs };
-    }
-    // Each living court: [provinces, income, men, gold, its wars, its feeling towards the player, the court it plans war on, its leader's province].
-    function courts(G) {
-      var o = {}, lead = {};
-      G.provinces.forEach(function (p) { if (p.u && p.u.lead) lead[p.owner] = p.i; });
-      G.order.forEach(function (f) {
-        var F = G.factions[f]; if (f === G.player || !F.alive) return;
-        var men = 0; E.owned(G, f).forEach(function (p) { men += p.men; });
-        o[f] = [E.size(G, f), Math.round(E.income(G, f)), men, Math.round(F.gold), E.enemies(G, f).join(' '), Math.round((G.rel[f] || {})[G.player] || 0), F.intent ? F.intent.o : '', lead[f] != null ? lead[f] : -1];
-      });
-      return o;
-    }
-    function summary(G, extra) {
-      if (!meta || meta.id !== G.recId) {
-        meta = { id: G.recId, v: VERSION, seed: G.seed, faction: G.player, difficulty: G.difficulty, style: G.style, startTurn: G.turn, startedAt: Date.now(), session: sid,
-          courts: G.order.filter(function (f) { return f !== G.player; }).map(function (f) { return f + ':' + (G.factions[f].style || '-'); }) };
-      }
-      var body = copy(meta); body.updatedAt = Date.now(); body.now = state(G);
-      if (extra) for (var k in extra) body[k] = extra[k];
-      write(G.recId, body);
-    }
-    // A new game, or a saved one picked up again: give it an id (kept in the save) and note how it starts.
-    function start(G) {
-      if (!mine(G)) return;
-      connect();
-      if (!G.recId) G.recId = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-      meta = null; acts = []; open = null; chunks = {};
-      summary(G, { resumed: G.turn > 0 });
-    }
-    function finish(G) {
-      var t = open; open = null;
-      t.late = acts; acts = [];
-      t.after = state(G);
-      t.reports = (G.reports || []).filter(function (r) { return (r.armies || []).some(function (a) { return a.f === G.player; }) || (r.before && r.before.owner === G.player); })
-        .map(function (r) { var a = (r.armies || []).filter(function (x) { return x.f === G.player; })[0]; return { type: r.type, where: r.where, winner: r.winner || (r.after && r.after.owner) || null, from: r.before ? r.before.owner : null, men: a ? a.men : null, chance: a && a.chance != null ? Math.round(a.chance * 100) / 100 : null, lead: !!(a && a.u && a.u.lead) }; });
-      var k = Math.floor(t.t / 10) + '-' + sid;
-      (chunks[k] = chunks[k] || []).push(t);
-      write(G.recId + '/t/' + k, { turns: copy(chunks[k]) });
-      if (++noted % 5 === 0) summary(G);
-    }
-    LOGGED.forEach(function (k) {
-      var f = E[k];
-      if (typeof f !== 'function') return;
-      E[k] = function () {
-        var G = arguments[0];
-        if ((k === 'pickCard' || k === 'skipOffer') && mine(G) && G.offer) acts.push(['~offer', G.offer.map(function (c) { return c.type + ':' + E.cardLv(c); })]);
-        var r = f.apply(E, arguments);
-        if (mine(G) && (r !== false || k === 'acceptsPeace' || k === 'decide')) { var a = copy(Array.prototype.slice.call(arguments, 1)); if (a) acts.push([k].concat(a)); }
-        if (k === 'decide' && open && mine(G) && !G.pending) finish(G);
-        return r;
-      };
-    });
-    var end0 = E.endTurn;
-    E.endTurn = function (G) {
-      var rec = mine(G) && !G.pending && !G.offer;
-      if (rec) {
-        if (!G.recId) start(G);
-        open = { t: G.turn, rs: G.rs, acts: acts, orders: copy(E.ordersOf(G, G.player)), marches: copy(E.marchesOf(G, G.player)) };
-        acts = [];
-      }
-      var r = end0.apply(E, arguments);
-      if (open && mine(G) && !G.pending) finish(G);
-      return r;
-    };
-    function end(G, r) { if (mine(G) && G.recId) summary(G, { result: r }); }
-    return { start: start, end: end, connect: connect };
-  })();
-
   function init() {
     initTips();
-    try { if (localStorage.getItem('edf-record') !== '0') REC.connect(); } catch (e) { REC.connect(); }
     var sel = $('who');
     sel.innerHTML = '<option value="">Nobody – watch the computer</option>' + byDifficulty(D.factions).map(function (f) { var r = (D.ratings || {})[f[0]]; return '<option value="' + f[0] + '">' + esc(f[1]) + (r ? ' · ' + RATE_NAME[r[0]] : '') + '</option>'; }).join('');
     try {
@@ -2829,8 +2707,6 @@ table.provs { width: 100%; border-collapse: collapse; font-size: 14px; }
     $('rules').addEventListener('click', function (e) { if (e.target === $('rules')) $('rules').close(); });
     $('saveBtn').onclick = function () { finishReplay(); foldMenuOnPhone(); S.dialog = S.dialog === 'saves' ? null : 'saves'; S.msg = ''; SFX.tick(); renderOrders(); };
     $('soundBtn').onclick = function () { SFX.toggle(); renderAll(); };
-    try { $('recChk').checked = localStorage.getItem('edf-record') !== '0'; } catch (e) {}
-    $('recChk').onchange = function () { try { localStorage.setItem('edf-record', $('recChk').checked ? '1' : '0'); } catch (e) {} if ($('recChk').checked && S.G) REC.start(S.G); };
     TABS.forEach(function (t) { $('tab-' + t).onclick = function () { finishReplay(); S.tab = t; S.msg = ''; SFX.tick(); renderPane(); }; });
     $('pane').addEventListener('click', onPane);
     $('pane').addEventListener('change', onPaneInput);

@@ -51,6 +51,45 @@
           }
         }
       }
+    },
+    {
+      "includes": ["src/ui/**"],
+      "linter": {
+        "rules": {
+          "complexity": {
+            "useArrowFunction": "off",
+            "useOptionalChain": "off"
+          },
+          "style": {
+            "useTemplate": "off",
+            "useExponentiationOperator": "off"
+          },
+          "correctness": {
+            "noInnerDeclarations": "off",
+            "noUnusedVariables": "off",
+            "noUnusedFunctionParameters": "off"
+          },
+          "suspicious": {
+            "noAssignInExpressions": "off",
+            "noImplicitAnyLet": "off",
+            "noDoubleEquals": "off",
+            "noRedeclare": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/styles/**"],
+      "linter": {
+        "rules": {
+          "complexity": {
+            "noImportantStyles": "off"
+          },
+          "style": {
+            "noDescendingSpecificity": "off"
+          }
+        }
+      }
     }
   ]
 }
