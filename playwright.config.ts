@@ -1,11 +1,12 @@
 import { defineConfig } from '@playwright/test';
 
-// TARGET=legacy drives the frozen legacy/index.html (used to capture the baseline);
-// otherwise the built app is served by `vite preview`.
+// Two pages are served: the frozen legacy/index.html on 4174 (the reference) and the built app on 4173.
+// TARGET=legacy points the visual tests at the legacy page, to capture their baseline.
 const legacy = process.env.TARGET === 'legacy';
 
 export default defineConfig({
-  testDir: 'tests/visual',
+  testDir: 'tests',
+  testMatch: ['visual/**/*.spec.ts', 'dom/**/*.spec.ts'],
   snapshotPathTemplate: 'tests/visual/baseline/{arg}{ext}',
   fullyParallel: true,
   reporter: [['list']],
@@ -14,7 +15,8 @@ export default defineConfig({
     baseURL: legacy ? 'http://localhost:4174/' : 'http://localhost:4173/',
     deviceScaleFactor: 1,
   },
-  webServer: legacy
-    ? { command: 'npx vite legacy --port 4174 --strictPort', url: 'http://localhost:4174/', reuseExistingServer: true }
-    : { command: 'npx vite preview --port 4173 --strictPort', url: 'http://localhost:4173/', reuseExistingServer: true },
+  webServer: [
+    { command: 'npx vite legacy --port 4174 --strictPort', url: 'http://localhost:4174/', reuseExistingServer: true },
+    { command: 'npx vite preview --port 4173 --strictPort', url: 'http://localhost:4173/', reuseExistingServer: true },
+  ],
 });

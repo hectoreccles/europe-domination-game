@@ -1,0 +1,221 @@
+// DOM equivalence: plays the legacy page (legacy/index.html) and the app side by side and requires
+// the same page after every action.
+//
+// A seeded "monkey" picks one of the things a player could click on the legacy page (a button, a
+// province on the map, a tab, a radio, a retreat target), and does the same on the app. Both pages
+// run on Playwright's fake clock with the same seeded Math.random, so the games are identical.
+// After each action the clock moves on and every region of the page is compared as normalised HTML:
+// attributes sorted, class lists sorted, inline styles as the browser parses them, and runs of
+// whitespace collapsed. A mismatch names the region and shows both versions around the first difference.
+//
+//   npm run test:dom
+//   STEPS=600 SESSIONS=6 npm run test:dom    a longer run
+import { type Browser, expect, type Page, test } from '@playwright/test';
+
+const LEGACY = 'http://localhost:4174/';
+const APP = 'http://localhost:4173/';
+const STEPS = Number(process.env.STEPS || 150);
+const SESSIONS = Number(process.env.SESSIONS || 4);
+
+// The test's own choices; the pages have their own seeded Math.random.
+function rng(seed: number) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+async function boot(browser: Browser, url: string, who: string): Promise<Page> {
+  // Reduced motion: the map jumps instead of gliding, since a glide is timed by animation frames, which the fake
+  // clock does not pace exactly alike on two pages.
+  const page = await browser.newPage({ viewport: { width: 1400, height: 1000 }, reducedMotion: 'reduce' });
+  await page.addInitScript(() => {
+    let s = 12345;
+    Math.random = () => {
+      s = (Math.imul(s, 1103515245) + 12345) & 0x7fffffff;
+      return s / 0x80000000;
+    };
+    try {
+      localStorage.setItem('edf-sound', 'off');
+    } catch {}
+  });
+  page.on('dialog', (d) => d.accept()); // confirm(): yes, on both pages
+  // No web fonts on either page (Google Fonts on the legacy one, bundled files on the app), so both lay out
+  // text with the same fallback font from the start.
+  await page.route(/fonts\.(googleapis|gstatic)\.com|\.woff2?(\?|$)/, (r) => r.abort());
+  await page.clock.install({ time: new Date('2026-01-01T12:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-01-01T12:00:01Z'));
+  await page.goto(url);
+  await page.clock.runFor(1500);
+  if (who) {
+    await page.selectOption('#who', who);
+    await page.selectOption('#diff', 'medium');
+    await page.click('#newBtn');
+    await page.clock.runFor(1000);
+  }
+  return page;
+}
+
+/** Every region of the page, as normalised HTML. Runs in the page. */
+function snapshot(): Record<string, string> {
+  const norm = (el: Element): string => {
+    const tag = el.tagName.toLowerCase();
+    const attrs: string[] = [];
+    for (const a of Array.from(el.attributes)) {
+      let v = a.value;
+      if (a.name === 'style') v = (el as HTMLElement).style.cssText;
+      else if (a.name === 'class') v = v.split(/\s+/).filter(Boolean).sort().join(' ');
+      attrs.push(`${a.name}="${v}"`);
+    }
+    attrs.sort();
+    // Live state that is not an attribute.
+    if (el instanceof HTMLInputElement && (el.type === 'radio' || el.type === 'checkbox')) attrs.push(`:checked=${el.checked}`);
+    if (el instanceof HTMLSelectElement) attrs.push(`:value=${el.value}`);
+    if (el instanceof HTMLDialogElement) attrs.push(`:open=${el.open}`);
+    let inner = '';
+    for (const n of Array.from(el.childNodes)) {
+      if (n.nodeType === 1) inner += norm(n as Element);
+      else if (n.nodeType === 3) inner += (n.textContent || '').replace(/\s+/g, ' ');
+    }
+    return `<${tag}${attrs.length ? ` ${attrs.join(' ')}` : ''}>${inner}</${tag}>`;
+  };
+  const out: Record<string, string> = {};
+  const regions = [
+    'header.bar',
+    '#map',
+    '#pops',
+    '#rpline',
+    '#tip',
+    '#orders',
+    '#banner',
+    '#news',
+    '#chart',
+    '#ctip',
+    '.tabs',
+    '#pane',
+    '#qtip',
+  ];
+  for (const sel of regions) {
+    const el = document.querySelector(sel);
+    out[sel] = el ? norm(el) : '(missing)';
+  }
+  for (const d of Array.from(document.querySelectorAll('dialog'))) out[`dialog#${d.id}`] = norm(d);
+  out.title = document.title;
+  return out;
+}
+
+/** What a player could act on now, in page order, as [kind, index within that kind, label]. Runs in the page. */
+function candidates(): [string, number, string][] {
+  const visible = (el: Element) => {
+    const r = el.getBoundingClientRect();
+    if (r.width <= 0 || r.height <= 0) return false;
+    const st = getComputedStyle(el);
+    return st.visibility !== 'hidden' && st.pointerEvents !== 'none';
+  };
+  const openDialog = document.querySelector('dialog[open]');
+  const scope = openDialog || document;
+  const out: [string, number, string][] = [];
+  // A click at the middle of the element lands on it (or inside it): not covered, not off screen.
+  const hit = (el: Element) => {
+    const r = el.getBoundingClientRect(),
+      x = r.left + r.width / 2,
+      y = r.top + r.height / 2;
+    if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) return false;
+    const at = document.elementFromPoint(x, y);
+    return !!at && (at === el || el.contains(at) || (el.tagName === 'INPUT' && at.tagName === 'LABEL' && at.contains(el)));
+  };
+  const add = (kind: string, sel: string, skip?: (el: Element) => boolean) => {
+    scope.querySelectorAll(sel).forEach((el, i) => {
+      if (!visible(el) || !hit(el) || (el as HTMLButtonElement).disabled || skip?.(el)) return;
+      out.push([kind, i, (el.getAttribute('data-act') || el.id || el.textContent || '').trim().slice(0, 30)]);
+    });
+  };
+  add('button', 'button', (el) => ['newBtn', 'soundBtn', 'surrender2'].includes(el.id) || el.getAttribute('data-act') === 'clearpast');
+  add('radio', 'input[type=radio]');
+  add('select', 'select#rto');
+  if (!openDialog) add('prov', '#map .prov');
+  return out;
+}
+
+async function act(page: Page, [kind, i]: [string, number, string], pick: number): Promise<void> {
+  const scope = (await page.locator('dialog[open]').count()) ? page.locator('dialog[open]') : page.locator('body');
+  const sel = kind === 'button' ? 'button' : kind === 'radio' ? 'input[type=radio]' : kind === 'select' ? 'select#rto' : '#map .prov';
+  const el = scope.locator(sel).nth(i);
+  if (kind === 'select') {
+    const values = await el.locator('option').evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value));
+    await el.selectOption(values[pick % values.length]!);
+  } else await el.click({ timeout: 2000 });
+}
+
+const CHROME = ['menuBtn', '+', '−', 'zoomHome', '⤢', 'surrenderBtn', 'pastBtn', 'rulesBtn', 'saveBtn', 'endTurnBtn', 'stepBtn', 'playBtn'];
+function weight([kind, , label]: [string, number, string]): number {
+  if (kind === 'prov') return 1.2;
+  if (label.startsWith('tab-')) return 1;
+  if (CHROME.includes(label)) return 0.4;
+  if (label === 'surrender') return 0.2;
+  return 4;
+}
+function weighted(cl: [string, number, string][], roll: number): [string, number, string] {
+  const total = cl.reduce((t, c) => t + weight(c), 0);
+  let x = roll * total;
+  for (const c of cl) {
+    x -= weight(c);
+    if (x < 0) return c;
+  }
+  return cl[cl.length - 1]!;
+}
+
+function firstDiff(a: string, b: string): string {
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  const from = Math.max(0, i - 300);
+  return `legacy: …${a.slice(from, i + 300)}…\napp:    …${b.slice(from, i + 300)}…`;
+}
+
+for (let s = 0; s < SESSIONS; s++) {
+  const who = ['english', 'french', 'turks', 'polish', 'egyptians', 'danes', ''][s % 7]!;
+  test(`session ${s} (${who || 'watching'})`, async ({ browser }) => {
+    test.setTimeout(STEPS * 2000 + 60_000);
+    const [L, A] = await Promise.all([boot(browser, LEGACY, who), boot(browser, APP, who)]);
+    const errors: string[] = [];
+    A.on('pageerror', (e) => errors.push(`app: ${e.message}`));
+    L.on('pageerror', (e) => errors.push(`legacy: ${e.message}`));
+    const r = rng(1000 + s);
+    const trail: string[] = [];
+    const compare = async (step: number) => {
+      const [sl, sa] = await Promise.all([L.evaluate(snapshot), A.evaluate(snapshot)]);
+      for (const k of Object.keys(sl)) {
+        if (sl[k] !== sa[k]) {
+          throw new Error(
+            `step ${step}, region ${k} differs after:\n  ${trail.slice(-8).join('\n  ')}\n${firstDiff(sl[k]!, sa[k] ?? '(missing)')}`,
+          );
+        }
+      }
+      expect(Object.keys(sa).sort()).toEqual(Object.keys(sl).sort());
+    };
+    await compare(0);
+    for (let step = 1; step <= STEPS; step++) {
+      const [cl, ca] = await Promise.all([L.evaluate(candidates), A.evaluate(candidates)]);
+      expect(ca, `step ${step}: the same things to click`).toEqual(cl);
+      if (!cl.length) break;
+      // End turn now and then, so the game moves on; otherwise mostly the game's own buttons, which reach
+      // deeper (raise troops, send an army, answer a battle), and less often the tabs, the map and the chrome.
+      const end = cl.findIndex((c) => c[2] === 'endTurnBtn' || c[2] === 'stepBtn');
+      const c = end >= 0 && r() < 0.12 ? cl[end]! : weighted(cl, r());
+      const pick = Math.floor(r() * 1000);
+      trail.push(`${step}: ${c[0]} #${c[1]} ${c[2]}`);
+      await Promise.all([act(L, c, pick), act(A, c, pick)]);
+      // Hover is not under test: when a hover lands depends on event timing. Park the mouse in a corner.
+      await Promise.all([L.mouse.move(2, 2), A.mouse.move(2, 2)]);
+      const wait = c[2] === 'endTurnBtn' ? 1500 + Math.floor(r() * 4000) : 50 + Math.floor(r() * 700);
+      await Promise.all([L.clock.runFor(wait), A.clock.runFor(wait)]);
+      await compare(step);
+    }
+    if (process.env.COVER) console.log(`COVER ${trail.map((t) => t.split(' ').slice(2).join(' ')).join('|')}`);
+    expect(errors).toEqual([]);
+    await Promise.all([L.close(), A.close()]);
+  });
+}
