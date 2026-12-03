@@ -1,16 +1,110 @@
-// @ts-nocheck: typed as each part moves to Preact
 // The engine, the data, and the page state every part of the UI shares.
 import EDATA from '../data/index.ts';
 import EENGINE from '../engine/index.ts';
+import type { Army, FactionId, GameState, LogEntry, ProvIndex, Report } from '../engine/types.ts';
 
 export const E = EENGINE,
   D = EDATA,
   R = E.REBELS;
-export const $ = function (id) {
-  return document.getElementById(id);
-};
-export const S = {
-  G: null,
+export const $ = (id: string) => document.getElementById(id)!;
+
+/** A province's look while the turn is played back: as it stood before its battle, then after. */
+export interface ReplayView {
+  owner: FactionId;
+  men: number;
+  u: Army;
+  level: number;
+}
+/** One arrow on the map during the playback. */
+export interface ReplayRoad {
+  k: string;
+  f: FactionId;
+  from: ProvIndex;
+  to: ProvIndex;
+  men: number;
+  atk: boolean;
+  faint: boolean;
+  color: string;
+}
+/** One entry of the turn being played back: a battle report, or a line of the log. */
+export interface ReplayItem {
+  r?: Report;
+  l?: LogEntry;
+  f?: FactionId;
+  [k: string]: unknown;
+}
+/** The turn being played back on the map after End turn (src/ui/replay.ts). */
+export interface Replay {
+  items: ReplayItem[];
+  i: number;
+  view: Record<ProvIndex, ReplayView>;
+  armies: Record<string, { from: { p: ProvIndex; men: number }[]; gone: boolean }>;
+  road: ReplayRoad[];
+  arrows: ReplayRoad[];
+  ring: ProvIndex | null;
+  timer: ReturnType<typeof setTimeout> | null;
+  t0: number;
+  speed: number;
+  wait: boolean;
+  settled: boolean;
+}
+
+/** The Raise troops dialog: where, which mix, how many men, or men by kind. */
+export interface RecruitState {
+  at: ProvIndex;
+  mode: string;
+  n: number;
+  u: Army;
+  help: boolean;
+}
+
+/** Everything the page remembers between redraws. */
+export interface UiState {
+  G: GameState;
+  /** Watching the computer: whether turns run by themselves. */
+  running: boolean;
+  timer: ReturnType<typeof setInterval> | null;
+  tab: string;
+  /** The province whose card is open. */
+  sel: ProvIndex | null;
+  /** An army being drawn up: from where, to where, and what goes. */
+  moveFrom: ProvIndex | null;
+  moveTo: ProvIndex | null;
+  moveMen: number;
+  moveU?: Army;
+  moveMode?: string;
+  moveHelp?: boolean;
+  /** A one-line message in the card or pane, such as why an order failed. */
+  msg: string;
+  /** The battle reports of the turn just played, shown one by one. */
+  report: Report[] | null;
+  /** An open card on the map: 'saves', 'surrender', 'victory'… */
+  dialog: string | null;
+  /** How much of G.log the player has seen. */
+  logSeen: number;
+  /** The faction under the mouse in the standings, traced on the chart. */
+  hoverF: FactionId | null;
+  /** The Chronicle's filter. */
+  chron: string;
+  replay: Replay | null;
+  lastTurn: number | null;
+  logMark: number | null;
+  rec?: RecruitState;
+  /** The fortune card picked from an offer, waiting for a place in the hand. */
+  pickK?: number | null;
+  /** The held card the player is about to discard. */
+  discardI?: number | null;
+  retreatTo?: ProvIndex | null;
+  watchHint?: boolean;
+  /** Provinces held before the turn, to say what was won or lost. */
+  before?: number;
+  /** The turn the playback starts from. */
+  t0?: number;
+  cards?: LogEntry[];
+}
+
+export const S: UiState = {
+  G: null as unknown as GameState, // set by newGame() or a save before anything is drawn
   running: true,
   timer: null,
   tab: 'standings',

@@ -126,3 +126,13 @@ export function marchNote(G, o) {
   var m = o.march != null ? E.marchById(G, o.march) : null;
   return m ? 'marching on to ' + G.provinces[m.to].name + ', ' + turnsText(m.left) + ' away' : '';
 }
+
+// War, Ally or Truce: how the player stands with f (an HTML string until its users move to Preact).
+export function relChip(G, me, f) {
+  if (!me || f === me) return '';
+  if (E.atWar(G, me, f)) return '<span class="chip war">War</span>';
+  if (E.allied(G, me, f)) return '<span class="chip ally">Ally</span>';
+  var k = me < f ? me + '|' + f : f + '|' + me;
+  if (G.truces[k]) return '<span class="chip truce">Truce</span>';
+  return '';
+}

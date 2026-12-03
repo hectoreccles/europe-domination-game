@@ -1,5 +1,6 @@
 // @ts-nocheck: typed as each part moves to Preact
 // Drawing the whole page: the tabs, the pane, the map and the header.
+import { type ComponentType, h, render } from 'preact';
 import { cardsPane } from './cards.ts';
 import { renderChart } from './chart.ts';
 import { $, E, S } from './core.ts';
@@ -11,25 +12,37 @@ import { chronicle } from './panes/chronicle.ts';
 import { command } from './panes/command.ts';
 import { diplomacy } from './panes/diplomacy.ts';
 import { provinces } from './panes/provinces.ts';
-import { standings } from './panes/standings.ts';
+import { Standings } from './panes/Standings.tsx';
 import { recordResult } from './past.ts';
 import { gameLabel, writeSave } from './saves.ts';
 import { SFX } from './sound.ts';
 import { stop } from './turn.ts';
 
 export const TABS = ['command', 'provinces', 'cards', 'standings', 'chronicle', 'diplomacy'];
+// Tabs drawn by Preact components; the others are still HTML strings until they are ported.
+const PANES: Record<string, ComponentType> = { standings: Standings };
+let paneByPreact = false;
 export function renderPane() {
   var G = S.G,
-    html;
+    html = null,
+    C = null;
   if (S.tab === 'command' && G.player) html = command();
   else if (S.tab === 'provinces' && G.player) html = provinces();
   else if (S.tab === 'chronicle') html = chronicle();
   else if (S.tab === 'cards' && G.cards) html = cardsPane();
   else if (S.tab === 'diplomacy') html = diplomacy();
-  else html = standings();
+  else C = PANES.standings;
   var pane = $('pane'),
     st = pane.scrollTop;
-  pane.innerHTML = html;
+  if (C) {
+    if (!paneByPreact) pane.textContent = '';
+    paneByPreact = true;
+    render(h(C, {}), pane);
+  } else {
+    if (paneByPreact) render(null, pane);
+    paneByPreact = false;
+    pane.innerHTML = html;
+  }
   pane.scrollTop = S.replay && S.tab === 'chronicle' ? pane.scrollHeight : st; // the newest line of the replay stays in view
   TABS.forEach(function (t) {
     $('tab-' + t).setAttribute('aria-selected', String(S.tab === t));

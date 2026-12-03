@@ -3,9 +3,23 @@
 import EGEO from '../../data/geometry.ts';
 import { battleCard, cardPicker, offerLand, reportCard, savesCard } from '../cards.ts';
 import { $, E, R, S } from '../core.ts';
-import { alliesWarn, esc, farRoad, fchip, marchNote, menText, nameList, oddsPct, paint, paybackTip, qm, sw, turnsText } from '../format.ts';
+import {
+  alliesWarn,
+  esc,
+  farRoad,
+  fchip,
+  marchNote,
+  menText,
+  nameList,
+  oddsPct,
+  paint,
+  paybackTip,
+  qm,
+  relChip,
+  sw,
+  turnsText,
+} from '../format.ts';
 import { ordersSummary } from '../panes/command.ts';
-import { relChip } from '../panes/standings.ts';
 import { armyText, beats, HOLD, leaderOf } from '../recruit.ts';
 import { conquestRule, settlingText } from '../rules.ts';
 import { SFX } from '../sound.ts';

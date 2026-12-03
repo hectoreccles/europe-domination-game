@@ -1,9 +1,8 @@
 // @ts-nocheck: typed as each part moves to Preact
 // The Diplomacy tab and the proposals waiting for an answer.
 import { E, S } from '../core.ts';
-import { alliesWarn, esc, paint, sw } from '../format.ts';
+import { alliesWarn, esc, paint, relChip, sw } from '../format.ts';
 import { STYLE_NAME, STYLE_TAG } from '../saves.ts';
-import { relChip } from './standings.ts';
 
 export function relColor(v) {
   var a = Math.min(1, Math.abs(v) / 100) * 0.85;
