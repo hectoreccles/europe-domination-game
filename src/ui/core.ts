@@ -87,7 +87,8 @@ export interface UiState {
   /** The Chronicle's filter. */
   chron: string;
   replay: Replay | null;
-  lastTurn: number | null;
+  /** The turn just played, as it was played back, for the Chronicle's Last turn. */
+  lastTurn: { turn: number; items: ReplayItem[] } | null;
   logMark: number | null;
   rec?: RecruitState;
   /** The fortune card picked from an offer, waiting for a place in the hand. */

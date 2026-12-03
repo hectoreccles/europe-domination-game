@@ -20,7 +20,6 @@ export function FChip({ f }: { f: FactionId }) {
 /** A dotted word that explains itself on hover, focus or tap. */
 export function Tipq({ tip, children }: { tip: string; children: ComponentChildren }) {
   return (
-    // biome-ignore lint/a11y/noNoninteractiveTabindex: focusable so keyboard users can read the tip (src/ui/tips.ts)
     <span class="tipq" tabIndex={0} data-tip={tip}>
       {children}
     </span>
@@ -30,7 +29,6 @@ export function Tipq({ tip, children }: { tip: string; children: ComponentChildr
 /** A small ? that explains something on hover, focus or tap. */
 export function Qm({ tip }: { tip: string }) {
   return (
-    // biome-ignore lint/a11y/useSemanticElements: kept a span so it sits inline in labels and headings like the original
     <span class="qm" tabIndex={0} role="button" aria-label={tip} data-tip={tip}>
       ?
     </span>

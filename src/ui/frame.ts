@@ -8,10 +8,10 @@ import { esc, sw, year } from './format.ts';
 import { renderMap } from './map/map.ts';
 import { renderOrders } from './map/orders.ts';
 import { renderNews } from './news.ts';
-import { chronicle } from './panes/chronicle.ts';
+import { Chronicle } from './panes/Chronicle.tsx';
 import { command } from './panes/command.ts';
 import { diplomacy } from './panes/diplomacy.ts';
-import { provinces } from './panes/provinces.ts';
+import { Provinces } from './panes/Provinces.tsx';
 import { Standings } from './panes/Standings.tsx';
 import { recordResult } from './past.ts';
 import { gameLabel, writeSave } from './saves.ts';
@@ -20,15 +20,15 @@ import { stop } from './turn.ts';
 
 export const TABS = ['command', 'provinces', 'cards', 'standings', 'chronicle', 'diplomacy'];
 // Tabs drawn by Preact components; the others are still HTML strings until they are ported.
-const PANES: Record<string, ComponentType> = { standings: Standings };
+const PANES: Record<string, ComponentType> = { standings: Standings, chronicle: Chronicle, provinces: Provinces };
 let paneByPreact = false;
 export function renderPane() {
   var G = S.G,
     html = null,
     C = null;
   if (S.tab === 'command' && G.player) html = command();
-  else if (S.tab === 'provinces' && G.player) html = provinces();
-  else if (S.tab === 'chronicle') html = chronicle();
+  else if (S.tab === 'provinces' && G.player) C = PANES.provinces;
+  else if (S.tab === 'chronicle') C = PANES.chronicle;
   else if (S.tab === 'cards' && G.cards) html = cardsPane();
   else if (S.tab === 'diplomacy') html = diplomacy();
   else C = PANES.standings;

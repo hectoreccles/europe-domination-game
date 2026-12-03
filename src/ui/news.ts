@@ -2,7 +2,7 @@
 // The news under the map, and new wars flashed over it.
 import { $, R, S } from './core.ts';
 import { dots, esc, paint, sw } from './format.ts';
-import { otherCard } from './panes/chronicle.ts';
+import { otherCard } from './panes/Chronicle.tsx';
 
 // Every war, treaty and battle between powers in the turn just played.
 export const NEWS = {

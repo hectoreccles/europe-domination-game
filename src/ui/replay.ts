@@ -5,7 +5,7 @@ import { paint } from './format.ts';
 import { renderAll, renderPane } from './frame.ts';
 import { provEls, renderMap } from './map/map.ts';
 import { renderOrders } from './map/orders.ts';
-import { otherCard } from './panes/chronicle.ts';
+import { otherCard } from './panes/Chronicle.tsx';
 import { SFX } from './sound.ts';
 import { turnDone } from './turn.ts';
 

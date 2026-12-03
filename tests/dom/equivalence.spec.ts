@@ -65,6 +65,8 @@ function snapshot(): Record<string, string> {
     const tag = el.tagName.toLowerCase();
     const attrs: string[] = [];
     for (const a of Array.from(el.attributes)) {
+      // Preact sets these as properties; the live state is recorded below instead.
+      if (a.name === 'checked' || a.name === 'selected') continue;
       let v = a.value;
       if (a.name === 'style') v = (el as HTMLElement).style.cssText;
       else if (a.name === 'class') v = v.split(/\s+/).filter(Boolean).sort().join(' ');
