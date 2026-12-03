@@ -6,59 +6,94 @@ import { atWar, borders, factionStrength, income, provIncome, size } from './que
 import { clamp } from './util.ts';
 
 // Every level up to Very Hard treats the player like any other power. Every level above Easy has the balance of power.
-export function balanced(G) { return G.difficulty !== 'easy'; }
-export function steep(G) { return G.difficulty === 'veryhard' || !!COURT_BONUS[G.difficulty]; }
+export function balanced(G) {
+  return G.difficulty !== 'easy';
+}
+export function steep(G) {
+  return G.difficulty === 'veryhard' || !!COURT_BONUS[G.difficulty];
+}
 // The two lines a power must cross to claim an early victory on this game's level.
-export function victoryBar(G) { return { share: CFG.victoryShare, ratio: CFG.victoryRatio }; }
+export function victoryBar(G) {
+  return { share: CFG.victoryShare, ratio: CFG.victoryRatio };
+}
 
 // The power far enough ahead that the rest start to band together against it, whoever plays it.
 // G.alarm says how hard they push: 0 at balanceLow, 1 at the hegemon line, 2 at balanceHigh.
 export function findHegemon(G) {
   G.alarm = 0;
   if (!balanced(G)) return null;
-  var best = null;
-  G.order.forEach(function (f) { if (G.factions[f].alive && (!best || income(G, f) > income(G, best))) best = f; });
+  let best = null;
+  G.order.forEach((f) => {
+    if (G.factions[f].alive && (!best || income(G, f) > income(G, best))) best = f;
+  });
   if (!best) return null;
   G.alarm = hegemonTest(G, best).alarm;
   return G.alarm > 0 ? best : null;
 }
 // How strongly the courts act against the leader. Saves from before the alarm was gradual have none stored.
-export function alarm(G) { return G.hegemon ? (G.alarm != null ? G.alarm : 1) : 0; }
+export function alarm(G) {
+  return G.hegemon ? (G.alarm != null ? G.alarm : 1) : 0;
+}
 // The leader once the alarm has passed its midpoint: the hegemon proper.
-export function fullHegemon(G) { return balanced(G) && alarm(G) >= 1 ? G.hegemon : null; }
+export function fullHegemon(G) {
+  return balanced(G) && alarm(G) >= 1 ? G.hegemon : null;
+}
 // The power court f fears as Europe's leader, and how much: the hegemon and alarm(G), or with rise the top earner
 // from riseLow, whichever alarms it more.
 export function threatOf(G, f) {
-  var h = balanced(G) ? G.hegemon : null, a = h ? alarm(G) : 0;
+  let h = balanced(G) ? G.hegemon : null,
+    a = h ? alarm(G) : 0;
   if (f && balanced(G) && aiv(G, f, 'rise')) {
     if (!G._rise || G._rise.turn !== G.turn) {
-      var best = null; G.order.forEach(function (o) { if (G.factions[o].alive && (!best || income(G, o) > income(G, best))) best = o; });
-      var t = best ? hegemonTest(G, best) : null, ra = t && t.ratio >= CFG.balanceRatio ? 2 * clamp((t.share - CFG.riseLow) / (CFG.riseHigh - CFG.riseLow), 0, 1) : 0;
+      let best = null;
+      G.order.forEach((o) => {
+        if (G.factions[o].alive && (!best || income(G, o) > income(G, best))) best = o;
+      });
+      const t = best ? hegemonTest(G, best) : null,
+        ra = t && t.ratio >= CFG.balanceRatio ? 2 * clamp((t.share - CFG.riseLow) / (CFG.riseHigh - CFG.riseLow), 0, 1) : 0;
       G._rise = { turn: G.turn, h: ra > 0 ? best : null, a: ra };
     }
-    if (G._rise.h && G._rise.a > a) { h = G._rise.h; a = G._rise.a; }
+    if (G._rise.h && G._rise.a > a) {
+      h = G._rise.h;
+      a = G._rise.a;
+    }
   }
   if (f && balanced(G) && aiv(G, f, 'nbr') && G.factions[f].alive) {
-    var NB = G._nbr = G._nbr && G._nbr.turn === G.turn ? G._nbr : { turn: G.turn };
+    const NB = (G._nbr = G._nbr && G._nbr.turn === G.turn ? G._nbr : { turn: G.turn });
     if (!NB[f]) {
-      var past = G.history[Math.max(0, G.history.length - 1 - CFG.nbWindow)], mi = income(G, f) + 1, nb = { h: null, a: 0 };
-      G.order.forEach(function (o) {
+      let past = G.history[Math.max(0, G.history.length - 1 - CFG.nbWindow)],
+        mi = income(G, f) + 1,
+        nb = { h: null, a: 0 };
+      G.order.forEach((o) => {
         if (o === f || !G.factions[o].alive || !past || size(G, o) - (past.sizes[o] || 0) < CFG.nbGrow || !borders(G, f, o)) return;
-        var na = 2 * clamp((income(G, o) / mi - CFG.nbLow) / (CFG.nbHigh - CFG.nbLow), 0, 1);
+        const na = 2 * clamp((income(G, o) / mi - CFG.nbLow) / (CFG.nbHigh - CFG.nbLow), 0, 1);
         if (na > nb.a) nb = { h: o, a: na };
       });
       NB[f] = nb;
     }
-    if (NB[f].h && NB[f].a > a) { h = NB[f].h; a = NB[f].a; }
+    if (NB[f].h && NB[f].a > a) {
+      h = NB[f].h;
+      a = NB[f].a;
+    }
   }
   // loc: a neighbour that dominates its own region, judged the same way whoever plays it.
   if (f && balanced(G) && aiv(G, f, 'loc') && G.factions[f].alive && !G.factions[f].isPlayer) {
-    var LC = G._loc = G._loc && G._loc.turn === G.turn ? G._loc : { turn: G.turn, rs: {} };
-    G.order.forEach(function (o) {
+    const LC = (G._loc = G._loc && G._loc.turn === G.turn ? G._loc : { turn: G.turn, rs: {} });
+    G.order.forEach((o) => {
       if (o === f || !G.factions[o].alive || G.factions[o].external || !borders(G, f, o)) return;
-      if (!(o in LC.rs)) { var mine = income(G, o), sum = mine; G.order.forEach(function (x) { if (x !== o && G.factions[x].alive && !G.factions[x].external && borders(G, x, o)) sum += income(G, x); }); LC.rs[o] = sum ? mine / sum : 0; }
-      var la = 2 * clamp((LC.rs[o] - CFG.locLow) / (CFG.locHigh - CFG.locLow), 0, 1);
-      if (la > a) { h = o; a = la; }
+      if (!(o in LC.rs)) {
+        let mine = income(G, o),
+          sum = mine;
+        G.order.forEach((x) => {
+          if (x !== o && G.factions[x].alive && !G.factions[x].external && borders(G, x, o)) sum += income(G, x);
+        });
+        LC.rs[o] = sum ? mine / sum : 0;
+      }
+      const la = 2 * clamp((LC.rs[o] - CFG.locLow) / (CFG.locHigh - CFG.locLow), 0, 1);
+      if (la > a) {
+        h = o;
+        a = la;
+      }
     });
   }
   return { h: h, a: a };
@@ -66,16 +101,31 @@ export function threatOf(G, f) {
 // How close a faction is to becoming hegemon: its share of the map's income, and
 // its income against the next biggest earner's, all after the cost of a large realm.
 export function hegemonTest(G, f) {
-  var total = 0, next = 0, rival = null, mine = income(G, f);
-  G.provinces.forEach(function (p) { if (p.owner === REBELS) total += provIncome(p); });
-  G.order.forEach(function (o) { var v = income(G, o); total += v; if (o !== f && v > next) { next = v; rival = o; } });
-  var share = total ? mine / total : 0, ratio = next ? mine / next : (mine ? 99 : 0);
-  var a = ratio >= CFG.balanceRatio ? 2 * clamp((share - CFG.balanceLow) / (CFG.balanceHigh - CFG.balanceLow), 0, 1) : 0;
+  let total = 0,
+    next = 0,
+    rival = null,
+    mine = income(G, f);
+  G.provinces.forEach((p) => {
+    if (p.owner === REBELS) total += provIncome(p);
+  });
+  G.order.forEach((o) => {
+    const v = income(G, o);
+    total += v;
+    if (o !== f && v > next) {
+      next = v;
+      rival = o;
+    }
+  });
+  const share = total ? mine / total : 0,
+    ratio = next ? mine / next : mine ? 99 : 0;
+  const a = ratio >= CFG.balanceRatio ? 2 * clamp((share - CFG.balanceLow) / (CFG.balanceHigh - CFG.balanceLow), 0, 1) : 0;
   return { share: share, ratio: ratio, rival: rival, alarm: a, met: a >= 1 };
 }
 // Powers at war with o, and their combined strength.
 export function coalitionAgainst(G, o, extra) {
-  var s = 0;
-  G.order.forEach(function (x) { if (x !== o && G.factions[x].alive && (atWar(G, x, o) || x === extra)) s += factionStrength(G, x); });
+  let s = 0;
+  G.order.forEach((x) => {
+    if (x !== o && G.factions[x].alive && (atWar(G, x, o) || x === extra)) s += factionStrength(G, x);
+  });
   return s;
 }

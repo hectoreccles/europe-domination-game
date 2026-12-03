@@ -6,7 +6,27 @@ import { merge } from './combat.ts';
 import { CFG, REBELS } from './config.ts';
 import { formAlliance, makePeace } from './diplomacy.ts';
 import { leaderAt } from './leaders.ts';
-import { allied, allies, armyCost, atWar, borders, enemies, factionStrength, fname, grossIncome, hostile, income, keepShare, log, owned, size, taxBase, taxFreeOf, taxRate, unitCost } from './queries.ts';
+import {
+  allied,
+  allies,
+  armyCost,
+  atWar,
+  borders,
+  enemies,
+  factionStrength,
+  fname,
+  grossIncome,
+  hostile,
+  income,
+  keepShare,
+  log,
+  owned,
+  size,
+  taxBase,
+  taxFreeOf,
+  taxRate,
+  unitCost,
+} from './queries.ts';
 import { clamp } from './util.ts';
 
 // Each court that plays cards picks one of CFG.cardOffer at the start. Afterwards every battle its leader
@@ -17,37 +37,129 @@ import { clamp } from './util.ts';
 //   timed   played when you choose, then works for a number of turns, freeing its place in the hand;
 //   edict   works for as long as it is held, and takes up a place in the hand while it does.
 // F.held: the cards in hand. F.hand: the cards played, the timed ones counting down (left).
-export const CARD_TYPES = ['land', 'garrison', 'gold', 'boost', 'ally', 'troops', 'charter', 'guild', 'guard', 'pilgrim', 'merc',
-  'tithe', 'plague', 'truce', 'harvest', 'fortify', 'crusade', 'masons', 'drill'];
+export const CARD_TYPES = [
+  'land',
+  'garrison',
+  'gold',
+  'boost',
+  'ally',
+  'troops',
+  'charter',
+  'guild',
+  'guard',
+  'pilgrim',
+  'merc',
+  'tithe',
+  'plague',
+  'truce',
+  'harvest',
+  'fortify',
+  'crusade',
+  'masons',
+  'drill',
+];
 export const RARITIES = ['common', 'uncommon', 'rare', 'legendary'];
-export const CARD_RARITY = { gold: 'common', troops: 'common', garrison: 'common', ally: 'common', tithe: 'common', plague: 'common',
-  pilgrim: 'uncommon', merc: 'uncommon', boost: 'uncommon', harvest: 'uncommon', fortify: 'uncommon', masons: 'uncommon',
-  guard: 'rare', guild: 'rare', land: 'rare', crusade: 'rare', drill: 'rare', truce: 'rare', charter: 'legendary' };
-export const CARD_SORT = { land: 'tactic', garrison: 'tactic', gold: 'tactic', ally: 'tactic', troops: 'tactic', plague: 'tactic', truce: 'tactic',
-  pilgrim: 'timed', merc: 'timed', harvest: 'timed', fortify: 'timed', crusade: 'timed',
-  boost: 'edict', charter: 'edict', guild: 'edict', guard: 'edict', tithe: 'edict', masons: 'edict', drill: 'edict' };
-export const CARD_NAMES = { land: 'Land', garrison: 'Garrison', gold: 'Treasury', boost: 'Better troops', ally: 'Alliance', troops: 'Troops', charter: 'Royal charter', guild: 'Armourers’ guild', guard: 'Royal bodyguard', pilgrim: 'Pilgrim road', merc: 'Mercenary company',
-  tithe: 'Church tithes', plague: 'Poisoned wells', truce: 'Papal truce', harvest: 'Bountiful harvest', fortify: 'Hold the walls', crusade: 'Holy war', masons: 'Master masons', drill: 'Drill sergeants' };
+export const CARD_RARITY = {
+  gold: 'common',
+  troops: 'common',
+  garrison: 'common',
+  ally: 'common',
+  tithe: 'common',
+  plague: 'common',
+  pilgrim: 'uncommon',
+  merc: 'uncommon',
+  boost: 'uncommon',
+  harvest: 'uncommon',
+  fortify: 'uncommon',
+  masons: 'uncommon',
+  guard: 'rare',
+  guild: 'rare',
+  land: 'rare',
+  crusade: 'rare',
+  drill: 'rare',
+  truce: 'rare',
+  charter: 'legendary',
+};
+export const CARD_SORT = {
+  land: 'tactic',
+  garrison: 'tactic',
+  gold: 'tactic',
+  ally: 'tactic',
+  troops: 'tactic',
+  plague: 'tactic',
+  truce: 'tactic',
+  pilgrim: 'timed',
+  merc: 'timed',
+  harvest: 'timed',
+  fortify: 'timed',
+  crusade: 'timed',
+  boost: 'edict',
+  charter: 'edict',
+  guild: 'edict',
+  guard: 'edict',
+  tithe: 'edict',
+  masons: 'edict',
+  drill: 'edict',
+};
+export const CARD_NAMES = {
+  land: 'Land',
+  garrison: 'Garrison',
+  gold: 'Treasury',
+  boost: 'Better troops',
+  ally: 'Alliance',
+  troops: 'Troops',
+  charter: 'Royal charter',
+  guild: 'Armourers’ guild',
+  guard: 'Royal bodyguard',
+  pilgrim: 'Pilgrim road',
+  merc: 'Mercenary company',
+  tithe: 'Church tithes',
+  plague: 'Poisoned wells',
+  truce: 'Papal truce',
+  harvest: 'Bountiful harvest',
+  fortify: 'Hold the walls',
+  crusade: 'Holy war',
+  masons: 'Master masons',
+  drill: 'Drill sergeants',
+};
 // How many turns each timed card works for, once played.
-export function cardTurns(t) { return { pilgrim: CFG.cardPilgrimTurns, merc: CFG.cardMercTurns, harvest: CFG.cardHarvestTurns, fortify: CFG.cardFortifyTurns, crusade: CFG.cardCrusadeTurns }[t] || 0; }
-export function sortOf(c) { return CARD_SORT[c.type] || 'tactic'; }
+export function cardTurns(t) {
+  return (
+    {
+      pilgrim: CFG.cardPilgrimTurns,
+      merc: CFG.cardMercTurns,
+      harvest: CFG.cardHarvestTurns,
+      fortify: CFG.cardFortifyTurns,
+      crusade: CFG.cardCrusadeTurns,
+    }[t] || 0
+  );
+}
+export function sortOf(c) {
+  return CARD_SORT[c.type] || 'tactic';
+}
 // Card levels: a card taken while the same card is held merges into it, one level up, without a new place in the hand.
 // Land, alliances and truces never merge.
 export const NO_MERGE = { land: 1, ally: 1, truce: 1 };
-export function cardLv(c) { return c.lv || 1; }
+export function cardLv(c) {
+  return c.lv || 1;
+}
 // The held card that c would merge into, as an index into F.held, or null.
 export function mergeTarget(G, f, c) {
   if (NO_MERGE[c.type]) return null;
-  var hs = G.factions[f].held || [];
-  for (var i = 0; i < hs.length; i++) if (hs[i].type === c.type && (hs[i].k || null) === (c.k || null) && cardLv(hs[i]) < CFG.cardLevelMax) return i;
+  const hs = G.factions[f].held || [];
+  for (let i = 0; i < hs.length; i++)
+    if (hs[i].type === c.type && (hs[i].k || null) === (c.k || null) && cardLv(hs[i]) < CFG.cardLevelMax) return i;
   return null;
 }
 // Cards of gold and men grow with the realm: by income over CFG.cardScaleIncome, never below their base.
-export function cardScale(G, f) { return Math.max(1, income(G, f) / CFG.cardScaleIncome); }
+export function cardScale(G, f) {
+  return Math.max(1, income(G, f) / CFG.cardScaleIncome);
+}
 // The size of card c for f now: gold, men or gold a turn for cards of gold and men (by level and the realm's
 // income; pilgrim roads and mercenaries keep the size they had when played), a share for the rest (by level).
 export function cardSize(G, f, c) {
-  var lv = cardLv(c), s = cardScale(G, f);
+  const lv = cardLv(c),
+    s = cardScale(G, f);
   if (c.type === 'gold') return Math.round(CFG.cardGold * s * lv);
   if (c.type === 'garrison') return Math.round(CFG.cardGarrison * s * lv);
   if (c.type === 'troops') return Math.round(CFG.cardTroopGold * s * lv);
@@ -66,56 +178,105 @@ export function cardSize(G, f, c) {
   if (c.type === 'plague') return 1 - Math.pow(1 - CFG.cardPlague, lv);
   return 0;
 }
-export function cardPct(x) { return Math.round(x * 100) + '%'; }
-export function rarityOf(c) { return CARD_RARITY[c.type] || 'common'; }
-export function cardsOn(G, f) { var F = G.factions[f]; return !!(G.cards && F && F.alive && (F.isPlayer || G.cards.all)); }
+export function cardPct(x) {
+  return `${Math.round(x * 100)}%`;
+}
+export function rarityOf(c) {
+  return CARD_RARITY[c.type] || 'common';
+}
+export function cardsOn(G, f) {
+  const F = G.factions[f];
+  return !!(G.cards && F && F.alive && (F.isPlayer || G.cards.all));
+}
 // Whether f chooses its own cards: the player does; the computer courts choose at once.
-export function choosesCards(G, f) { return f === G.player && G.factions[f].isPlayer; }
+export function choosesCards(G, f) {
+  return f === G.player && G.factions[f].isPlayer;
+}
 // Every card f could be given now, by type. The land card names one rebel province on f's border.
 export function cardPool(G, f, start) {
-  var F = G.factions[f], pool = {};
+  const F = G.factions[f],
+    pool = {};
   if (start) {
-    var land = [];
-    G.provinces.forEach(function (p) { if (p.owner === REBELS && p.adj.some(function (j) { return G.provinces[j].owner === f; })) land.push(p.i); });
+    const land = [];
+    G.provinces.forEach((p) => {
+      if (p.owner === REBELS && p.adj.some((j) => G.provinces[j].owner === f)) land.push(p.i);
+    });
     if (land.length) pool.land = [{ type: 'land', p: land[Math.floor(G.rand() * land.length)] }];
   }
   pool.garrison = [{ type: 'garrison' }];
   pool.gold = [{ type: 'gold' }];
-  pool.boost = KINDS.filter(function (k) { return canRaise(F, k); }).map(function (k) { return { type: 'boost', k: k }; });
-  var full = allies(G, f).length >= CFG.maxAllies;
-  pool.ally = full ? [] : G.order.filter(function (o) {
-    return o !== f && G.factions[o].alive && !(G.factions[o].isPlayer && !G.factions[f].isPlayer) && !allied(G, f, o) && !atWar(G, f, o) && allies(G, o).length < CFG.maxAllies;
-  }).map(function (o) { return { type: 'ally', f: o }; });
-  pool.troops = KINDS.filter(function (k) { return canRaise(F, k); }).map(function (k) { return { type: 'troops', k: k }; });
+  pool.boost = KINDS.filter((k) => canRaise(F, k)).map((k) => ({ type: 'boost', k: k }));
+  const full = allies(G, f).length >= CFG.maxAllies;
+  pool.ally = full
+    ? []
+    : G.order
+        .filter(
+          (o) =>
+            o !== f &&
+            G.factions[o].alive &&
+            !(G.factions[o].isPlayer && !G.factions[f].isPlayer) &&
+            !allied(G, f, o) &&
+            !atWar(G, f, o) &&
+            allies(G, o).length < CFG.maxAllies,
+        )
+        .map((o) => ({ type: 'ally', f: o }));
+  pool.troops = KINDS.filter((k) => canRaise(F, k)).map((k) => ({ type: 'troops', k: k }));
   pool.charter = [{ type: 'charter' }];
-  var cheapHeld = {}; (F.held || []).forEach(function (h) { if (h.type === 'guild' && cardLv(h) >= CFG.cardLevelMax) cheapHeld[h.k] = 1; });
-  pool.guild = KINDS.filter(function (k) { return k !== 'peas' && canRaise(F, k) && !cheapHeld[k]; }).map(function (k) { return { type: 'guild', k: k }; });
-  ['guard', 'pilgrim', 'merc', 'tithe', 'plague', 'truce', 'harvest', 'fortify', 'crusade', 'masons', 'drill'].forEach(function (t) { pool[t] = [{ type: t }]; });
+  const cheapHeld = {};
+  (F.held || []).forEach((h) => {
+    if (h.type === 'guild' && cardLv(h) >= CFG.cardLevelMax) cheapHeld[h.k] = 1;
+  });
+  pool.guild = KINDS.filter((k) => k !== 'peas' && canRaise(F, k) && !cheapHeld[k]).map((k) => ({ type: 'guild', k: k }));
+  ['guard', 'pilgrim', 'merc', 'tithe', 'plague', 'truce', 'harvest', 'fortify', 'crusade', 'masons', 'drill'].forEach((t) => {
+    pool[t] = [{ type: t }];
+  });
   return pool;
 }
 // n cards of different types: each draws a rarity by CFG.cardOdds (among the rarities with a card left),
 // then a type of that rarity, then the card within the type.
 export function drawCards(G, f, n, start) {
-  var pool = cardPool(G, f, start), out = [], used = {};
-  for (var i = 0; i < n; i++) {
-    var tiers = {}, sum = 0;
-    CARD_TYPES.forEach(function (t) { if (pool[t] && pool[t].length && !used[t]) (tiers[CARD_RARITY[t]] = tiers[CARD_RARITY[t]] || []).push(t); });
-    var have = RARITIES.filter(function (r) { return tiers[r]; });
+  const pool = cardPool(G, f, start),
+    out = [],
+    used = {};
+  for (let i = 0; i < n; i++) {
+    let tiers = {},
+      sum = 0;
+    CARD_TYPES.forEach((t) => {
+      if (pool[t] && pool[t].length && !used[t]) (tiers[CARD_RARITY[t]] = tiers[CARD_RARITY[t]] || []).push(t);
+    });
+    const have = RARITIES.filter((r) => tiers[r]);
     if (!have.length) break;
-    have.forEach(function (r) { sum += CFG.cardOdds[r]; });
-    var x = G.rand() * sum, r = have[have.length - 1];
-    for (var j = 0; j < have.length; j++) { x -= CFG.cardOdds[have[j]]; if (x < 0) { r = have[j]; break; } }
-    var t = tiers[r][Math.floor(G.rand() * tiers[r].length)], list = pool[t];
-    used[t] = true; out.push(list[Math.floor(G.rand() * list.length)]);
+    have.forEach((r) => {
+      sum += CFG.cardOdds[r];
+    });
+    let x = G.rand() * sum,
+      r = have[have.length - 1];
+    for (let j = 0; j < have.length; j++) {
+      x -= CFG.cardOdds[have[j]];
+      if (x < 0) {
+        r = have[j];
+        break;
+      }
+    }
+    const t = tiers[r][Math.floor(G.rand() * tiers[r].length)],
+      list = pool[t];
+    used[t] = true;
+    out.push(list[Math.floor(G.rand() * list.length)]);
   }
   return out;
 }
 // The edicts held and the timed cards still running, written into the fields the rest of the rules read:
 // F.boost (per kind, plus _att and _def for the whole army), F.cheap, F.guard and F.charter.
 export function recalcCards(G, f) {
-  var F = G.factions[f], bo = {}, cheap = {}, guard = 0, charter = 0;
-  function add(k, x) { bo[k] = (bo[k] || 0) + x; }
-  (F.held || []).forEach(function (h) {
+  let F = G.factions[f],
+    bo = {},
+    cheap = {},
+    guard = 0,
+    charter = 0;
+  function add(k, x) {
+    bo[k] = (bo[k] || 0) + x;
+  }
+  (F.held || []).forEach((h) => {
     if (h.type === 'boost') add(h.k, cardSize(G, f, h));
     else if (h.type === 'guild') cheap[h.k] = 1 - (1 - (cheap[h.k] || 0)) * (1 - cardSize(G, f, h));
     else if (h.type === 'guard') guard += cardLv(h);
@@ -123,27 +284,36 @@ export function recalcCards(G, f) {
     else if (h.type === 'masons') add('_def', cardSize(G, f, h));
     else if (h.type === 'drill') add('_att', cardSize(G, f, h));
   });
-  (F.hand || []).forEach(function (h) {
+  (F.hand || []).forEach((h) => {
     if (!(h.left > 0)) return;
     if (h.type === 'crusade') add('_att', cardSize(G, f, h));
     else if (h.type === 'fortify') add('_def', cardSize(G, f, h));
   });
-  F.boost = bo; F.cheap = cheap; F.guard = guard; F.charter = charter;
+  F.boost = bo;
+  F.cheap = cheap;
+  F.guard = guard;
+  F.charter = charter;
 }
 // The timed cards' and the edicts' effects at the start of each turn: gold, men, and the countdown.
 export function lastingCards(G, f) {
-  var F = G.factions[f];
-  (F.held || []).forEach(function (h) { if (h.type === 'tithe') F.gold += cardSize(G, f, h); });
-  (F.hand || []).forEach(function (h) {
+  const F = G.factions[f];
+  (F.held || []).forEach((h) => {
+    if (h.type === 'tithe') F.gold += cardSize(G, f, h);
+  });
+  (F.hand || []).forEach((h) => {
     if (!(h.left > 0)) return;
     if (h.type === 'pilgrim') F.gold += cardSize(G, f, h);
-    else if (h.type === 'merc') { var m = musterAt(G, f); if (m) merge(m, mercCard(G, f, cardSize(G, f, h)), F.tech); }
-    else if (h.type === 'harvest') F.gold += Math.round(income(G, f) * cardSize(G, f, h));
+    else if (h.type === 'merc') {
+      const m = musterAt(G, f);
+      if (m) merge(m, mercCard(G, f, cardSize(G, f, h)), F.tech);
+    } else if (h.type === 'harvest') F.gold += Math.round(income(G, f) * cardSize(G, f, h));
     h.left--;
   });
   recalcCards(G, f);
 }
-export function mercCard(G, f, n) { return mixArmy(presetMix(G, f, 'balanced'), n == null ? CFG.cardMerc : n); }
+export function mercCard(G, f, n) {
+  return mixArmy(presetMix(G, f, 'balanced'), n == null ? CFG.cardMerc : n);
+}
 // Whether a played card still works: timed cards do, while their turns last; an alliance while it holds.
 // An edict in hand always works.
 export function cardActive(G, f, h) {
@@ -153,40 +323,55 @@ export function cardActive(G, f, h) {
 }
 // Where new men join: the leader's province, else the strongest one.
 export function musterAt(G, f) {
-  var i = leaderAt(G, f);
+  const i = leaderAt(G, f);
   if (i != null) return G.provinces[i];
-  var best = null; owned(G, f).forEach(function (p) { if (!best || p.men > best.men) best = p; });
+  let best = null;
+  owned(G, f).forEach((p) => {
+    if (!best || p.men > best.men) best = p;
+  });
   return best;
 }
-export function troopsCard(G, f, k, c) { var F = G.factions[f]; var u = {}; u[k] = Math.max(1, Math.floor(cardSize(G, f, c || { type: 'troops' }) / unitCost(F, k))); return u; }
-export function garrisonCard(G, f, c) { return mixArmy(presetMix(G, f, 'balanced'), cardSize(G, f, c || { type: 'garrison' })); }
+export function troopsCard(G, f, k, c) {
+  const F = G.factions[f];
+  const u = {};
+  u[k] = Math.max(1, Math.floor(cardSize(G, f, c || { type: 'troops' }) / unitCost(F, k)));
+  return u;
+}
+export function garrisonCard(G, f, c) {
+  return mixArmy(presetMix(G, f, 'balanced'), cardSize(G, f, c || { type: 'garrison' }));
+}
 // The plague's target: the biggest garrison of a court at war with f on f's border.
 export function plagueTarget(G, f) {
-  var best = null;
-  G.provinces.forEach(function (p) {
+  let best = null;
+  G.provinces.forEach((p) => {
     if (p.owner === REBELS || p.owner === f || !atWar(G, f, p.owner) || !(p.men > 0)) return;
-    if (!p.adj.some(function (j) { return G.provinces[j].owner === f; })) return;
+    if (!p.adj.some((j) => G.provinces[j].owner === f)) return;
     if (!best || p.men > best.men) best = p;
   });
   return best;
 }
 // The papal truce's target: the strongest court at war with f (never the player, for a computer court).
 export function truceTarget(G, f) {
-  var best = null, bs = 0;
-  G.order.forEach(function (o) {
+  let best = null,
+    bs = 0;
+  G.order.forEach((o) => {
     if (o === f || !G.factions[o].alive || !atWar(G, f, o)) return;
-    var s = factionStrength(G, o); if (best == null || s > bs) { best = o; bs = s; }
+    const s = factionStrength(G, o);
+    if (best == null || s > bs) {
+      best = o;
+      bs = s;
+    }
   });
   return best;
 }
 // Why card c cannot be played by f now, or '' when it can.
 export function cannotPlay(G, f, c) {
   if (sortOf(c) === 'edict') return 'Works while held';
-  if (c.type === 'land' && G.provinces[c.p].owner !== REBELS) return G.provinces[c.p].name + ' is no longer held by rebels';
+  if (c.type === 'land' && G.provinces[c.p].owner !== REBELS) return `${G.provinces[c.p].name} is no longer held by rebels`;
   if ((c.type === 'garrison' || c.type === 'troops' || c.type === 'merc') && !musterAt(G, f)) return 'Nowhere for the men to gather';
   if (c.type === 'ally') {
-    if (!G.factions[c.f].alive) return fname(G, c.f) + ' are gone';
-    if (atWar(G, f, c.f)) return 'You are at war with ' + fname(G, c.f).replace(/^The /, 'the ');
+    if (!G.factions[c.f].alive) return `${fname(G, c.f)} are gone`;
+    if (atWar(G, f, c.f)) return `You are at war with ${fname(G, c.f).replace(/^The /, 'the ')}`;
     if (allied(G, f, c.f)) return 'Already allied';
     if (allies(G, f).length >= CFG.maxAllies || allies(G, c.f).length >= CFG.maxAllies) return 'No room for another alliance';
   }
@@ -196,133 +381,219 @@ export function cannotPlay(G, f, c) {
 }
 // A card in words.
 export function cardText(G, f, c) {
-  var F = G.factions[f];
-  if (c.type === 'land') return 'Take ' + G.provinces[c.p].name + ' from the rebels, with your troops spread across all your provinces';
-  if (c.type === 'garrison') return 'A garrison of ' + describe(garrisonCard(G, f, c));
-  if (c.type === 'gold') return cardSize(G, f, c) + ' gold';
-  if (c.type === 'boost') return UNITS[c.k].name + ' fight ' + cardPct(cardSize(G, f, c)) + ' harder while held';
-  if (c.type === 'ally') return 'An alliance with ' + fname(G, c.f).replace(/^The /, 'the ');
-  if (c.type === 'troops') return describe(troopsCard(G, f, c.k, c)) + ', ' + cardSize(G, f, c) + ' gold’s worth';
-  if (c.type === 'charter') return 'Another ' + cardSize(G, f, c) + ' of land free of tax while held';
-  if (c.type === 'guild') return UNITS[c.k].name + ' cost ' + cardPct(cardSize(G, f, c)) + ' less to raise while held';
-  if (c.type === 'guard') return 'While held, your leader gets away from ' + cardPct(cardSize(G, f, c)) + ' of the defeats he would fall in';
-  if (c.type === 'pilgrim') return cardSize(G, f, c) + ' gold a turn for ' + CFG.cardPilgrimTurns + ' turns';
-  if (c.type === 'merc') return describe(mercCard(G, f, cardSize(G, f, c))) + ' join your leader each turn for ' + CFG.cardMercTurns + ' turns';
-  if (c.type === 'tithe') return cardSize(G, f, c) + ' gold a turn while held';
-  if (c.type === 'plague') { var t = plagueTarget(G, f); return 'The biggest enemy garrison on your border loses ' + cardPct(cardSize(G, f, c)) + ' of its men' + (t ? ' (now ' + t.name + ')' : ''); }
-  if (c.type === 'truce') { var o = truceTarget(G, f); return 'Peace with the strongest court you are at war with' + (o != null ? ' (now ' + fname(G, o).replace(/^The /, 'the ') + ')' : ''); }
-  if (c.type === 'harvest') return cardPct(cardSize(G, f, c)) + ' more income for ' + CFG.cardHarvestTurns + ' turns';
-  if (c.type === 'fortify') return 'Every garrison defends ' + cardPct(cardSize(G, f, c)) + ' harder for ' + CFG.cardFortifyTurns + ' turns';
-  if (c.type === 'crusade') return 'Every army attacks ' + cardPct(cardSize(G, f, c)) + ' harder for ' + CFG.cardCrusadeTurns + ' turns';
-  if (c.type === 'masons') return 'Every garrison defends ' + cardPct(cardSize(G, f, c)) + ' harder while held';
-  if (c.type === 'drill') return 'Every army attacks ' + cardPct(cardSize(G, f, c)) + ' harder while held';
+  const F = G.factions[f];
+  if (c.type === 'land') return `Take ${G.provinces[c.p].name} from the rebels, with your troops spread across all your provinces`;
+  if (c.type === 'garrison') return `A garrison of ${describe(garrisonCard(G, f, c))}`;
+  if (c.type === 'gold') return `${cardSize(G, f, c)} gold`;
+  if (c.type === 'boost') return `${UNITS[c.k].name} fight ${cardPct(cardSize(G, f, c))} harder while held`;
+  if (c.type === 'ally') return `An alliance with ${fname(G, c.f).replace(/^The /, 'the ')}`;
+  if (c.type === 'troops') return `${describe(troopsCard(G, f, c.k, c))}, ${cardSize(G, f, c)} gold’s worth`;
+  if (c.type === 'charter') return `Another ${cardSize(G, f, c)} of land free of tax while held`;
+  if (c.type === 'guild') return `${UNITS[c.k].name} cost ${cardPct(cardSize(G, f, c))} less to raise while held`;
+  if (c.type === 'guard') return `While held, your leader gets away from ${cardPct(cardSize(G, f, c))} of the defeats he would fall in`;
+  if (c.type === 'pilgrim') return `${cardSize(G, f, c)} gold a turn for ${CFG.cardPilgrimTurns} turns`;
+  if (c.type === 'merc') return `${describe(mercCard(G, f, cardSize(G, f, c)))} join your leader each turn for ${CFG.cardMercTurns} turns`;
+  if (c.type === 'tithe') return `${cardSize(G, f, c)} gold a turn while held`;
+  if (c.type === 'plague') {
+    const t = plagueTarget(G, f);
+    return `The biggest enemy garrison on your border loses ${cardPct(cardSize(G, f, c))} of its men${t ? ` (now ${t.name})` : ''}`;
+  }
+  if (c.type === 'truce') {
+    const o = truceTarget(G, f);
+    return `Peace with the strongest court you are at war with${o != null ? ` (now ${fname(G, o).replace(/^The /, 'the ')})` : ''}`;
+  }
+  if (c.type === 'harvest') return `${cardPct(cardSize(G, f, c))} more income for ${CFG.cardHarvestTurns} turns`;
+  if (c.type === 'fortify') return `Every garrison defends ${cardPct(cardSize(G, f, c))} harder for ${CFG.cardFortifyTurns} turns`;
+  if (c.type === 'crusade') return `Every army attacks ${cardPct(cardSize(G, f, c))} harder for ${CFG.cardCrusadeTurns} turns`;
+  if (c.type === 'masons') return `Every garrison defends ${cardPct(cardSize(G, f, c))} harder while held`;
+  if (c.type === 'drill') return `Every army attacks ${cardPct(cardSize(G, f, c))} harder while held`;
   return '';
 }
 // The effect of a tactic or timed card played by f. Returns what it did in words, or '' if it could not be played.
 export function cardEffect(G, f, c) {
-  var F = G.factions[f], text = '', at = null, other = null;
+  let F = G.factions[f],
+    text = '',
+    at = null,
+    other = null;
   if (cannotPlay(G, f, c)) return null;
   if (c.type === 'land') {
-    var t = G.provinces[c.p];
-    t.owner = f; t.u = {}; t.q = F.tech; t.fresh = {}; syncMen(t);
+    const t = G.provinces[c.p];
+    t.owner = f;
+    t.u = {};
+    t.q = F.tech;
+    t.fresh = {};
+    syncMen(t);
     // Every man but the leader is shared out evenly across the realm, the new province included.
-    var mine = owned(G, f), pool = {}, qm = 0, n = 0;
-    mine.forEach(function (p) { var lead = p.u.lead; delete p.u.lead; qm += p.q * total(p.u); n += total(p.u); addArmy(pool, p.u); p.u = lead ? { lead: 1 } : {}; });
-    var q = n ? qm / n : F.tech, each = Math.floor(n / mine.length), extra = n - each * mine.length;
-    mine.sort(function (a, b) { return b.wealth - a.wealth; }).forEach(function (p, k) {
-      var part = drawArmy(pool, each + (k < extra ? 1 : 0)); subArmy(pool, part); addArmy(p.u, part); p.q = q; syncMen(p);
+    let mine = owned(G, f),
+      pool = {},
+      qm = 0,
+      n = 0;
+    mine.forEach((p) => {
+      const lead = p.u.lead;
+      delete p.u.lead;
+      qm += p.q * total(p.u);
+      n += total(p.u);
+      addArmy(pool, p.u);
+      p.u = lead ? { lead: 1 } : {};
     });
-    text = 'took ' + t.name + ' from the rebels'; at = t.i;
+    const q = n ? qm / n : F.tech,
+      each = Math.floor(n / mine.length),
+      extra = n - each * mine.length;
+    mine
+      .sort((a, b) => b.wealth - a.wealth)
+      .forEach((p, k) => {
+        const part = drawArmy(pool, each + (k < extra ? 1 : 0));
+        subArmy(pool, part);
+        addArmy(p.u, part);
+        p.q = q;
+        syncMen(p);
+      });
+    text = `took ${t.name} from the rebels`;
+    at = t.i;
   } else if (c.type === 'garrison' || c.type === 'troops') {
-    var u = c.type === 'garrison' ? garrisonCard(G, f, c) : troopsCard(G, f, c.k, c), m = musterAt(G, f);
+    const u = c.type === 'garrison' ? garrisonCard(G, f, c) : troopsCard(G, f, c.k, c),
+      m = musterAt(G, f);
     merge(m, u, F.tech);
-    text = 'gained ' + describe(u) + ' at ' + m.name; at = m.i;
-  } else if (c.type === 'gold') { var gg = cardSize(G, f, c); F.gold += gg; text = 'gained ' + gg + ' gold'; }
-  else if (c.type === 'ally') {
+    text = `gained ${describe(u)} at ${m.name}`;
+    at = m.i;
+  } else if (c.type === 'gold') {
+    const gg = cardSize(G, f, c);
+    F.gold += gg;
+    text = `gained ${gg} gold`;
+  } else if (c.type === 'ally') {
     if (!formAlliance(G, f, c.f)) return null;
-    text = 'won an alliance with ' + fname(G, c.f).replace(/^The /, 'the ');
+    text = `won an alliance with ${fname(G, c.f).replace(/^The /, 'the ')}`;
   } else if (c.type === 'plague') {
-    var pt = plagueTarget(G, f), lost = 0;
-    var share = cardSize(G, f, c);
-    for (var k in pt.u) if (k !== 'lead' && pt.u[k] > 0) { var d = Math.round(pt.u[k] * share); pt.u[k] -= d; lost += d; if (!pt.u[k]) delete pt.u[k]; }
+    let pt = plagueTarget(G, f),
+      lost = 0;
+    const share = cardSize(G, f, c);
+    for (const k in pt.u)
+      if (k !== 'lead' && pt.u[k] > 0) {
+        const d = Math.round(pt.u[k] * share);
+        pt.u[k] -= d;
+        lost += d;
+        if (!pt.u[k]) delete pt.u[k];
+      }
     syncMen(pt);
-    text = 'poisoned the wells of ' + pt.name + ': ' + lost + (lost === 1 ? ' man' : ' men') + ' of ' + fname(G, pt.owner).replace(/^The /, 'the ') + ' died'; at = pt.i;
+    text = `poisoned the wells of ${pt.name}: ${lost}${lost === 1 ? ' man' : ' men'} of ${fname(G, pt.owner).replace(/^The /, 'the ')} died`;
+    at = pt.i;
   } else if (c.type === 'truce') {
-    var o = truceTarget(G, f);
+    const o = truceTarget(G, f);
     if (!makePeace(G, f, o)) return null;
     other = o;
-    text = 'won a papal truce: peace with ' + fname(G, o).replace(/^The /, 'the ');
-  }
-  else if (c.type === 'pilgrim') { c.amt = cardSize(G, f, c); text = 'opened a pilgrim road: ' + c.amt + ' gold a turn for ' + CFG.cardPilgrimTurns + ' turns'; }
-  else if (c.type === 'merc') { c.amt = cardSize(G, f, c); text = 'hired a mercenary company: ' + describe(mercCard(G, f, c.amt)) + ' a turn for ' + CFG.cardMercTurns + ' turns'; }
-  else if (c.type === 'harvest') text = 'brought in a bountiful harvest: ' + cardPct(cardSize(G, f, c)) + ' more income for ' + CFG.cardHarvestTurns + ' turns';
-  else if (c.type === 'fortify') text = 'manned the walls: every garrison defends ' + cardPct(cardSize(G, f, c)) + ' harder for ' + CFG.cardFortifyTurns + ' turns';
-  else if (c.type === 'crusade') text = 'proclaimed a holy war: every army attacks ' + cardPct(cardSize(G, f, c)) + ' harder for ' + CFG.cardCrusadeTurns + ' turns';
+    text = `won a papal truce: peace with ${fname(G, o).replace(/^The /, 'the ')}`;
+  } else if (c.type === 'pilgrim') {
+    c.amt = cardSize(G, f, c);
+    text = `opened a pilgrim road: ${c.amt} gold a turn for ${CFG.cardPilgrimTurns} turns`;
+  } else if (c.type === 'merc') {
+    c.amt = cardSize(G, f, c);
+    text = `hired a mercenary company: ${describe(mercCard(G, f, c.amt))} a turn for ${CFG.cardMercTurns} turns`;
+  } else if (c.type === 'harvest')
+    text = `brought in a bountiful harvest: ${cardPct(cardSize(G, f, c))} more income for ${CFG.cardHarvestTurns} turns`;
+  else if (c.type === 'fortify')
+    text = `manned the walls: every garrison defends ${cardPct(cardSize(G, f, c))} harder for ${CFG.cardFortifyTurns} turns`;
+  else if (c.type === 'crusade')
+    text = `proclaimed a holy war: every army attacks ${cardPct(cardSize(G, f, c))} harder for ${CFG.cardCrusadeTurns} turns`;
   return { text: text, at: at, other: other };
 }
 export function edictText(G, f, c) {
-  if (c.type === 'boost') return 'made their ' + UNITS[c.k].name.toLowerCase() + ' fight ' + cardPct(cardSize(G, f, c)) + ' harder';
-  if (c.type === 'charter') return 'won a royal charter: the first ' + taxFreeOf(G, f) + ' of their land is free of tax';
-  if (c.type === 'guild') return 'founded an armourers’ guild: their ' + UNITS[c.k].name.toLowerCase() + ' cost ' + cardPct(cardSize(G, f, c)) + ' less';
+  if (c.type === 'boost') return `made their ${UNITS[c.k].name.toLowerCase()} fight ${cardPct(cardSize(G, f, c))} harder`;
+  if (c.type === 'charter') return `won a royal charter: the first ${taxFreeOf(G, f)} of their land is free of tax`;
+  if (c.type === 'guild')
+    return `founded an armourers’ guild: their ${UNITS[c.k].name.toLowerCase()} cost ${cardPct(cardSize(G, f, c))} less`;
   if (c.type === 'guard') return 'raised a royal bodyguard';
-  if (c.type === 'tithe') return 'levied church tithes: ' + cardSize(G, f, c) + ' gold a turn';
-  if (c.type === 'masons') return 'hired master masons: every garrison defends ' + cardPct(cardSize(G, f, c)) + ' harder';
-  if (c.type === 'drill') return 'hired drill sergeants: every army attacks ' + cardPct(cardSize(G, f, c)) + ' harder';
+  if (c.type === 'tithe') return `levied church tithes: ${cardSize(G, f, c)} gold a turn`;
+  if (c.type === 'masons') return `hired master masons: every garrison defends ${cardPct(cardSize(G, f, c))} harder`;
+  if (c.type === 'drill') return `hired drill sergeants: every army attacks ${cardPct(cardSize(G, f, c))} harder`;
   return '';
 }
 export function heldCard(G, c, where) {
-  var h = { type: c.type, turn: G.turn, rarity: rarityOf(c), id: (G.cardSeq = (G.cardSeq || 0) + 1) };
-  if (c.k) h.k = c.k; if (c.f) h.f = c.f; if (c.p != null) h.p = c.p; if (where != null) h.won = G.provinces[where].name;
+  const h = { type: c.type, turn: G.turn, rarity: rarityOf(c), id: (G.cardSeq = (G.cardSeq || 0) + 1) };
+  if (c.k) h.k = c.k;
+  if (c.f) h.f = c.f;
+  if (c.p != null) h.p = c.p;
+  if (where != null) h.won = G.provinces[where].name;
   return h;
 }
-export function wonPrefix(G, f, where) { var F = G.factions[f]; return where != null ? (F.leader || 'The king') + '’s victory at ' + G.provinces[where].name + ' brought ' + fname(G, f).replace(/^The /, 'the ') + ' a card: ' : ''; }
+export function wonPrefix(G, f, where) {
+  const F = G.factions[f];
+  return where != null
+    ? `${F.leader || 'The king'}’s victory at ${G.provinces[where].name} brought ${fname(G, f).replace(/^The /, 'the ')} a card: `
+    : '';
+}
 // Card c joins f's hand. drop: the index of a held card to throw away first, when the hand is full.
 // Returns false when the hand is full and nothing was dropped.
 export function takeCard(G, f, c, where, drop) {
-  var F = G.factions[f]; F.held = F.held || [];
-  var mi = mergeTarget(G, f, c);
+  const F = G.factions[f];
+  F.held = F.held || [];
+  const mi = mergeTarget(G, f, c);
   if (mi != null) {
-    var mh = F.held[mi]; mh.lv = cardLv(mh) + 1; F.cards = (F.cards || 0) + 1;
+    const mh = F.held[mi];
+    mh.lv = cardLv(mh) + 1;
+    F.cards = (F.cards || 0) + 1;
     if (where != null) mh.won = G.provinces[where].name;
     recalcCards(G, f);
     if (sortOf(mh) === 'edict') mh.text = edictText(G, f, mh);
-    log(G, 'card', (wonPrefix(G, f, where) || fname(G, f) + ' drew a card: ') + CARD_NAMES[c.type].toLowerCase() + ', merged into the one they hold, now level ' + mh.lv + '.', [f], where);
+    log(
+      G,
+      'card',
+      `${(wonPrefix(G, f, where) || `${fname(G, f)} drew a card: `) + CARD_NAMES[c.type].toLowerCase()}, merged into the one they hold, now level ${mh.lv}.`,
+      [f],
+      where,
+    );
     return true;
   }
   if (F.held.length >= CFG.handMax) {
     if (drop == null || !F.held[drop]) return false;
     discardCard(G, f, drop, true);
   }
-  var h = heldCard(G, c, where);
-  F.held.push(h); F.cards = (F.cards || 0) + 1;
+  const h = heldCard(G, c, where);
+  F.held.push(h);
+  F.cards = (F.cards || 0) + 1;
   if (sortOf(c) === 'edict') {
     recalcCards(G, f);
     h.text = edictText(G, f, c);
-    log(G, 'card', (wonPrefix(G, f, where) ? wonPrefix(G, f, where) + 'they ' : fname(G, f) + ' ') + h.text + '.', [f], where);
-  } else log(G, 'card', (wonPrefix(G, f, where) || fname(G, f) + ' drew a card: ') + CARD_NAMES[c.type].toLowerCase() + ', held to play.', [f], where);
+    log(G, 'card', `${(wonPrefix(G, f, where) ? `${wonPrefix(G, f, where)}they ` : `${fname(G, f)} `) + h.text}.`, [f], where);
+  } else
+    log(
+      G,
+      'card',
+      `${(wonPrefix(G, f, where) || `${fname(G, f)} drew a card: `) + CARD_NAMES[c.type].toLowerCase()}, held to play.`,
+      [f],
+      where,
+    );
   return true;
 }
 // f plays the card at index i of its hand. Returns false when it cannot be played now.
 export function playCard(G, f, i) {
-  var F = G.factions[f], c = (F.held || [])[i];
+  const F = G.factions[f],
+    c = (F.held || [])[i];
   if (!c || sortOf(c) === 'edict') return false;
-  var r = cardEffect(G, f, c);
+  const r = cardEffect(G, f, c);
   if (!r) return false;
   F.held.splice(i, 1);
-  c.text = r.text; c.played = G.turn;
+  c.text = r.text;
+  c.played = G.turn;
   if (sortOf(c) === 'timed') c.left = cardTurns(c.type);
   (F.hand = F.hand || []).push(c);
   recalcCards(G, f);
-  log(G, 'card', fname(G, f) + ' played a card: they ' + r.text + '.', c.type === 'ally' ? [f, c.f] : r.other != null ? [f, r.other] : [f], r.at);
+  log(
+    G,
+    'card',
+    `${fname(G, f)} played a card: they ${r.text}.`,
+    c.type === 'ally' ? [f, c.f] : r.other != null ? [f, r.other] : [f],
+    r.at,
+  );
   return true;
 }
 // f throws away the card at index i of its hand (an edict stops working).
 export function discardCard(G, f, i, quiet) {
-  var F = G.factions[f], c = (F.held || [])[i];
+  const F = G.factions[f],
+    c = (F.held || [])[i];
   if (!c) return false;
   F.held.splice(i, 1);
   recalcCards(G, f);
-  if (!quiet || sortOf(c) === 'edict') log(G, 'card', fname(G, f) + ' gave up a card: ' + CARD_NAMES[c.type].toLowerCase() + '.', [f]);
+  if (!quiet || sortOf(c) === 'edict') log(G, 'card', `${fname(G, f)} gave up a card: ${CARD_NAMES[c.type].toLowerCase()}.`, [f]);
   return true;
 }
 // The player's choices, one at a time: G.offer is the choice now (the cards), G.offerWhere the battle that
@@ -330,17 +601,22 @@ export function discardCard(G, f, i, quiet) {
 export function queueOffer(G, cards, where) {
   if (!cards.length) return;
   if (G.offer) (G.offerQueue = G.offerQueue || []).push({ cards: cards, where: where });
-  else { G.offer = cards; G.offerWhere = where; }
+  else {
+    G.offer = cards;
+    G.offerWhere = where;
+  }
 }
 export function nextOffer(G) {
-  var q = G.offerQueue || [], n = q.shift();
-  G.offer = n ? n.cards : null; G.offerWhere = n ? n.where : null;
+  const q = G.offerQueue || [],
+    n = q.shift();
+  G.offer = n ? n.cards : null;
+  G.offerWhere = n ? n.where : null;
 }
 // The start: the player is offered cards to pick from; a computer court picks at once.
 export function startCards(G) {
-  G.order.forEach(function (f) {
+  G.order.forEach((f) => {
     if (!cardsOn(G, f)) return;
-    var offer = drawCards(G, f, CFG.cardOffer, true);
+    const offer = drawCards(G, f, CFG.cardOffer, true);
     if (choosesCards(G, f)) queueOffer(G, offer, null);
     else aiTakeCard(G, f, offer, null);
   });
@@ -349,18 +625,20 @@ export function startCards(G) {
 // Returns 'full' when the hand is full and nothing was dropped.
 export function pickCard(G, k, drop) {
   if (!G.offer || !G.offer[k]) return false;
-  var F = G.factions[G.player];
-  if ((F.held || []).length >= CFG.handMax && mergeTarget(G, G.player, G.offer[k]) == null && (drop == null || !F.held[drop])) return 'full';
-  var c = G.offer[k], where = G.offerWhere;
+  const F = G.factions[G.player];
+  if ((F.held || []).length >= CFG.handMax && mergeTarget(G, G.player, G.offer[k]) == null && (drop == null || !F.held[drop]))
+    return 'full';
+  const c = G.offer[k],
+    where = G.offerWhere;
   nextOffer(G);
   return takeCard(G, G.player, c, where, drop);
 }
 // The player turns the choice down for a little gold.
 export function skipOffer(G) {
   if (!G.offer) return false;
-  var F = G.factions[G.player];
+  const F = G.factions[G.player];
   F.gold += CFG.cardSkipGold;
-  log(G, 'card', fname(G, G.player) + ' turned down a card for ' + CFG.cardSkipGold + ' gold.', [G.player]);
+  log(G, 'card', `${fname(G, G.player)} turned down a card for ${CFG.cardSkipGold} gold.`, [G.player]);
   nextOffer(G);
   return true;
 }
@@ -370,93 +648,164 @@ export function cardEarned(G, f, foe, where) {
   G.cardDue.push({ f: f, foe: foe, where: where });
 }
 export function dealEarned(G) {
-  var due = G.cardDue || [];
+  const due = G.cardDue || [];
   G.cardDue = [];
-  due.forEach(function (d) {
+  due.forEach((d) => {
     if (!cardsOn(G, d.f)) return;
-    var offer = drawCards(G, d.f, CFG.cardOffer, false);
+    const offer = drawCards(G, d.f, CFG.cardOffer, false);
     if (choosesCards(G, d.f)) queueOffer(G, offer, d.where);
     else aiTakeCard(G, d.f, offer, d.where);
   });
 }
 // A card's rough worth in gold, for the computer's choice (see stages.js cardvalue).
-export const CARD_WORTH = { charter: 150, guild: 110, guard: 90, pilgrim: 160, merc: 90, tithe: 70, masons: 90, drill: 110, crusade: 75, fortify: 55, harvest: 60, plague: 35, truce: 45 };
+export const CARD_WORTH = {
+  charter: 150,
+  guild: 110,
+  guard: 90,
+  pilgrim: 160,
+  merc: 90,
+  tithe: 70,
+  masons: 90,
+  drill: 110,
+  crusade: 75,
+  fortify: 55,
+  harvest: 60,
+  plague: 35,
+  truce: 45,
+};
 export function cardWorth(G, f, c) {
-  var F = G.factions[f];
+  const F = G.factions[f];
   if (c.type === 'land') return 25 + G.provinces[c.p].wealth * 8;
-  var wu = !aiv(G, f, 'edictTurn'), wm = aiv(G, f, 'worth') || aiv(G, f, 'worthMen');
+  const wu = !aiv(G, f, 'edictTurn'),
+    wm = aiv(G, f, 'worth') || aiv(G, f, 'worthMen');
   if (c.type === 'garrison') return armyCost(F, garrisonCard(G, f, c)) * (wm ? CFG.aiMenWorth : 1);
   if (c.type === 'troops') return cardSize(G, f, c) * (wm ? CFG.aiMenWorth : 1);
   if (c.type === 'gold') return cardSize(G, f, c);
   // With the worth upgrade, gold a turn and tax relief are valued over aiEdictTurns turns.
   if (wu && c.type === 'tithe') return cardSize(G, f, c) * CFG.aiEdictTurns;
-  if (wu && c.type === 'charter') { var fr = taxFreeOf(G, f), tb = taxBase(G, f), rt = taxRate(G), n0 = size(G, f); return Math.max(20, grossIncome(G, f) * (keepShare(tb, n0, rt, fr + cardSize(G, f, c)) - keepShare(tb, n0, rt, fr)) * CFG.aiEdictTurns); }
-  if (c.type === 'boost') { var n = 0; G.provinces.forEach(function (p) { if (p.owner === f) n += p.u[c.k] || 0; }); return 20 + n * unitCost(F, c.k) * cardSize(G, f, c) * 1.5; }
+  if (wu && c.type === 'charter') {
+    const fr = taxFreeOf(G, f),
+      tb = taxBase(G, f),
+      rt = taxRate(G),
+      n0 = size(G, f);
+    return Math.max(20, grossIncome(G, f) * (keepShare(tb, n0, rt, fr + cardSize(G, f, c)) - keepShare(tb, n0, rt, fr)) * CFG.aiEdictTurns);
+  }
+  if (c.type === 'boost') {
+    let n = 0;
+    G.provinces.forEach((p) => {
+      if (p.owner === f) n += p.u[c.k] || 0;
+    });
+    return 20 + n * unitCost(F, c.k) * cardSize(G, f, c) * 1.5;
+  }
   if (c.type === 'ally') return borders(G, f, c.f) ? 45 : 30;
   if (c.type === 'truce') return truceWorth(G, f);
   if (aiv(G, f, 'cardv2')) {
     if (c.type === 'drill' || c.type === 'masons') return 20 + armyWorth(G, f) * cardSize(G, f, c) * 1.5;
-    if (c.type === 'crusade') return enemies(G, f).some(function (e) { return borders(G, f, e); }) ? 20 + armyWorth(G, f) * cardSize(G, f, c) * 0.6 : 25;
+    if (c.type === 'crusade') return enemies(G, f).some((e) => borders(G, f, e)) ? 20 + armyWorth(G, f) * cardSize(G, f, c) * 0.6 : 25;
     if (c.type === 'fortify') return aiWants(G, f, c) ? 20 + armyWorth(G, f) * cardSize(G, f, c) * 0.5 : 20;
     if (c.type === 'guard') return 60 + 15 * Math.min(size(G, f), 14) * cardLv(c);
   }
-  if (CARD_WORTH[c.type]) return CARD_WORTH[c.type] * cardLv(c) * (c.type === 'pilgrim' || c.type === 'merc' || c.type === 'tithe' ? cardScale(G, f) : 1);
+  if (CARD_WORTH[c.type])
+    return CARD_WORTH[c.type] * cardLv(c) * (c.type === 'pilgrim' || c.type === 'merc' || c.type === 'tithe' ? cardScale(G, f) : 1);
   return 0;
 }
-export function armyWorth(G, f) { var F = G.factions[f], v = 0; G.provinces.forEach(function (p) { if (p.owner === f) { var u = copyArmy(p.u); delete u.lead; v += armyCost(F, u); } }); return v; }
+export function armyWorth(G, f) {
+  let F = G.factions[f],
+    v = 0;
+  G.provinces.forEach((p) => {
+    if (p.owner === f) {
+      const u = copyArmy(p.u);
+      delete u.lead;
+      v += armyCost(F, u);
+    }
+  });
+  return v;
+}
 // A papal truce for the computer: worth little in an easy war, a great deal when the strongest foe is taking its land.
 export function truceWorth(G, f) {
-  var o = truceTarget(G, f), F = G.factions[f];
-  if (o == null) return CARD_WORTH.truce;   // at peace: kept for a war to come
-  var r = factionStrength(G, o) / (factionStrength(G, f) + 1), lost = (F.lastLoss[o] || -99) > G.turn - 6;
+  const o = truceTarget(G, f),
+    F = G.factions[f];
+  if (o == null) return CARD_WORTH.truce; // at peace: kept for a war to come
+  const r = factionStrength(G, o) / (factionStrength(G, f) + 1),
+    lost = (F.lastLoss[o] || -99) > G.turn - 6;
   return Math.round(30 + 150 * clamp(r - 0.6, 0, 1.4) + (lost ? 80 : 0));
 }
 // Whether the computer wants its truce now: its strongest foe is taking its land, or it is outmatched on two fronts.
 export function truceWanted(G, f) {
-  var o = truceTarget(G, f), F = G.factions[f];
+  const o = truceTarget(G, f),
+    F = G.factions[f];
   if (o == null) return false;
-  var r = factionStrength(G, o) / (factionStrength(G, f) + 1), lost = (F.lastLoss[o] || -99) > G.turn - 4;
-  var fronts = enemies(G, f).filter(function (e) { return borders(G, f, e); }).length;
+  const r = factionStrength(G, o) / (factionStrength(G, f) + 1),
+    lost = (F.lastLoss[o] || -99) > G.turn - 4;
+  const fronts = enemies(G, f).filter((e) => borders(G, f, e)).length;
   return (lost && (r > 0.7 || fronts >= 2)) || (r > 1.3 && fronts >= 2);
 }
 // The computer's choice from a set of cards: the most valuable it can use, played at once unless it is an edict,
 // which it keeps while it has room, or in place of a weaker edict. With nothing worth taking, the gold.
 export function aiPickCard(G, f, offer) {
-  var best = null;
-  var room = (G.factions[f].held || []).length < CFG.handMax;
-  offer.forEach(function (c) { if (sortOf(c) !== 'edict' && cannotPlay(G, f, c) && !(c.type === 'truce' && room)) return; if (!best || cardWorth(G, f, c) > cardWorth(G, f, best)) best = c; });
+  let best = null;
+  const room = (G.factions[f].held || []).length < CFG.handMax;
+  offer.forEach((c) => {
+    if (sortOf(c) !== 'edict' && cannotPlay(G, f, c) && !(c.type === 'truce' && room)) return;
+    if (!best || cardWorth(G, f, c) > cardWorth(G, f, best)) best = c;
+  });
   return best;
 }
 export function aiTakeCard(G, f, offer, where) {
-  var F = G.factions[f], left = offer.slice();
-  if (aiv(G, f, 'nocards')) { F.gold += CFG.cardSkipGold; return; }   // a test court that turns every card down
+  const F = G.factions[f],
+    left = offer.slice();
+  if (aiv(G, f, 'nocards')) {
+    F.gold += CFG.cardSkipGold;
+    return;
+  } // a test court that turns every card down
   F.held = F.held || [];
   while (left.length) {
-    var c = aiPickCard(G, f, left);
+    const c = aiPickCard(G, f, left);
     if (!c) break;
     left.splice(left.indexOf(c), 1);
     if (sortOf(c) === 'edict') {
-      var drop = null;
+      let drop = null;
       if (mergeTarget(G, f, c) == null && F.held.length >= CFG.handMax) {
-        var w = Infinity;
-        F.held.forEach(function (h, i) { var x = cardWorth(G, f, h); if (x < w) { w = x; drop = i; } });
+        let w = Infinity;
+        F.held.forEach((h, i) => {
+          const x = cardWorth(G, f, h);
+          if (x < w) {
+            w = x;
+            drop = i;
+          }
+        });
         if (w >= cardWorth(G, f, c)) continue;
-        if (sortOf(F.held[drop]) !== 'edict' && !cannotPlay(G, f, F.held[drop]) && playCard(G, f, drop)) drop = null;   // a held card is played, not thrown away
+        if (sortOf(F.held[drop]) !== 'edict' && !cannotPlay(G, f, F.held[drop]) && playCard(G, f, drop)) drop = null; // a held card is played, not thrown away
       }
       takeCard(G, f, c, where, drop);
       return;
     }
     // Tactics and timed cards: the computer plays them at once, without holding them; with the hold upgrade,
     // a card for battle waits in the hand until there is fighting.
-    if (aiv(G, f, 'hold') && HOLD_FOR_WAR[c.type] && !aiWants(G, f, c) && F.held.length < CFG.handMax) { takeCard(G, f, c, where, null); return; }
-    if (c.type === 'truce' && !truceWanted(G, f) && F.held.length < CFG.handMax) { takeCard(G, f, c, where, null); return; }
-    var h = heldCard(G, c, where), r = cardEffect(G, f, h);
+    if (aiv(G, f, 'hold') && HOLD_FOR_WAR[c.type] && !aiWants(G, f, c) && F.held.length < CFG.handMax) {
+      takeCard(G, f, c, where, null);
+      return;
+    }
+    if (c.type === 'truce' && !truceWanted(G, f) && F.held.length < CFG.handMax) {
+      takeCard(G, f, c, where, null);
+      return;
+    }
+    const h = heldCard(G, c, where),
+      r = cardEffect(G, f, h);
     if (!r) continue;
-    h.text = r.text; h.played = G.turn;
+    h.text = r.text;
+    h.played = G.turn;
     if (sortOf(c) === 'timed') h.left = cardTurns(c.type);
-    (F.hand = F.hand || []).push(h); F.cards = (F.cards || 0) + 1;
+    (F.hand = F.hand || []).push(h);
+    F.cards = (F.cards || 0) + 1;
     recalcCards(G, f);
-    log(G, 'card', (wonPrefix(G, f, where) ? wonPrefix(G, f, where) + 'they ' : fname(G, f) + ' ') + r.text + '.', c.type === 'ally' ? [f, c.f] : r.other != null ? [f, r.other] : [f], r.at != null ? r.at : where);
+    log(
+      G,
+      'card',
+      `${(wonPrefix(G, f, where) ? `${wonPrefix(G, f, where)}they ` : `${fname(G, f)} `) + r.text}.`,
+      c.type === 'ally' ? [f, c.f] : r.other != null ? [f, r.other] : [f],
+      r.at != null ? r.at : where,
+    );
     return;
   }
   F.gold += CFG.cardSkipGold;
@@ -464,24 +813,34 @@ export function aiTakeCard(G, f, offer, where) {
 // Cards the computer may hold for a war: whether it wants to play c now.
 export const HOLD_FOR_WAR = { crusade: 1, fortify: 1 };
 export function aiWants(G, f, c) {
-  if (c.type === 'crusade') return G.orders.filter(function (o) { return o.f === f && G.provinces[o.to].owner !== f && hostile(G, f, G.provinces[o.to].owner); }).length >= CFG.aiCrusadeAttacks;
+  if (c.type === 'crusade')
+    return (
+      G.orders.filter((o) => o.f === f && G.provinces[o.to].owner !== f && hostile(G, f, G.provinces[o.to].owner)).length >=
+      CFG.aiCrusadeAttacks
+    );
   if (c.type === 'truce') return truceWanted(G, f);
-  if (c.type === 'fortify') return enemies(G, f).some(function (e) { return borders(G, f, e) && factionStrength(G, e) >= CFG.aiFortifyRatio * factionStrength(G, f); });
+  if (c.type === 'fortify')
+    return enemies(G, f).some((e) => borders(G, f, e) && factionStrength(G, e) >= CFG.aiFortifyRatio * factionStrength(G, f));
   return true;
 }
 // After its orders, the computer plays the held cards it now wants.
 export function aiPlayHeld(G, f) {
-  var F = G.factions[f];
-  for (var i = (F.held || []).length - 1; i >= 0; i--) { var c = F.held[i]; if (sortOf(c) !== 'edict' && !cannotPlay(G, f, c) && aiWants(G, f, c)) playCard(G, f, i); }
+  const F = G.factions[f];
+  for (let i = (F.held || []).length - 1; i >= 0; i--) {
+    const c = F.held[i];
+    if (sortOf(c) !== 'edict' && !cannotPlay(G, f, c) && aiWants(G, f, c)) playCard(G, f, i);
+  }
 }
 // Saves from before the hand: lasting cards played then become edicts held now.
 export function migrateCards(G) {
-  G.order.forEach(function (f) {
-    var F = G.factions[f];
+  G.order.forEach((f) => {
+    const F = G.factions[f];
     if (F.held) return;
-    F.held = (F.hand || []).filter(function (h) { return CARD_SORT[h.type] === 'edict'; });
-    F.hand = (F.hand || []).filter(function (h) { return CARD_SORT[h.type] !== 'edict'; });
-    F.held.forEach(function (h) { h.id = (G.cardSeq = (G.cardSeq || 0) + 1); });
+    F.held = (F.hand || []).filter((h) => CARD_SORT[h.type] === 'edict');
+    F.hand = (F.hand || []).filter((h) => CARD_SORT[h.type] !== 'edict');
+    F.held.forEach((h) => {
+      h.id = G.cardSeq = (G.cardSeq || 0) + 1;
+    });
     recalcCards(G, f);
   });
   if (G.offer && G.offerWhere === undefined) G.offerWhere = null;
