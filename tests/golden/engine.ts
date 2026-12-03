@@ -1,8 +1,10 @@
 // The engine the golden tests check against the fixtures recorded from legacy/engine.js.
-// Phase 0: the legacy engine itself (proves the harness). Phase 1 switches this to src/engine.
+import E from '../../src/engine/index.ts';
 import { loadLegacy } from './legacy.ts';
 
+// Each test gets the same module instance, so tests must not change CFG.
+const { EDATA } = loadLegacy();
+
 export function engineUnderTest() {
-  const { EENGINE, EDATA } = loadLegacy();
-  return { E: EENGINE, EDATA };
+  return { E, EDATA };
 }
