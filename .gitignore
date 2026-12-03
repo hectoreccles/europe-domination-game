@@ -8,11 +8,8 @@
 *.log
 log.txt
 aig.txt
-game/train/counter/
-game/train/ladder/
-game/train/styleladder/
-game4/aitest/results/
+aitest/results/
 ab_*/
 
 # Your own recorded games, downloaded from the artifact (personal play data, kept local)
-game4/aitest/records/
+aitest/records/

@@ -2,29 +2,14 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "europe",
+      "name": "fortunes-of-war",
       "runtimeExecutable": "python3",
       "runtimeArgs": [
         "-m",
         "http.server",
-        "8766",
-        "--directory",
-        "game"
+        "8766"
       ],
       "port": 8766
-    },
-    {
-      "name": "europe2",
-      "runtimeExecutable": "/usr/bin/ruby",
-      "runtimeArgs": [
-        "-run",
-        "-e",
-        "httpd",
-        "/private/tmp/claude-501/-Users-nigeleccles-Library-Mobile-Documents-com-apple-CloudDocs-Europe-Domination/0b6b4e5a-7497-4f8f-8a0e-a22279da8fe8/scratchpad/serve2",
-        "-p",
-        "8767"
-      ],
-      "port": 8767
     }
   ]
 }
