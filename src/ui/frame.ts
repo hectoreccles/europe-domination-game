@@ -1,9 +1,9 @@
-// @ts-nocheck: typed as each part moves to Preact
 // Drawing the whole page: the tabs, the pane, the map and the header.
 import { type ComponentType, h, render } from 'preact';
 import { renderChart } from './chart.ts';
+import { Treasury } from './components/News.tsx';
 import { $, E, S } from './core.ts';
-import { esc, sw, year } from './format.ts';
+import { year } from './format.ts';
 import { renderMap } from './map/map.ts';
 import { renderOrders } from './map/orders.ts';
 import { renderNews } from './news.ts';
@@ -34,72 +34,44 @@ export function renderPane() {
   for (const t of TABS) $(`tab-${t}`).setAttribute('aria-selected', String(S.tab === t));
 }
 export function renderAll() {
-  var G = S.G,
-    rp = S.replay;
-  $('turnNo').textContent = rp ? rp.t0 : G.turn;
-  $('year').textContent = '· AD ' + year(rp ? rp.t0 : G.turn);
-  if (G.player && !rp) {
-    var F = G.factions[G.player],
-      net = E.income(G, G.player) - E.upkeep(G, G.player) - E.hoardLoss(F.gold);
-    $('treasury').innerHTML =
-      '<span class="coin" aria-hidden="true"></span><b>' +
-      Math.floor(F.gold) +
-      '</b> gold <span class="hint">' +
-      (net >= 0 ? '+' : '−') +
-      Math.abs(net).toFixed(0) +
-      '/turn</span> · ' +
-      sw(G.player) +
-      '<span class="tname">' +
-      esc(F.name) +
-      ' · </span>' +
-      E.size(G, G.player) +
-      '<span class="tprov"> provinces</span><span class="mobileonly">&nbsp;prov.</span>';
-  }
+  const G = S.G,
+    me = G.player,
+    rp = S.replay,
+    shown = rp ? rp.t0 : G.turn; // while the turn is played back, the header stays on the turn being shown
+  $('turnNo').textContent = String(shown);
+  $('year').textContent = `· AD ${year(shown)}`;
+  if (me && !rp) render(h(Treasury, { G, me }), $('treasury'));
   $('endTurnBtn').textContent = rp && !rp.wait ? 'Skip' : G.pending ? 'To the battle' : 'End turn';
   $('soundBtn').textContent = SFX.on() ? 'Sound on' : 'Sound off';
   $('soundBtn').setAttribute('aria-pressed', String(SFX.on()));
-  if (rp) {
-    renderMap();
-    renderPane();
-    renderOrders();
-    return;
-  } // the result waits until the turn has been played back
   renderMap();
   renderPane();
   renderOrders();
+  if (rp) return; // the result waits until the turn has been played back
   renderNews();
   renderChart();
-  if (G.player && !G.recorded && (G.winner || G.surrendered || !G.factions[G.player].alive)) {
+  const alive = !!me && G.factions[me]!.alive;
+  if (me && !G.recorded && (G.winner || G.surrendered || !alive)) {
     recordResult(G);
     writeSave('auto', gameLabel(G));
   }
-  $('surrenderBtn').disabled = !G.player || !!G.winner || !!G.surrendered || !G.factions[G.player].alive;
-  $('surrender2').disabled = $('surrenderBtn').disabled;
-  $('surrender2').hidden = !G.player;
+  const surrender = $('surrenderBtn') as HTMLButtonElement,
+    surrender2 = $('surrender2') as HTMLButtonElement;
+  surrender.disabled = !me || !!G.winner || !!G.surrendered || !alive;
+  surrender2.disabled = surrender.disabled;
+  surrender2.hidden = !me;
   if (G.surrendered && !G.winner) {
     $('banner').hidden = false;
-    $('bannerTitle').textContent = G.factions[G.player].name + ' surrendered';
+    $('bannerTitle').textContent = `${G.factions[me!]!.name} surrendered`;
     $('bannerText').textContent =
-      'Turn ' +
-      G.surrendered +
-      ' (AD ' +
-      year(G.surrendered) +
-      '), holding ' +
-      E.size(G, G.player) +
-      ' provinces. The game is in Past games.';
+      `Turn ${G.surrendered} (AD ${year(G.surrendered)}), holding ${E.size(G, me!)} provinces. The game is in Past games.`;
     stop();
   } else if (G.winner) {
     $('banner').hidden = false;
-    $('bannerTitle').textContent = G.factions[G.winner].name + ' rule Europe';
+    $('bannerTitle').textContent = `${G.factions[G.winner]!.name} rule Europe`;
     $('bannerText').textContent = G.earlyWin
-      ? 'Victory claimed in turn ' +
-        G.turn +
-        ' (AD ' +
-        year(G.turn) +
-        ') with ' +
-        E.size(G, G.winner) +
-        ' provinces. No rival could match them.'
-      : 'Total domination in turn ' + G.turn + ' (AD ' + year(G.turn) + ').';
+      ? `Victory claimed in turn ${G.turn} (AD ${year(G.turn)}) with ${E.size(G, G.winner)} provinces. No rival could match them.`
+      : `Total domination in turn ${G.turn} (AD ${year(G.turn)}).`;
     stop();
   } else $('banner').hidden = true;
 }
