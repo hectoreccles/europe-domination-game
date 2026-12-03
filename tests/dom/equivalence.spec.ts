@@ -68,7 +68,9 @@ function snapshot(): Record<string, string> {
       // Preact sets these as properties; the live state is recorded below instead.
       if (a.name === 'checked' || a.name === 'selected') continue;
       let v = a.value;
-      if (a.name === 'style') v = (el as HTMLElement).style.cssText;
+      // Pixel positions to the whole pixel: text split into several nodes is not kerned across them, which can
+      // move a measured position by a fraction of a pixel.
+      if (a.name === 'style') v = (el as HTMLElement).style.cssText.replace(/(-?\d+\.\d+)px/g, (_, n) => `${Math.round(Number(n))}px`);
       else if (a.name === 'class') v = v.split(/\s+/).filter(Boolean).sort().join(' ');
       attrs.push(`${a.name}="${v}"`);
     }

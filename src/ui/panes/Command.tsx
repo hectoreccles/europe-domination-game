@@ -12,7 +12,18 @@ import { diffName } from '../saves.ts';
 import { Proposals } from './Diplomacy.tsx';
 
 /** Orders grouped by destination, with the total of every army sent there. */
-export function OrdersSummary({ G, me, onlyTo }: { G: GameState; me: FactionId; onlyTo?: ProvIndex }) {
+export function OrdersSummary({
+  G,
+  me,
+  onlyTo,
+  firstStyle,
+}: {
+  G: GameState;
+  me: FactionId;
+  onlyTo?: ProvIndex;
+  /** A style for the first group only (the province card sets it a little apart). */
+  firstStyle?: { marginTop: string };
+}) {
   const groups: Record<string, Order[]> = {},
     keys: string[] = [];
   for (const o of E.ordersOf(G, me)) {
@@ -26,7 +37,7 @@ export function OrdersSummary({ G, me, onlyTo }: { G: GameState; me: FactionId; 
   }
   return (
     <>
-      {keys.map((key) => {
+      {keys.map((key, gi) => {
         const list = groups[key]!,
           first = list[0]!,
           march = first.march != null ? E.marchById(G, first.march) : null,
@@ -35,7 +46,7 @@ export function OrdersSummary({ G, me, onlyTo }: { G: GameState; me: FactionId; 
           mine = t.owner === me,
           pv = E.attackPreview(G, me, to);
         return (
-          <div class="ogroup">
+          <div class="ogroup" style={gi === 0 ? firstStyle : undefined}>
             <h3>
               <span>
                 {mine ? 'March to ' : 'Attack '}

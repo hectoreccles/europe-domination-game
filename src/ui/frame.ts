@@ -19,41 +19,19 @@ import { SFX } from './sound.ts';
 import { stop } from './turn.ts';
 
 export const TABS = ['command', 'provinces', 'cards', 'standings', 'chronicle', 'diplomacy'];
-// Tabs drawn by Preact components; the others are still HTML strings until they are ported.
-const PANES: Record<string, ComponentType> = {
-  standings: Standings,
-  chronicle: Chronicle,
-  provinces: Provinces,
-  diplomacy: Diplomacy,
-  command: Command,
-  cards: Cards,
-};
-let paneByPreact = false;
 export function renderPane() {
-  var G = S.G,
-    html = null,
-    C = null;
-  if (S.tab === 'command' && G.player) C = PANES.command;
-  else if (S.tab === 'provinces' && G.player) C = PANES.provinces;
-  else if (S.tab === 'chronicle') C = PANES.chronicle;
-  else if (S.tab === 'cards' && G.cards) C = PANES.cards;
-  else if (S.tab === 'diplomacy') C = PANES.diplomacy;
-  else C = PANES.standings;
-  var pane = $('pane'),
+  const G = S.G;
+  let Tab: ComponentType = Standings;
+  if (S.tab === 'command' && G.player) Tab = Command;
+  else if (S.tab === 'provinces' && G.player) Tab = Provinces;
+  else if (S.tab === 'chronicle') Tab = Chronicle;
+  else if (S.tab === 'cards' && G.cards) Tab = Cards;
+  else if (S.tab === 'diplomacy') Tab = Diplomacy;
+  const pane = $('pane'),
     st = pane.scrollTop;
-  if (C) {
-    if (!paneByPreact) pane.textContent = '';
-    paneByPreact = true;
-    render(h(C, {}), pane);
-  } else {
-    if (paneByPreact) render(null, pane);
-    paneByPreact = false;
-    pane.innerHTML = html;
-  }
+  render(h(Tab, {}), pane);
   pane.scrollTop = S.replay && S.tab === 'chronicle' ? pane.scrollHeight : st; // the newest line of the replay stays in view
-  TABS.forEach(function (t) {
-    $('tab-' + t).setAttribute('aria-selected', String(S.tab === t));
-  });
+  for (const t of TABS) $(`tab-${t}`).setAttribute('aria-selected', String(S.tab === t));
 }
 export function renderAll() {
   var G = S.G,

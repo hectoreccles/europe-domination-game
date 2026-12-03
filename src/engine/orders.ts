@@ -13,8 +13,8 @@ export function reserved(G: GameState, from: ProvIndex) {
   });
   return n;
 }
-export function reservedArmy(G: GameState, from: ProvIndex) {
-  const u = {};
+export function reservedArmy(G: GameState, from: ProvIndex): Army {
+  const u: Army = {};
   G.orders.forEach((o) => {
     if (o.from === from) addArmy(u, o.u);
   });
