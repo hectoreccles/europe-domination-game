@@ -79,7 +79,8 @@
             "useButtonType": "off",
             "noNoninteractiveTabindex": "off",
             "useAriaPropsSupportedByRole": "off",
-            "useSemanticElements": "off"
+            "useSemanticElements": "off",
+            "noAriaHiddenOnFocusable": "off"
           }
         }
       }

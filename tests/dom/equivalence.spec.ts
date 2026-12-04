@@ -381,3 +381,22 @@ test('chart', async ({ browser }) => {
   await same(L, A, 'after leaving the standings');
   await both((p) => p.close());
 });
+
+// The tip that follows the pointer over the map, province by province.
+test('map hover', async ({ browser }) => {
+  const [L, A] = await Promise.all([boot(browser, LEGACY, 'spanish'), boot(browser, APP, 'spanish')]);
+  const both = (f: (p: Page) => Promise<unknown>) => Promise.all([f(L), f(A)]);
+  for (const i of [0, 7, 19, 33, 48, 60]) {
+    const box = await A.locator(`#map .prov[data-i="${i}"]`).boundingBox();
+    if (!box) continue;
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    if (!(await A.evaluate(([x, y, i]) => document.elementFromPoint(x, y)?.getAttribute('data-i') === String(i), [x, y, i] as const)))
+      continue; // the middle of its box is another province, or under the card
+    await both((p) => p.mouse.move(x, y));
+    await same(L, A, `hovering province ${i}`);
+    expect(await A.locator('#tip').isHidden()).toBe(false);
+  }
+  await both((p) => p.mouse.move(2, 2));
+  await same(L, A, 'after leaving the map');
+  await both((p) => p.close());
+});

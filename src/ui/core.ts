@@ -8,12 +8,10 @@ export const E = EENGINE,
   R = E.REBELS;
 export const $ = (id: string) => document.getElementById(id)!;
 
-/** A province's look while the turn is played back: as it stood before its battle, then after. */
+/** How the provinces look while the turn is played back: each as it stood before its battle, then after. */
 export interface ReplayView {
-  owner: FactionId;
-  men: number;
-  u: Army;
-  level: number;
+  owner: FactionId[];
+  men: number[];
 }
 /** One arrow on the map during the playback. */
 export interface ReplayRoad {
@@ -37,7 +35,7 @@ export interface ReplayItem {
 export interface Replay {
   items: ReplayItem[];
   i: number;
-  view: Record<ProvIndex, ReplayView>;
+  view: ReplayView;
   armies: Record<string, { from: { p: ProvIndex; men: number }[]; gone: boolean }>;
   road: ReplayRoad[];
   arrows: ReplayRoad[];

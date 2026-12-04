@@ -3,7 +3,7 @@
 import { $, E, S } from './core.ts';
 import { paint } from './format.ts';
 import { renderAll, renderPane } from './frame.ts';
-import { provEls, renderMap } from './map/map.ts';
+import { flash, renderMap } from './map/map.ts';
 import { renderOrders } from './map/orders.ts';
 import { otherCard } from './panes/Chronicle.tsx';
 import { SFX } from './sound.ts';
@@ -248,12 +248,7 @@ export function settleReplay(rp, r, quiet) {
             return o.f === r.after.owner;
           })
         : [];
-    if (r.type === 'capture' && !quiet) {
-      var el = provEls[r.where];
-      el.classList.remove('flash');
-      void el.getBBox();
-      el.classList.add('flash');
-    }
+    if (r.type === 'capture' && !quiet) flash(r.where);
   }
   if (!quiet) drawReplay();
 }
