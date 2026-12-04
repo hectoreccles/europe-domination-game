@@ -110,6 +110,8 @@ function snapshot(): Record<string, string> {
       // Pixel positions to the whole pixel: text split into several nodes is not kerned across them, which can
       // move a measured position by a fraction of a pixel. Percentages to two places: Chrome keeps the last digit
       // of one parsed from a style attribute differently from one set through element.style, as Preact does.
+      // An empty style is no style: Preact leaves style="" behind when it takes a style away.
+      if (a.name === 'style' && !(el as HTMLElement).style.cssText) continue;
       if (a.name === 'style')
         v = (el as HTMLElement).style.cssText
           .replace(/(-?\d+\.\d+)px/g, (_, n) => `${Math.round(Number(n))}px`)
@@ -351,3 +353,31 @@ for (const [who, seed] of [
     await both((p) => p.close());
   });
 }
+
+// The chart reads a turn under the pointer, and picks out the court under the pointer in the standings. The monkey
+// never hovers (the pointer jumps to what it clicks), so hover here on purpose, after a few turns.
+test('chart', async ({ browser }) => {
+  const store = { 'edf-replay': '0' };
+  const [L, A] = await Promise.all([boot(browser, LEGACY, 'french', store), boot(browser, APP, 'french', store)]);
+  const both = (f: (p: Page) => Promise<unknown>) => Promise.all([f(L), f(A)]);
+  await both((p) => p.click('[data-act=card] >> nth=0')); // the start card
+  for (let i = 0; i < 8; i++) {
+    await both((p) => p.click('#endTurnBtn'));
+    await both((p) => p.clock.runFor(1500));
+  }
+  await same(L, A, 'after eight turns');
+  await both((p) => p.locator('#chart').scrollIntoViewIfNeeded()); // it sits below the fold
+  const box = (await A.locator('#chart').boundingBox())!;
+  for (const fx of [0.1, 0.45, 0.8, 0.99]) {
+    await both((p) => p.mouse.move(box.x + box.width * fx, box.y + box.height / 2));
+    await same(L, A, `hovering the chart at ${fx}`);
+  }
+  await both((p) => p.mouse.move(2, 2));
+  await same(L, A, 'after leaving the chart');
+  await both((p) => p.click('#tab-standings'));
+  await both((p) => p.hover('#pane tr[data-f] >> nth=2'));
+  await same(L, A, 'hovering a court in the standings');
+  await both((p) => p.mouse.move(2, 2));
+  await same(L, A, 'after leaving the standings');
+  await both((p) => p.close());
+});

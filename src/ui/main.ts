@@ -7,7 +7,7 @@ import '@fontsource/alegreya-sans/500.css';
 import '@fontsource/alegreya-sans/700.css';
 import '../styles/game.css';
 import { onPane, onPaneInput } from './actions.ts';
-import { onChartMove, renderChart } from './chart.ts';
+import { onChartLeave, onChartMove, renderChart } from './chart.ts';
 import { $, D, S } from './core.ts';
 import { esc } from './format.ts';
 import { renderAll, renderPane, TABS } from './frame.ts';
@@ -219,11 +219,7 @@ export function init() {
   });
   $('chart').addEventListener('pointermove', onChartMove);
   $('chart').addEventListener('pointerdown', onChartMove);
-  $('chart').addEventListener('mouseleave', function () {
-    $('ctip').hidden = true;
-    var c = $('cross');
-    if (c) c.setAttribute('visibility', 'hidden');
-  });
+  $('chart').addEventListener('mouseleave', onChartLeave);
   // A window that changes shape keeps the whole map in view if that is what was showing.
   window.addEventListener('resize', function () {
     if (S.G) {
