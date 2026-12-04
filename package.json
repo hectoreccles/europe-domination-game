@@ -17,7 +17,9 @@
     "test:golden": "GOLDEN=full vitest run tests/golden",
     "test:visual:baseline": "TARGET=legacy playwright test tests/visual --update-snapshots",
     "build-geo": "tsx tools/build-geo.ts",
-    "test:dom": "vite build && playwright test tests/dom"
+    "test:dom": "vite build && playwright test tests/dom",
+    "ab": "tsx tools/ab.ts",
+    "stages": "tsx tools/stages.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",
