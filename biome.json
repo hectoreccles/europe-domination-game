@@ -7,8 +7,6 @@
       "tools/**",
       "*.config.ts",
       "!tests/**/fixtures",
-      "!tests/visual/baseline",
-      "!tools/migrate",
       "!src/data/geometry.json"
     ]
   },

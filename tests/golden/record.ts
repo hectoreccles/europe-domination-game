@@ -1,7 +1,7 @@
-// Records the golden fixtures from the frozen legacy engine (legacy/engine.js).
+// Records the golden fixtures from the engine in src/. (They were first recorded from the original
+// single-file engine, and the port reproduced them exactly.)
 //   npm run golden:record                 every scenario, in parallel
 //   npm run golden:record -- ai-nocards   just the named scenarios
-//   npm run golden:record:src             from the engine in src/ instead: after a deliberate change to the rules or the AI
 // Each fixture holds one hash per turn; player scenarios also keep their full save at SAVE_AT,
 // so later versions of the game can prove they still load saves made by this one.
 // Only re-record when a change to the game's behaviour is deliberate.
@@ -11,14 +11,12 @@ import { availableParallelism } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { engineUnderTest } from './engine.ts';
-import { loadLegacy } from './legacy.ts';
 import { CONTINUE_TURNS, hash, play, playOn, SAVE_AT, SCENARIOS } from './scenarios.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const FIXTURES = join(HERE, 'fixtures');
 const self = fileURLToPath(import.meta.url);
-/** The engine to record from: the frozen legacy copy, or (GOLDEN_FROM=src) the one in src/. */
-const source = () => (process.env.GOLDEN_FROM === 'src' ? { EENGINE: engineUnderTest().E, EDATA: engineUnderTest().EDATA } : loadLegacy());
+const source = () => ({ EENGINE: engineUnderTest().E, EDATA: engineUnderTest().EDATA });
 
 function recordOne(name: string): void {
   const sc = SCENARIOS.find((s) => s.name === name);

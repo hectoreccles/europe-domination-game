@@ -57,18 +57,20 @@ The engine is deterministic: the same seed and the same calls always give the sa
 
 ## Tests
 
-- **Golden master** (`tests/golden/`). Sixteen scenarios (computer-only games at every difficulty and style, games with cards, events or leaders turned off, and a scripted player for each main court) are played from fixed seeds. The serialized state is hashed after every turn and compared with fixtures recorded from the original engine (`legacy/engine.js`). The player scenarios also prove that a mid-game save still loads. `npm test` checks the opening turns; `npm run test:golden` checks whole games.
-- **Data** (`tests/data/`). The typed data and the generated geometry match the originals.
-- **DOM equivalence** (`tests/dom/`). Playwright runs `legacy/index.html` and the built app side by side with the same seed, clicks through both, and compares their DOM.
-- **Visual** (`tests/visual/`). Screenshots compared with a baseline taken from the original page. The baseline is from macOS, so these only pass there.
+- **Golden master** (`tests/golden/`). Sixteen scenarios are played from fixed seeds: computer-only games at every difficulty and style, games with cards, events or leaders turned off, and a scripted player for each main court. The serialized state is hashed after every turn and compared with the recorded fixtures, so any change to how the game plays makes it fail. The player scenarios also prove that a mid-game save still loads. `npm test` checks the opening turns; `npm run test:golden` checks whole games.
+- **Geometry** (`tests/data/`). `npm run build-geo` still reproduces `src/data/geometry.json` byte for byte.
+
+The fixtures were first recorded from the original single-file game, and the TypeScript port reproduced every one of them. The port was also compared with the original page DOM for DOM and screenshot for screenshot. Those comparison tests were removed once they had passed; they are in git history.
 
 ## Changing behaviour on purpose
 
-Until now every change kept the game exactly as it was, and the tests above prove that. When you change the rules or the AI deliberately, they will fail, and that is expected:
+When you change the rules or the AI deliberately, the golden master fails. That is expected:
 
-1. Make the change.
-2. `npm run golden:record:src` re-records the golden fixtures from `src/` (not from `legacy/`), then commit the new fixtures with the change.
-3. The DOM and visual tests compare against the original page, so they stop being useful once the game looks or plays differently. At that point delete them together with `legacy/` (the data test reads `legacy/` too), or keep `legacy/` only for as long as you still want to compare against it.
+1. Make the change and check the game plays as you meant it to.
+2. Run `npm run golden:record` to re-record the fixtures from the new engine.
+3. Commit the new fixtures together with the change, so the diff shows that the game's behaviour changed on purpose.
+
+A refactor that should not change the game must pass without re-recording.
 
 ### Adding a fortune card
 

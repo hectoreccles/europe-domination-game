@@ -55,7 +55,7 @@ export const SCENARIOS: Scenario[] = (() => {
 
 export const hash = (s: string): string => createHash('sha256').update(s).digest('hex').slice(0, 16);
 
-// biome-ignore lint/suspicious/noExplicitAny: works against both the legacy and the typed engine
+// biome-ignore lint/suspicious/noExplicitAny: the scripted player calls the engine loosely, as the original did
 type Engine = any;
 // biome-ignore lint/suspicious/noExplicitAny: game state
 type Game = any;

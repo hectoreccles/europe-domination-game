@@ -8,14 +8,12 @@
 *.log
 log.txt
 aig.txt
-aitest/results/
+old-ai/aitest/results/
 ab_*/
 
 # Your own recorded games, downloaded from the artifact (personal play data, kept local)
-aitest/records/
+old-ai/aitest/records/
 
 # Node / build
 node_modules/
 dist/
-test-results/
-playwright-report/

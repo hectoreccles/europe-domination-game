@@ -1,5 +1,5 @@
-// Shared body of the golden.N.test.ts shards. Every scenario must reproduce the legacy engine's
-// state hash on every turn. `npm test` checks the first FAST_TURNS turns; `npm run test:golden`
+// Shared body of the golden.N.test.ts shards. Every scenario must reproduce the recorded state
+// hash on every turn, so any change to how the game plays shows up here. `npm test` checks the first FAST_TURNS turns; `npm run test:golden`
 // (GOLDEN=full) checks whole games.
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -27,7 +27,7 @@ export function goldenShard(shard: number, of: number): void {
         reload?: { loaded: string; turns: string[] };
       };
 
-      it(`${sc.name} plays turn for turn like the legacy engine`, () => {
+      it(`${sc.name} plays turn for turn as recorded`, () => {
         const { E, EDATA } = engineUnderTest();
         const turns = FULL ? sc.turns : FAST_TURNS;
         const got = play(E, EDATA, sc, turns);
@@ -40,7 +40,7 @@ export function goldenShard(shard: number, of: number): void {
       const savePath = join(FIXTURES, `${sc.name}.save.json`);
       const reload = fixture.reload;
       if (reload && existsSync(savePath)) {
-        it(`${sc.name}: a save from turn ${SAVE_AT} loads and plays on like the legacy engine`, () => {
+        it(`${sc.name}: a save from turn ${SAVE_AT} loads and plays on as recorded`, () => {
           const { E } = engineUnderTest();
           const G = E.deserialize(readFileSync(savePath, 'utf8'));
           expect(hash(E.serialize(G)), 'state once loaded').toBe(reload.loaded);
