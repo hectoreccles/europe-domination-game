@@ -4,7 +4,7 @@ A turn-based grand strategy game of medieval Europe that runs in the browser. Yo
 
 ## Play
 
-**Play it in your browser: https://hectoreccles.github.io/europe-domination/**
+**Play it in your browser: https://hectoreccles.github.io/europe-domination-game/**
 
 To run it locally:
 
