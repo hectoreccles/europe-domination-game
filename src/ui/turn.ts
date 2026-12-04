@@ -64,7 +64,7 @@ export function resetUi(who) {
   $('tab-provinces').hidden = !who;
   $('tab-cards').hidden = !S.G.cards;
   S.tab = who ? 'command' : 'standings';
-  $('pops').innerHTML = '';
+  $('pops').replaceChildren();
   if (S.G.pending) {
     S.before = E.size(S.G, who);
     S.t0 = S.G.turn;

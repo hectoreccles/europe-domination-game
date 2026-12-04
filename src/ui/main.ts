@@ -6,10 +6,12 @@ import '@fontsource/alegreya-sans/400-italic.css';
 import '@fontsource/alegreya-sans/500.css';
 import '@fontsource/alegreya-sans/700.css';
 import '../styles/game.css';
+
+import { h, render } from 'preact';
 import { onPane, onPaneInput } from './actions.ts';
 import { onChartLeave, onChartMove, renderChart } from './chart.ts';
-import { $, D, S } from './core.ts';
-import { esc } from './format.ts';
+import { FactionOptions } from './components/FactionOptions.tsx';
+import { $, S } from './core.ts';
 import { renderAll, renderPane, TABS } from './frame.ts';
 import { buildMap } from './map/map.ts';
 import { renderOrders } from './map/orders.ts';
@@ -17,7 +19,7 @@ import { fullW, glideTo, homeView, PZ, setView, zoomCentre } from './map/zoom.ts
 import { openPast, PAST_KEY, showPast } from './past.ts';
 import { holdStop, onMoveDown, onRecruitClick, onRecruitDown } from './recruit.ts';
 import { finishReplay } from './replay.ts';
-import { byDifficulty, openRules, RATE_NAME } from './rules.ts';
+import { openRules, } from './rules.ts';
 import { DIFF_NAME, OLD_ID, resumeAuto, saveOnLeave } from './saves.ts';
 import { SFX } from './sound.ts';
 import { initTips } from './tips.ts';
@@ -26,14 +28,7 @@ import { endTurn, foldMenuOnPhone, newGame, setMenu, start, stop, tick } from '.
 export function init() {
   initTips();
   var sel = $('who');
-  sel.innerHTML =
-    '<option value="">Nobody – watch the computer</option>' +
-    byDifficulty(D.factions)
-      .map(function (f) {
-        var r = (D.ratings || {})[f[0]];
-        return '<option value="' + f[0] + '">' + esc(f[1]) + (r ? ' · ' + RATE_NAME[r[0]] : '') + '</option>';
-      })
-      .join('');
+  render(h(FactionOptions, {}), sel);
   try {
     var d0 = localStorage.getItem('edf-level') || OLD_ID[localStorage.getItem('edf-diff')],
       s0 = localStorage.getItem('edf-style');

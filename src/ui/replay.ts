@@ -1,7 +1,9 @@
 // @ts-nocheck: typed as each part moves to Preact
 // The turn played back battle by battle on the map.
+
+import { h, render } from 'preact';
+import { Painted } from './components/common.tsx';
 import { $, E, S } from './core.ts';
-import { paint } from './format.ts';
 import { renderAll, renderPane } from './frame.ts';
 import { flash, renderMap } from './map/map.ts';
 import { renderOrders } from './map/orders.ts';
@@ -133,7 +135,7 @@ export function startReplay(items, speed) {
       road.push({ k: k, f: a.f, from: x.p, to: a.to, men: x.men, atk: true, faint: true, color: G.factions[a.f].color });
     });
   });
-  $('pops').innerHTML = '';
+  $('pops').replaceChildren();
   S.logSeen = G.log.length;
   var rp = (S.replay = {
     items: items,
@@ -259,10 +261,10 @@ export function drawReplay() {
   renderMap();
   renderPane();
   if (it) {
-    el.innerHTML = paint(itemText(it));
+    render(h(Painted, { text: itemText(it) }), el);
     el.hidden = false;
   } else if (rp.i < 0) {
-    el.textContent = OPENING;
+    render(OPENING, el);
     el.hidden = false;
   }
 }
