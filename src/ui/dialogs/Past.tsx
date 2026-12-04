@@ -1,26 +1,6 @@
 // The Past games dialog: totals by level, and one row per finished game, newest first.
 import { pastGames } from '../past.ts';
 
-interface PastGame {
-  at: number;
-  mode: string;
-  name: string;
-  color: string;
-  result: 'win' | 'loss' | 'surrender';
-  how: string;
-  turns: number;
-  peak: number;
-  peakShare: number;
-  final: number;
-  captured: number;
-  lost: number;
-  won: number;
-  lostB: number;
-  wars: number;
-  betrayals: number;
-  hegTurns: number;
-}
-
 // Hardest first, and within a level Feudal, then the other play styles.
 const LEVELS = ['Absurd', 'Outrageous', 'Extremely Hard', 'Very Hard', 'Hard', 'Medium', 'Easy'],
   STY = ['', 'Cunning', 'Vigilant', 'Varied'];
@@ -45,7 +25,7 @@ const COLUMNS: [string, string?][] = [
 ];
 
 export function PastGames() {
-  const list = pastGames() as PastGame[];
+  const list = pastGames();
   if (!list.length)
     return (
       <p>

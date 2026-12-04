@@ -1,5 +1,5 @@
-// @ts-nocheck: typed as each part moves to Preact
 // Driving the game: watching the computer, new games and ending turns.
+import type { Difficulty, FactionId, GameStyle } from '../engine/types.ts';
 import { $, D, E, S } from './core.ts';
 import { showEvents } from './events.ts';
 import { renderAll } from './frame.ts';
@@ -10,11 +10,13 @@ import { finishReplay, replayItems, replaySpeed, startReplay, stepReplay } from 
 import { gameLabel, writeSave } from './saves.ts';
 import { SFX } from './sound.ts';
 
+const speed = () => +($('speed') as HTMLInputElement).value;
+
 export function tick() {
-  var G = S.G,
-    n = +$('speed').value >= 200 ? 5 : 1,
+  const G = S.G,
+    n = speed() >= 200 ? 5 : 1,
     t0 = G.turn;
-  for (var i = 0; i < n && !G.winner; i++) E.endTurn(G);
+  for (let i = 0; i < n && !G.winner; i++) E.endTurn(G);
   renderAll();
   popWars(G, t0);
 }
@@ -22,7 +24,7 @@ export function start() {
   stop();
   S.running = true;
   $('playBtn').textContent = 'Pause';
-  S.timer = setInterval(tick, Math.max(16, 1000 / +$('speed').value));
+  S.timer = setInterval(tick, Math.max(16, 1000 / speed()));
 }
 export function stop() {
   S.running = false;
@@ -31,21 +33,21 @@ export function stop() {
   S.timer = null;
 }
 
-export function setMenu(open) {
-  var b = document.querySelector('.bar'),
+export function setMenu(open: boolean) {
+  const b = document.querySelector('.bar')!,
     m = $('menuBtn');
   b.classList.toggle('menu-open', open);
   m.setAttribute('aria-expanded', String(open));
   m.textContent = open ? 'Close' : 'Menu';
   // The menu never reaches past the bottom of the screen: it scrolls inside itself instead.
-  if (open) $('tools').style.maxHeight = Math.max(120, window.innerHeight - Math.max(0, b.getBoundingClientRect().bottom) - 16) + 'px';
+  if (open) $('tools').style.maxHeight = `${Math.max(120, window.innerHeight - Math.max(0, b.getBoundingClientRect().bottom) - 16)}px`;
 }
 export function foldMenuOnPhone() {
   if (window.innerWidth <= 760) setMenu(false);
 }
-export function resetUi(who) {
+export function resetUi(who: FactionId | '') {
   setMenu(!who && window.innerWidth > 760); // on a phone the menu stays folded until asked
-  if (S.replay) clearTimeout(S.replay.timer);
+  if (S.replay) clearTimeout(S.replay.timer!);
   S.replay = null;
   S.lastTurn = null;
   S.logMark = null;
@@ -66,22 +68,23 @@ export function resetUi(who) {
   S.tab = who ? 'command' : 'standings';
   $('pops').replaceChildren();
   if (S.G.pending) {
-    S.before = E.size(S.G, who);
+    S.before = E.size(S.G, who as FactionId);
     S.t0 = S.G.turn;
     S.retreatTo = null;
   } // a game saved mid-battle picks up at the battle card
   // Saved by Version 33 or earlier at a battle whose attackers had all fallen: the turn carries on past it.
+  let B0: ReturnType<typeof E.pendingBattle> | undefined, n0: number;
   for (
-    var B0, n0 = 0;
+    n0 = 0;
     S.G.pending &&
     n0 < 50 &&
     (B0 = E.pendingBattle(S.G)) &&
     !B0.attackers.some(function (a) {
-      return a.men > 0 && S.G.factions[a.f].alive;
+      return a.men > 0 && S.G.factions[a.f]!.alive;
     });
     n0++
   )
-    E.decide(S.G, B0.where, null);
+    E.decide(S.G, B0!.where, null);
   if (S.G.pending && !E.pendingBattle(S.G)) E.endTurn(S.G); // nothing left to answer: finish the turn
   if (who) focusOn(who);
   else setView(0, 0, fullW());
@@ -90,26 +93,26 @@ export function resetUi(who) {
 }
 export function newGame() {
   stop();
-  var who = $('who').value || null;
-  var diff = $('diff').value,
-    style = $('style').value;
+  const who = ($('who') as HTMLSelectElement).value || null;
+  const diff = ($('diff') as HTMLSelectElement).value as Difficulty,
+    style = ($('style') as HTMLSelectElement).value as GameStyle;
   try {
     localStorage.setItem('edf-level', diff);
     localStorage.setItem('edf-style', style);
-  } catch (e) {}
+  } catch (_e) {}
   S.G = E.newGame(D, { player: who, difficulty: diff, style: style, manual: !!who, cards: true, cardsAll: true });
-  resetUi(who);
+  resetUi(who || '');
   if (!who) start();
 }
 
 export function endTurn() {
-  var G = S.G,
+  const G = S.G,
     me = G.player;
   if (S.replay) {
     finishReplay();
     return;
   } // the button reads Skip while the turn is played back
-  if (!me || G.winner || G.surrendered || !G.factions[me].alive) return;
+  if (!me || G.winner || G.surrendered || !G.factions[me]!.alive) return;
   if (G.pending || G.offer) {
     renderOrders();
     return;
@@ -129,14 +132,14 @@ export function endTurn() {
 // Plays back what has happened so far. Either the turn is complete, or it waits at a province of yours
 // that is attacked and has a way out: the playback then stops at that battle for your answer.
 export function playTurn() {
-  var G = S.G,
+  const G = S.G,
     rp = S.replay,
     speed = replaySpeed();
   if (!G.pending) writeSave('auto', gameLabel(G));
-  var items = (rp || speed > 0) && G.mid ? replayItems(G, S.t0) : [];
+  const items = (rp || speed > 0) && G.mid ? replayItems(G, S.t0!) : [];
   if (rp) {
     // The playback carries on from your battle with whatever it has not shown yet.
-    var seen = rp.items.map(function (it) {
+    const seen = rp.items.map(function (it) {
       return it.r || it.l;
     });
     items.forEach(function (it) {
@@ -154,22 +157,23 @@ export function playTurn() {
   else turnDone(false);
 }
 // Show the battles and sound the result. The war notices over the map are only for a turn that was not played back.
-export function turnDone(replayed) {
-  var G = S.G,
-    me = G.player,
-    before = S.before,
-    t0 = S.t0;
+export function turnDone(replayed: boolean) {
+  const G = S.G,
+    me = G.player!, // only a player's turn is played through here
+    before = S.before!,
+    t0 = S.t0!;
   S.report = G.reports.filter(function (r) {
     return r.who.indexOf(me) >= 0;
   });
-  var i0 = S.logMark && S.logMark !== 'start' ? G.log.indexOf(S.logMark) + 1 : 0;
+  const mark = S.logMark,
+    i0 = mark && mark !== 'start' ? G.log.indexOf(mark) + 1 : 0;
   S.cards = G.log.slice(Math.max(0, i0)).filter(function (l) {
     return l.type === 'card' && l.turn === t0 && l.who[0] === me;
   });
   if (!S.report.length) S.report = null;
   if (S.report) S.sel = null;
-  if (S.sel != null && G.provinces[S.sel].owner !== me) S.sel = null;
-  var after = E.size(G, me);
+  if (S.sel != null && G.provinces[S.sel]!.owner !== me) S.sel = null;
+  const after = E.size(G, me);
   SFX.turn();
   if (after > before) SFX.victory();
   else if (
@@ -180,7 +184,7 @@ export function turnDone(replayed) {
       }))
   )
     SFX.defeat();
-  if (!G.victoryDeclined && G.factions[me].alive && E.dominance(G, me).met) {
+  if (!G.victoryDeclined && G.factions[me]!.alive && E.dominance(G, me).met) {
     S.dialog = 'victory';
     SFX.victory();
   }

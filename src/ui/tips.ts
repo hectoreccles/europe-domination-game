@@ -1,19 +1,19 @@
-// @ts-nocheck: typed as each part moves to Preact
 // Explanations on hover or tap.
 import { $ } from './core.ts';
 
-export const QT = { at: null, touch: false };
-export function tipShow(t) {
-  var el = $('qtip'),
-    host = t.closest('dialog') || document.body;
+/** The explanation showing (the element it explains), and whether the last pointer was a touch. */
+export const QT: { at: Element | null; touch: boolean } = { at: null, touch: false };
+export function tipShow(t: Element) {
+  const el = $('qtip'),
+    host: Element = t.closest('dialog') || document.body;
   if (el.parentNode !== host) host.appendChild(el);
   el.textContent = t.getAttribute('data-tip');
   el.hidden = false;
   QT.at = t;
-  var r = t.getBoundingClientRect(),
+  const r = t.getBoundingClientRect(),
     w = el.offsetWidth,
     h = el.offsetHeight;
-  var x = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2)),
+  let x = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2)),
     y = r.bottom + 8;
   if (y + h > window.innerHeight - 8) y = Math.max(8, r.top - h - 8);
   el.style.left = x + 'px';
@@ -33,7 +33,7 @@ export function initTips() {
   );
   document.addEventListener('pointerover', function (e) {
     if (e.pointerType !== 'mouse') return;
-    var t = e.target.closest && e.target.closest('[data-tip]');
+    const t = (e.target as Element).closest && (e.target as Element).closest('[data-tip]');
     if (t) {
       if (t !== QT.at) tipShow(t);
     } else if (QT.at) tipHide();
@@ -42,7 +42,7 @@ export function initTips() {
   document.addEventListener(
     'click',
     function (e) {
-      var t = e.target.closest && e.target.closest('[data-tip]');
+      const t = (e.target as Element).closest && (e.target as Element).closest('[data-tip]');
       if (t && (QT.touch || t.classList.contains('qm') || !t.closest('button'))) {
         e.preventDefault();
         e.stopPropagation();
@@ -55,7 +55,8 @@ export function initTips() {
     true,
   );
   document.addEventListener('focusin', function (e) {
-    if (e.target.getAttribute && e.target.getAttribute('data-tip')) tipShow(e.target);
+    const t = e.target as Element;
+    if (t.getAttribute && t.getAttribute('data-tip')) tipShow(t);
   });
   document.addEventListener('focusout', function (e) {
     if (e.target === QT.at) tipHide();

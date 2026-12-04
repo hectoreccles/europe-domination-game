@@ -1,27 +1,24 @@
-// @ts-nocheck: typed as each part moves to Preact
 // Small synthesised sound effects; nothing is downloaded.
-
-// Small synthesised effects; nothing is downloaded.
 export const SFX = (function () {
-  var ctx = null,
+  let ctx: AudioContext | null = null,
     on = true;
   try {
     on = localStorage.getItem('edf-sound') !== 'off';
-  } catch (e) {}
+  } catch (_e) {}
   function ac() {
     if (!on) return null;
     if (!ctx) {
-      var C = window.AudioContext || window.webkitAudioContext;
+      const C = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!C) return null;
       ctx = new C();
     }
     if (ctx.state === 'suspended') ctx.resume();
     return ctx;
   }
-  function tone(freq, at, dur, type, vol, slide) {
-    var c = ac();
+  function tone(freq: number, at: number, dur: number, type?: OscillatorType, vol?: number, slide?: number) {
+    const c = ac();
     if (!c) return;
-    var t = c.currentTime + at,
+    const t = c.currentTime + at,
       o = c.createOscillator(),
       g = c.createGain();
     o.type = type || 'sine';
@@ -35,15 +32,15 @@ export const SFX = (function () {
     o.start(t);
     o.stop(t + dur + 0.05);
   }
-  function thump(at, freq, vol) {
-    var c = ac();
+  function thump(at: number, freq?: number, vol?: number) {
+    const c = ac();
     if (!c) return;
-    var t = c.currentTime + at,
+    const t = c.currentTime + at,
       len = Math.floor(c.sampleRate * 0.25),
       buf = c.createBuffer(1, len, c.sampleRate),
       d = buf.getChannelData(0);
-    for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
-    var src = c.createBufferSource(),
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+    const src = c.createBufferSource(),
       f = c.createBiquadFilter(),
       g = c.createGain();
     src.buffer = buf;
@@ -60,11 +57,11 @@ export const SFX = (function () {
     on: function () {
       return on;
     },
-    toggle: function () {
+    toggle: function (this: { tick(): void }) {
       on = !on;
       try {
         localStorage.setItem('edf-sound', on ? 'on' : 'off');
-      } catch (e) {}
+      } catch (_e) {}
       if (on) this.tick();
     },
     tick: function () {

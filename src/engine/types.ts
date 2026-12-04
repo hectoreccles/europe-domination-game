@@ -375,6 +375,14 @@ export interface GameState {
   _bal?: { turn: number } & Record<FactionId, FactionId | null>;
   /** Set by the page: the turn each court last refused the player's offer of peace (one answer a turn). */
   peaceAsked?: Record<FactionId, number>;
+  /** Won by claiming an early victory rather than by conquering everything. */
+  earlyWin?: boolean;
+  /** Set by the page: the turn the player surrendered. */
+  surrendered?: number;
+  /** Set by the page: the player chose to play on past an early victory. */
+  victoryDeclined?: boolean;
+  /** Set by the page: the game is in Past games. */
+  recorded?: boolean;
   [k: string]: unknown;
 }
 

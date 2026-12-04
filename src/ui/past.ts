@@ -1,6 +1,6 @@
-// @ts-nocheck: typed as each part moves to Preact
 // Past games: one record per finished game, kept in this browser (edf-past).
 import { h, render } from 'preact';
+import type { GameState } from '../engine/types.ts';
 import { $, E } from './core.ts';
 import { PastGames } from './dialogs/Past.tsx';
 import { modeName, renamed } from './saves.ts';
@@ -8,23 +8,45 @@ import { SFX } from './sound.ts';
 
 // One record per finished game the player was in, newest first, kept in this browser.
 export const PAST_KEY = 'edf-past';
-export function pastGames() {
+/** One finished game, as Past games lists it. */
+export interface PastGame {
+  lv?: number;
+  faction?: string;
+  at: number;
+  mode: string;
+  name: string;
+  color: string;
+  result: 'win' | 'loss' | 'surrender';
+  how: string;
+  turns: number;
+  peak: number;
+  peakShare: number;
+  final: number;
+  captured: number;
+  lost: number;
+  won: number;
+  lostB: number;
+  wars: number;
+  betrayals: number;
+  hegTurns: number;
+}
+export function pastGames(): PastGame[] {
   try {
-    return JSON.parse(localStorage.getItem(PAST_KEY) || '[]').map(function (r) {
+    return JSON.parse(localStorage.getItem(PAST_KEY) || '[]').map(function (r: PastGame) {
       r = renamed(r, 'mode');
       if (r.mode === 'Cunning') r.mode = 'Hard · Cunning';
       return r;
     });
-  } catch (e) {
+  } catch (_e) {
     return [];
   }
 }
-export function recordResult(G) {
-  var me = G.player,
-    F = G.factions[me];
+export function recordResult(G: GameState) {
+  const me = G.player!,
+    F = G.factions[me]!;
   G.recorded = true;
-  var result = G.winner === me ? 'win' : G.surrendered ? 'surrender' : 'loss';
-  var how =
+  const result: PastGame['result'] = G.winner === me ? 'win' : G.surrendered ? 'surrender' : 'loss';
+  const how =
     G.winner === me
       ? G.earlyWin
         ? 'Early victory'
@@ -33,12 +55,12 @@ export function recordResult(G) {
         ? ''
         : !F.alive
           ? 'Destroyed'
-          : G.factions[G.winner].name + ' won';
-  var peak = 0;
+          : G.factions[G.winner!]!.name + ' won';
+  let peak = 0;
   G.history.forEach(function (h) {
     peak = Math.max(peak, h.sizes[me] || 0);
   });
-  var r = {
+  const r: PastGame = {
     at: Date.now(),
     mode: modeName(G),
     lv: 2,
@@ -64,14 +86,14 @@ export function recordResult(G) {
     hegTurns: F.hegTurns || 0,
   };
   try {
-    var list = pastGames();
+    const list = pastGames();
     list.unshift(r);
     localStorage.setItem(PAST_KEY, JSON.stringify(list.slice(0, 200)));
-  } catch (e) {}
+  } catch (_e) {}
 }
 export function openPast() {
   showPast();
-  var d = $('past');
+  const d = $('past') as HTMLDialogElement;
   if (d.showModal) d.showModal();
   else d.setAttribute('open', '');
   SFX.tick();

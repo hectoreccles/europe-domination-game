@@ -1,4 +1,3 @@
-// @ts-nocheck: typed as each part moves to Preact
 // Fortune cards: the Cards tab, the card picker and the cards won this turn.
 import type { Card, FactionId, GameState } from '../engine/types.ts';
 import { E, S } from './core.ts';
@@ -29,8 +28,8 @@ export const CARD_ICONS: Record<string, string> = {
 };
 export const SORT_NAME: Record<string, string> = { tactic: 'Tactic', timed: 'Timed', edict: 'Edict' };
 // What each sort of card does with its place in the hand, in a few words.
-export function sortHint(c) {
-  var s = E.sortOf(c);
+export function sortHint(c: Card) {
+  const s = E.sortOf(c);
   if (s === 'edict') return 'Works while you hold it, and keeps its place in your hand.';
   if (s === 'timed')
     return 'Play it when you choose. It then works for ' + E.cardTurns(c.type) + ' turns and frees its place in your hand.';
@@ -38,23 +37,23 @@ export function sortHint(c) {
 }
 export const RARITY_NAME: Record<string, string> = { common: 'Common', uncommon: 'Uncommon', rare: 'Rare', legendary: 'Legendary' };
 // Gold a turn from pilgrim roads still open.
-export function pilgrimGold(G, f) {
-  var n = 0;
-  (G.factions[f].hand || []).forEach(function (c) {
+export function pilgrimGold(G: GameState, f: FactionId) {
+  let n = 0;
+  (G.factions[f]!.hand || []).forEach(function (c) {
     if (c.type === 'pilgrim' && c.left > 0) n += E.cardSize(G, f, c);
   });
   return n;
 }
 // What a card f holds does, or did.
-export function heldText(G, f, c) {
-  var C = E.CFG,
+export function heldText(G: GameState, f: FactionId, c: Card) {
+  const C = E.CFG,
     U = c.k ? E.UNITS[c.k] : null,
     on = E.cardActive(G, f, c),
     z = E.cardSize(G, f, c),
     pc = Math.round(z * 100) + '%';
-  if (c.type === 'boost') return U.name + ' fight ' + pc + ' harder';
+  if (c.type === 'boost') return U!.name + ' fight ' + pc + ' harder';
   if (c.type === 'charter') return 'Another ' + z + ' of land free of tax: the first ' + E.taxFreeOf(G, f) + ' is free now';
-  if (c.type === 'guild') return U.name + ' cost ' + pc + ' less to raise';
+  if (c.type === 'guild') return U!.name + ' cost ' + pc + ' less to raise';
   if (c.type === 'guard') return 'Gets the leader away from ' + pc + ' of the defeats he would fall in';
   if (!c.played && !(E.sortOf(c) === 'edict') && c.type !== 'land') return E.cardText(G, f, c);
   if (c.type === 'pilgrim')
@@ -89,13 +88,13 @@ export function heldText(G, f, c) {
   return '';
 }
 // Whether the player may play cards now: in their own orders, with nothing else waiting.
-export function canPlayCards(G, me) {
-  var F = me && G.factions[me];
+export function canPlayCards(G: GameState, me: FactionId | null) {
+  const F = me && G.factions[me];
   return !!(F && F.alive && !G.winner && !G.surrendered && !G.pending && !G.offer && !(S.replay && !S.replay.wait));
 }
 // Every card at work for f: edicts held, timed cards still running, alliances that hold.
 export function atWork(G: GameState, f: FactionId): Card[] {
-  var F = G.factions[f];
+  const F = G.factions[f]!;
   return (F.held || [])
     .filter(function (c) {
       return E.sortOf(c) === 'edict';
@@ -106,8 +105,8 @@ export function atWork(G: GameState, f: FactionId): Card[] {
       }),
     );
 }
-export function offerLand(G) {
-  var c = (G.offer || []).filter(function (x) {
+export function offerLand(G: GameState) {
+  const c = (G.offer || []).filter(function (x) {
     return x.type === 'land';
   })[0];
   return c ? c.p : null;
