@@ -13,6 +13,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "golden:record": "tsx tests/golden/record.ts",
+    "golden:record:src": "GOLDEN_FROM=src tsx tests/golden/record.ts",
     "test:visual": "vite build && playwright test tests/visual",
     "test:golden": "GOLDEN=full vitest run tests/golden",
     "test:visual:baseline": "TARGET=legacy playwright test tests/visual --update-snapshots",
