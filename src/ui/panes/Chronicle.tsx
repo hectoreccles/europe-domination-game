@@ -110,7 +110,7 @@ export function ReplayList({ items, upto, live }: { items: ReplayItem[]; upto: n
   const G = S.G,
     me = G.player,
     rows = [];
-  let grp: string | undefined;
+  let grp: string | null | undefined;
   for (let k = 0; k <= upto; k++) {
     const it = items[k]!,
       who = it.r ? it.r.who : it.l!.who,

@@ -189,7 +189,7 @@ function arrowList(G: GameState): ArrowSpec[] {
     else list.push({ from: S.moveFrom, to: S.moveTo, men: S.moveMen, draft: true });
   }
   const rp = S.replay;
-  if (rp) list = (rp.road.filter((o) => !rp.armies[o.k]!.gone) as ArrowSpec[]).concat(rp.arrows);
+  if (rp) list = (rp.road.filter((o) => !rp.armies[o.k!]!.gone) as ArrowSpec[]).concat(rp.arrows);
   else if (G.pending && me) {
     const B = E.pendingBattle(G);
     if (B)

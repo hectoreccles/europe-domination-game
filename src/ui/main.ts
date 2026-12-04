@@ -1,4 +1,3 @@
-// @ts-nocheck: typed as each part moves to Preact
 // Starts the page: fills the menus, builds the map, wires every control, and picks up a live game or starts one.
 import '@fontsource/im-fell-english-sc';
 import '@fontsource/alegreya-sans/400.css';
@@ -25,20 +24,25 @@ import { SFX } from './sound.ts';
 import { initTips } from './tips.ts';
 import { endTurn, foldMenuOnPhone, newGame, setMenu, start, stop, tick } from './turn.ts';
 
+/** The element an event happened on. */
+const at = (e: Event) => e.target as Element;
+const dialog = (id: string) => $<HTMLDialogElement>(id);
+const bar = () => document.querySelector('.bar')!;
+
 export function init() {
   initTips();
   var sel = $('who');
   render(h(FactionOptions, {}), sel);
   try {
-    var d0 = localStorage.getItem('edf-level') || OLD_ID[localStorage.getItem('edf-diff')],
+    var d0 = localStorage.getItem('edf-level') || OLD_ID[localStorage.getItem('edf-diff')!],
       s0 = localStorage.getItem('edf-style');
     if (d0 === 'cunning') {
       d0 = 'hard';
       s0 = s0 || 'cunning';
     } // Cunning was a level of its own in versions 46 to 48
-    if (DIFF_NAME[d0]) $('diff').value = d0;
-    if (s0 === 'feudal' || s0 === 'cunning' || s0 === 'vigilant' || s0 === 'varied') $('style').value = s0;
-  } catch (e) {}
+    if (d0 && DIFF_NAME[d0]) $<HTMLSelectElement>('diff').value = d0;
+    if (s0 === 'feudal' || s0 === 'cunning' || s0 === 'vigilant' || s0 === 'varied') $<HTMLSelectElement>('style').value = s0;
+  } catch (_e) {}
   buildMap();
   $('playBtn').onclick = function () {
     S.running ? stop() : start();
@@ -53,12 +57,12 @@ export function init() {
   try {
     var r0 = localStorage.getItem('edf-replay');
     if (r0 === '500') r0 = '1000';
-    if (r0 === '1000' || r0 === '200' || r0 === '0') $('replaySel').value = r0;
-  } catch (e) {}
+    if (r0 === '1000' || r0 === '200' || r0 === '0') $<HTMLSelectElement>('replaySel').value = r0;
+  } catch (_e) {}
   $('replaySel').onchange = function () {
     try {
-      localStorage.setItem('edf-replay', $('replaySel').value);
-    } catch (e) {}
+      localStorage.setItem('edf-replay', $<HTMLSelectElement>('replaySel').value);
+    } catch (_e) {}
   };
   $('newBtn').onclick = newGame;
   $('bannerBtn').onclick = function () {
@@ -71,50 +75,51 @@ export function init() {
     openRules();
   };
   $('menuBtn').onclick = function () {
-    setMenu(!document.querySelector('.bar').classList.contains('menu-open'));
+    setMenu(!bar().classList.contains('menu-open'));
   };
   document.addEventListener('click', function (e) {
-    if (!e.target.closest('.bar') && document.querySelector('.bar').classList.contains('menu-open') && !e.target.closest('dialog'))
-      setMenu(false);
+    if (!at(e).closest('.bar') && bar().classList.contains('menu-open') && !at(e).closest('dialog')) setMenu(false);
   });
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && document.querySelector('.bar').classList.contains('menu-open')) setMenu(false);
+    if (e.key === 'Escape' && bar().classList.contains('menu-open')) setMenu(false);
   });
   $('pastBtn').onclick = function () {
     foldMenuOnPhone();
     openPast();
   };
   $('pastClose').onclick = function () {
-    $('past').close();
+    dialog('past').close();
   };
   $('past').addEventListener('click', function (e) {
-    if (e.target === $('past')) $('past').close();
-    if (e.target.getAttribute && e.target.getAttribute('data-act') === 'clearpast' && confirm('Delete the record of every past game?')) {
+    if (e.target === $('past')) dialog('past').close();
+    if (at(e).getAttribute && at(e).getAttribute('data-act') === 'clearpast' && confirm('Delete the record of every past game?')) {
       try {
         localStorage.removeItem(PAST_KEY);
-      } catch (x) {}
+      } catch (_x) {}
       showPast();
     }
   });
-  $('surrender2').onclick = function () {
-    $('menuBtn').click();
-    $('surrenderBtn').onclick();
-  };
-  $('surrenderBtn').onclick = function () {
+  // Surrender asks first, in the map card; the second button sits outside the menu.
+  const askSurrender = function () {
     finishReplay();
     S.dialog = 'surrender';
     S.sel = null;
     SFX.tick();
     renderOrders();
   };
+  $('surrender2').onclick = function () {
+    $('menuBtn').click();
+    askSurrender();
+  };
+  $('surrenderBtn').onclick = askSurrender;
   $('rulesClose').onclick = function () {
-    $('rules').close();
+    dialog('rules').close();
   };
   $('cardwinClose').onclick = function () {
-    $('cardwin').close();
+    dialog('cardwin').close();
   };
   $('rules').addEventListener('click', function (e) {
-    if (e.target === $('rules')) $('rules').close();
+    if (e.target === $('rules')) dialog('rules').close();
   });
   $('saveBtn').onclick = function () {
     finishReplay();
@@ -143,13 +148,13 @@ export function init() {
   $('orders').addEventListener('change', onPaneInput);
   $('orders').addEventListener('pointerdown', onMoveDown);
   $('orders').addEventListener('pointerout', function (e) {
-    if (e.target.closest && e.target.closest('button[data-hold]')) holdStop();
+    if (at(e).closest && at(e).closest('button[data-hold]')) holdStop();
   });
   $('recClose').onclick = function () {
-    $('recruit').close();
+    dialog('recruit').close();
   };
   $('recruit').addEventListener('click', function (e) {
-    if (e.target === $('recruit')) $('recruit').close();
+    if (e.target === $('recruit')) dialog('recruit').close();
     else onRecruitClick(e);
   });
   $('recruit').addEventListener('pointerdown', onRecruitDown);
@@ -158,13 +163,13 @@ export function init() {
   });
   $('recruit').addEventListener('pointerleave', holdStop);
   $('recruit').addEventListener('pointerout', function (e) {
-    if (e.target.closest && e.target.closest('button[data-hold]')) holdStop();
+    if (at(e).closest && at(e).closest('button[data-hold]')) holdStop();
   });
   $('recruit').addEventListener('close', holdStop);
   // Keys for the map: + and − zoom, 0 shows the whole map, H your realm, the arrows pan.
   document.addEventListener('keydown', function (e) {
     if (e.ctrlKey || e.metaKey || e.altKey || !S.G) return;
-    var t = e.target,
+    var t = at(e),
       tag = t && t.tagName;
     if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || document.querySelector('dialog[open]')) return;
     var v = PZ.v,
@@ -199,7 +204,7 @@ export function init() {
     renderAll();
   });
   $('pane').addEventListener('mouseover', function (e) {
-    var r = e.target.closest('tr[data-f]');
+    var r = at(e).closest('tr[data-f]');
     var f = r ? r.getAttribute('data-f') : null;
     if (f !== S.hoverF) {
       S.hoverF = f;

@@ -1,9 +1,12 @@
-// @ts-nocheck: typed as each part moves to Preact
 // The turn played back battle by battle on the map.
-
 import { h, render } from 'preact';
+import type { FactionId, GameState, LogEntry, ProvIndex, Report, ReportArmy } from '../engine/types.ts';
 import { Painted } from './components/common.tsx';
-import { $, E, S } from './core.ts';
+import { $, E, type Replay, type ReplayItem, type ReplayRoad, S } from './core.ts';
+
+/** A battle as the playback shows it: a report with its armies. */
+type Battle = Report & { armies: ReportArmy[] };
+
 import { renderAll, renderPane } from './frame.ts';
 import { flash, renderMap } from './map/map.ts';
 import { renderOrders } from './map/orders.ts';
@@ -17,29 +20,30 @@ import { turnDone } from './turn.ts';
 // battles in the same order and stops at a province of yours whose garrison may fall back; the playback
 // stops there too (rp.wait) and shows the battle card, then carries on with your answer.
 export function replaySpeed() {
-  return +$('replaySel').value || 0;
+  return +$<HTMLSelectElement>('replaySel').value || 0;
 }
 export const OPENING = 'Every army sets out at the same moment. Each turns bold when its battle comes up.';
-export function itemText(it) {
-  return it.r ? it.r.text : it.l.text;
+export function itemText(it: ReplayItem) {
+  return it.r ? it.r.text : it.l!.text;
 }
-export function replayItems(G, t0) {
+export function replayItems(G: GameState, t0: number): ReplayItem[] {
   var log = G.log,
     i0 = 0,
-    pre = {},
-    loose = [],
-    post = [],
-    out = [],
-    chain = null;
-  if (S.logMark !== 'start') {
-    i0 = S.logMark ? log.indexOf(S.logMark) + 1 : 0;
+    pre: Record<FactionId, LogEntry[]> = {},
+    loose: LogEntry[] = [],
+    post: LogEntry[] = [],
+    out: ReplayItem[] = [],
+    chain: { a: FactionId; b: FactionId } | null = null;
+  const mark = S.logMark;
+  if (mark !== 'start') {
+    i0 = mark ? log.indexOf(mark) + 1 : 0;
     if (!i0) {
       i0 = log.length;
-      while (i0 > 0 && log[i0 - 1].turn >= t0) i0--;
+      while (i0 > 0 && log[i0 - 1]!.turn >= t0) i0--;
     } // no marker, as in a game loaded at a battle: go by the turn number
   }
   for (var i = i0; i < log.length; i++) {
-    var l = log[i];
+    var l = log[i]!;
     if (otherCard(G, l)) continue;
     if (l.type === 'tech' || l.type === 'clash' || l.type === 'capture' || l.type === 'repulse') continue; // battles come from the reports
     if (l.type === 'fall' || l.type === 'victory' || l.type === 'card' || l.turn > t0) {
@@ -52,21 +56,21 @@ export function replayItems(G, t0) {
       (l.type === 'coalition' || (l.type === 'war' && l.text.indexOf('honoured their alliance') >= 0)
         ? l.who[1] === chain.a
         : l.type === 'diplo' && l.who[1] === chain.b);
-    var f = joins ? chain.a : l.who[0];
-    if (!joins) chain = l.type === 'war' || l.type === 'betrayal' ? { a: l.who[0], b: l.who[1] } : null;
+    var f = joins ? chain!.a : l.who[0];
+    if (!joins) chain = l.type === 'war' || l.type === 'betrayal' ? { a: l.who[0]!, b: l.who[1]! } : null;
     if (f != null && G.factions[f]) (pre[f] = pre[f] || []).push(l);
     else loose.push(l);
   }
   // While the turn waits at a battle of yours the list ends there. The battle stands in as its last
   // entry, so that a meeting in the field on the way to it is shown before you answer.
   var B = G.pending ? E.pendingBattle(G) : null;
-  var reps = B ? G.reports.concat([{ type: 'wait', where: B.where, armies: B.attackers }]) : G.reports,
-    used = [],
-    rank = {};
+  var reps = (B ? G.reports.concat([{ type: 'wait', where: B.where, armies: B.attackers } as unknown as Report]) : G.reports) as Battle[],
+    used: number[] = [],
+    rank: Record<FactionId, number> = {};
   G.order.forEach(function (x, k) {
     rank[x] = k;
   });
-  function leader(r) {
+  function leader(r: Battle) {
     var fs =
       r.type === 'clash'
         ? r.who
@@ -74,7 +78,7 @@ export function replayItems(G, t0) {
             return a.f;
           });
     return fs.slice().sort(function (a, b) {
-      return rank[a] - rank[b];
+      return rank[a]! - rank[b]!;
     })[0];
   }
   G.order.forEach(function (x) {
@@ -106,38 +110,38 @@ export function replayItems(G, t0) {
       out.push({ f: x, r: r });
     });
   });
-  for (var w = 0; w < out.length; w++) if (out[w].r && out[w].r.type === 'wait') return out.slice(0, w);
+  for (var w = 0; w < out.length; w++) if (out[w]!.r && out[w]!.r!.type === 'wait') return out.slice(0, w);
   loose.concat(post).forEach(function (l) {
     out.push({ f: null, l: l });
   });
   return out;
 }
-export function startReplay(items, speed) {
+export function startReplay(items: ReplayItem[], speed: number) {
   var G = S.G,
-    V = { men: G.mid.men.slice(), owner: G.mid.owner.slice() },
-    armies = {},
-    road = [];
+    V = { men: G.mid!.men.slice(), owner: G.mid!.owner.slice() },
+    armies: Replay['armies'] = {},
+    road: ReplayRoad[] = [];
   // Every army set out at the same moment: the replay opens with all of them on the road, as faint arrows,
   // those whose battles are still to come too. Each turns bold when its battle comes up.
-  var all = [];
+  var all: ReportArmy[] = [];
   G.reports.forEach(function (r) {
-    all = all.concat(r.armies);
+    all = all.concat(r.armies!);
   });
   if (G.pending)
     (G.pending.todo || G.pending.targets).forEach(function (i) {
-      all = all.concat(G.pending.armies[i]);
+      all = all.concat(G.pending!.armies[i] as unknown as ReportArmy[]);
     });
   all.forEach(function (a) {
     var k = a.f + '>' + a.to;
     if (armies[k]) return;
     armies[k] = { from: a.from, gone: false };
     a.from.forEach(function (x) {
-      road.push({ k: k, f: a.f, from: x.p, to: a.to, men: x.men, atk: true, faint: true, color: G.factions[a.f].color });
+      road.push({ k: k, f: a.f, from: x.p, to: a.to, men: x.men, atk: true, faint: true, color: G.factions[a.f]!.color });
     });
   });
   $('pops').replaceChildren();
   S.logSeen = G.log.length;
-  var rp = (S.replay = {
+  var rp: Replay = (S.replay = {
     items: items,
     i: -1,
     view: V,
@@ -146,7 +150,7 @@ export function startReplay(items, speed) {
     arrows: [],
     ring: null,
     timer: null,
-    t0: S.t0,
+    t0: S.t0!,
     speed: speed,
     wait: false,
     settled: true,
@@ -163,12 +167,12 @@ export function startReplay(items, speed) {
     if (S.replay === rp) stepReplay();
   }, speed * 0.9);
 }
-export function leave(rp, k) {
+export function leave(rp: Replay, k: string) {
   var a = rp.armies[k];
   if (a) a.gone = true; // its faint arrow gives way to the battle's
 }
 // The armies of a battle set out: arrows on the map, and the province as it stood when they arrived.
-export function marchReplay(rp, r) {
+export function marchReplay(rp: Replay, r: Battle) {
   var G = S.G,
     V = rp.view;
   r.armies.forEach(function (a) {
@@ -180,13 +184,13 @@ export function marchReplay(rp, r) {
         to: a.to,
         men: a.from.length === 1 && a.arrived != null ? a.arrived : x.men,
         atk: true,
-        color: G.factions[a.f].color,
+        color: G.factions[a.f]!.color,
       });
     });
   });
   if (r.type !== 'clash') {
-    V.owner[r.where] = r.before.owner;
-    V.men[r.where] = r.before.men;
+    V.owner[r.where] = r.before!.owner;
+    V.men[r.where] = r.before!.men;
     rp.ring = r.where;
   }
   rp.settled = false;
@@ -194,7 +198,7 @@ export function marchReplay(rp, r) {
 // The next entry: the armies march, and a little later the battle is decided. At the end of what has
 // happened so far the replay is over, or it waits for your answer.
 export function stepReplay() {
-  var rp = S.replay,
+  const rp = S.replay,
     G = S.G;
   if (!rp) return;
   if (++rp.i >= rp.items.length) {
@@ -202,7 +206,7 @@ export function stepReplay() {
     else finishReplay();
     return;
   }
-  var r = rp.items[rp.i].r;
+  var r = rp.items[rp.i]!.r as Battle | undefined;
   rp.arrows = [];
   rp.ring = null;
   if (r) {
@@ -226,7 +230,7 @@ export function stepReplay() {
   drawReplay();
 }
 // The battle is over: the province shows its new owner and garrison, and only the winner’s arrow is left.
-export function settleReplay(rp, r, quiet) {
+export function settleReplay(rp: Replay, r: Battle, quiet?: boolean) {
   var V = rp.view;
   rp.settled = true;
   if (r.type === 'clash') {
@@ -238,16 +242,17 @@ export function settleReplay(rp, r, quiet) {
     })[0];
     if (w && w.from.length === 1 && rp.arrows[0]) rp.arrows[0].men = w.left;
   } else {
-    V.owner[r.where] = r.after.owner;
-    V.men[r.where] = r.after.men;
-    if (r.fled && r.fled.left > 0) V.men[r.fled.to] += r.fled.left;
+    const fled = r.fled as { to: ProvIndex; left: number } | undefined;
+    V.owner[r.where] = r.after!.owner;
+    V.men[r.where] = r.after!.men;
+    if (fled && fled.left > 0) V.men[fled.to]! += fled.left;
     r.armies.forEach(function (a) {
-      if (a.back && V.owner[a.back.p] === a.f) V.men[a.back.p] += a.back.men;
+      if (a.back && V.owner[a.back.p] === a.f) V.men[a.back.p]! += a.back.men;
     });
     rp.arrows =
       r.type === 'capture'
         ? rp.arrows.filter(function (o) {
-            return o.f === r.after.owner;
+            return o.f === r.after!.owner;
           })
         : [];
     if (r.type === 'capture' && !quiet) flash(r.where);
@@ -255,7 +260,7 @@ export function settleReplay(rp, r, quiet) {
   if (!quiet) drawReplay();
 }
 export function drawReplay() {
-  var rp = S.replay,
+  var rp = S.replay!,
     it = rp.items[rp.i],
     el = $('rpline');
   renderMap();
@@ -270,9 +275,9 @@ export function drawReplay() {
 }
 // The turn has reached a province of yours that may fall back: the attackers are on the road, the
 // battle card is up, and the playback waits for the answer.
-export function waitReplay(rp) {
+export function waitReplay(rp: Replay) {
   var G = S.G,
-    B = E.pendingBattle(G),
+    B = E.pendingBattle(G)!,
     V = rp.view;
   rp.i = rp.items.length - 1;
   rp.wait = true;
@@ -288,12 +293,12 @@ export function waitReplay(rp) {
         to: B.where,
         men: a.sources.length === 1 ? a.men : x.men,
         atk: true,
-        color: G.factions[a.f].color,
+        color: G.factions[a.f]!.color,
       });
     });
   });
-  V.owner[B.where] = G.provinces[B.where].owner;
-  V.men[B.where] = G.provinces[B.where].men;
+  V.owner[B.where] = G.provinces[B.where]!.owner;
+  V.men[B.where] = G.provinces[B.where]!.men;
   S.retreatTo = null;
   $('rpline').hidden = true;
   SFX.order();
@@ -310,11 +315,11 @@ export function finishReplay() {
       renderOrders();
       return;
     }
-    clearTimeout(rp.timer);
+    clearTimeout(rp.timer!);
     var cur = rp.items[rp.i];
-    if (cur && cur.r && !rp.settled) settleReplay(rp, cur.r, true);
+    if (cur && cur.r && !rp.settled) settleReplay(rp, cur.r as Battle, true);
     while (++rp.i < rp.items.length) {
-      var r = rp.items[rp.i].r;
+      var r = rp.items[rp.i]!.r as Battle | undefined;
       if (r) {
         rp.arrows = [];
         marchReplay(rp, r);
@@ -324,7 +329,7 @@ export function finishReplay() {
     waitReplay(rp);
     return;
   }
-  clearTimeout(rp.timer);
+  clearTimeout(rp.timer!);
   S.replay = null;
   S.lastTurn = { turn: rp.t0, items: rp.items };
   S.chron = 'turn';

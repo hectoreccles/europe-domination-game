@@ -1,5 +1,6 @@
-// @ts-nocheck: typed as each part moves to Preact
 // Clicks and changes in the side pane and the card on the map.
+
+import type { FactionId, ProvIndex } from '../engine/types.ts';
 import { canPlayCards } from './cards.ts';
 import { E, S } from './core.ts';
 import { menText, oddsPct, turnsText } from './format.ts';
@@ -13,14 +14,15 @@ import { deleteSave, gameLabel, loadSave, writeSave } from './saves.ts';
 import { SFX } from './sound.ts';
 import { playTurn } from './turn.ts';
 
-export function onPane(e) {
-  var b = e.target.closest('button'),
+/** A click in the side pane or the card on the map, by its button's data-act. */
+export function onPane(e: Event) {
+  var b = (e.target as Element).closest('button'),
     G = S.G,
-    me = G.player;
+    me = G.player!; // the buttons that act for the player exist only in a player's game
   if (!b) return;
   if (!G.offer && !(S.replay && !S.replay.wait) && moveClick(b)) return;
   var act = b.getAttribute('data-act'),
-    f = b.getAttribute('data-f');
+    f = b.getAttribute('data-f') as FactionId;
   if (!act) return;
   if (S.replay && !S.replay.wait) {
     if (act === 'skip') finishReplay();
@@ -31,11 +33,11 @@ export function onPane(e) {
     return;
   } // the choice of cards comes first, but victory can always be claimed
   if (act === 'card' || act === 'drop') {
-    var k = act === 'card' ? +b.getAttribute('data-k') : S.pickK,
+    var k = (act === 'card' ? +b.getAttribute('data-k')! : S.pickK) as number,
       c = G.offer && G.offer[k],
       mi = c ? E.mergeTarget(G, me, c) : null,
-      mh = mi != null ? G.factions[me].held[mi] : null;
-    var r = c ? E.pickCard(G, k, act === 'drop' ? +b.getAttribute('data-i') : null) : false;
+      mh = mi != null ? G.factions[me]!.held![mi] : null;
+    var r = c ? E.pickCard(G, k, act === 'drop' ? +b.getAttribute('data-i')! : null) : false;
     if (r === 'full') {
       S.pickK = k;
       SFX.tick();
@@ -44,13 +46,13 @@ export function onPane(e) {
     }
     S.pickK = null;
     if (r && mh) {
-      S.msg = E.CARD_NAMES[c.type] + ' merged into yours: now level ' + E.cardLv(mh) + '.';
+      S.msg = E.CARD_NAMES[c!.type] + ' merged into yours: now level ' + E.cardLv(mh) + '.';
       SFX.coin();
     } else if (r) {
       S.msg =
         'Card taken: ' +
-        E.CARD_NAMES[c.type] +
-        (E.sortOf(c) === 'edict' ? ', at work while you hold it.' : '. Play it from the Cards tab when you choose.');
+        E.CARD_NAMES[c!.type] +
+        (E.sortOf(c!) === 'edict' ? ', at work while you hold it.' : '. Play it from the Cards tab when you choose.');
       SFX.coin();
     }
     writeSave('auto', gameLabel(G));
@@ -59,12 +61,12 @@ export function onPane(e) {
   }
   if (act === 'roomplay') {
     // a full hand: play a card now to make room, then take the new one
-    var rk = S.pickK,
+    var rk = S.pickK as number,
       rc = G.offer && G.offer[rk],
-      ri = +b.getAttribute('data-i'),
-      pc = (G.factions[me].held || [])[ri];
+      ri = +b.getAttribute('data-i')!,
+      pc = (G.factions[me]!.held || [])[ri];
     if (rc && pc && E.playCard(G, me, ri)) {
-      var did = G.log[G.log.length - 1].text;
+      var did = G.log[G.log.length - 1]!.text;
       S.pickK = null;
       E.pickCard(G, rk, null);
       S.msg = did + ' Card taken: ' + E.CARD_NAMES[rc.type] + '.';
@@ -81,8 +83,8 @@ export function onPane(e) {
     return;
   }
   if (act === 'pope') {
-    if (E.chooseSide(G, b.getAttribute('data-side'))) {
-      S.msg = 'You back the pope in ' + E.POPES[b.getAttribute('data-side')] + '.';
+    if (E.chooseSide(G, b.getAttribute('data-side')!)) {
+      S.msg = 'You back the pope in ' + E.POPES[b.getAttribute('data-side')!] + '.';
       SFX.tick();
       writeSave('auto', gameLabel(G));
     }
@@ -100,8 +102,8 @@ export function onPane(e) {
     return;
   }
   if (act === 'playcard' || act === 'discard' || act === 'nodiscard') {
-    var hi = +b.getAttribute('data-i'),
-      hc = (G.factions[me].held || [])[hi];
+    var hi = +b.getAttribute('data-i')!,
+      hc = (G.factions[me]!.held || [])[hi];
     if (act === 'nodiscard' || !hc || !canPlayCards(G, me)) {
       S.discardI = null;
       renderAll();
@@ -120,7 +122,7 @@ export function onPane(e) {
     } else {
       S.discardI = null;
       if (E.playCard(G, me, hi)) {
-        S.msg = G.log[G.log.length - 1].text;
+        S.msg = G.log[G.log.length - 1]!.text;
         SFX.coin();
         if (hc.type === 'land') S.sel = hc.p;
       }
@@ -148,17 +150,17 @@ export function onPane(e) {
     }
   } else if (act === 'tech') {
     if (E.upgradeTech(G, me)) {
-      S.msg = 'New recruits will now be quality ' + G.factions[me].tech + '.';
+      S.msg = 'New recruits will now be quality ' + G.factions[me]!.tech + '.';
       SFX.tech();
     }
   } else if (act === 'improve' || act === 'dev') {
-    var pi = act === 'dev' ? +b.getAttribute('data-i') : S.sel;
+    var pi = (act === 'dev' ? +b.getAttribute('data-i')! : S.sel) as ProvIndex;
     if (E.improve(G, me, pi)) {
-      S.msg = G.provinces[pi].name + ' developed to level ' + G.provinces[pi].level + '.';
+      S.msg = G.provinces[pi]!.name + ' developed to level ' + G.provinces[pi]!.level + '.';
       SFX.build();
     }
   } else if (act === 'selp') {
-    S.sel = +b.getAttribute('data-i');
+    S.sel = +b.getAttribute('data-i')!;
     S.moveFrom = S.moveTo = null;
     SFX.tick();
     showProv(S.sel);
@@ -166,14 +168,14 @@ export function onPane(e) {
     S.moveFrom = S.sel;
     S.moveTo = null;
     SFX.select();
-    keepInView(S.moveFrom);
+    keepInView(S.moveFrom!);
   } else if (act === 'from') {
-    S.moveFrom = +b.getAttribute('data-p');
+    S.moveFrom = +b.getAttribute('data-p')!;
     S.moveTo = S.sel;
     moveAll(G);
     SFX.select();
   } else if (act === 'recruitdlg') {
-    openRecruit(S.sel);
+    openRecruit(S.sel!);
     return;
   } else if (act === 'back') {
     if (S.moveTo != null) S.moveTo = null;
@@ -183,24 +185,24 @@ export function onPane(e) {
     }
     SFX.cancel();
   } else if (act === 'give') {
-    var to = S.moveTo,
-      from = S.moveFrom,
-      o = E.addMarch(G, me, from, to, S.moveU);
+    var dest = S.moveTo!,
+      from = S.moveFrom!,
+      o = E.addMarch(G, me, from, dest, S.moveU!);
     if (o) {
-      var t = G.provinces[to],
-        pv = E.attackPreview(G, me, to);
+      var t = G.provinces[dest]!,
+        pv = E.attackPreview(G, me, dest);
       S.msg =
         o.march != null
           ? o.men +
             ' men set out from ' +
-            G.provinces[from].name +
+            G.provinces[from]!.name +
             ' for ' +
             t.name +
             ', ' +
-            turnsText(E.marchById(G, o.march).left) +
+            turnsText(E.marchById(G, o.march)!.left) +
             ' away.'
           : t.owner === me
-            ? S.moveMen + ' men will march from ' + G.provinces[from].name + ' to ' + t.name + '.'
+            ? S.moveMen + ' men will march from ' + G.provinces[from]!.name + ' to ' + t.name + '.'
             : 'Order given. ' +
               pv.men +
               ' men in total will attack ' +
@@ -212,14 +214,14 @@ export function onPane(e) {
               ').';
       var rest = E.orderable(G, from);
       if (rest > 0)
-        S.msg += ' ' + (rest === 1 ? '1 man' : rest + ' men') + ' still in ' + G.provinces[from].name + ' can be given another order.';
+        S.msg += ' ' + (rest === 1 ? '1 man' : rest + ' men') + ' still in ' + G.provinces[from]!.name + ' can be given another order.';
       SFX.order();
     }
-    S.sel = to;
+    S.sel = dest;
     S.moveFrom = S.moveTo = null;
   } else if (act === 'unorder') {
-    var fr = +b.getAttribute('data-from'),
-      tt = +b.getAttribute('data-to'),
+    var fr = +b.getAttribute('data-from')!,
+      tt = +b.getAttribute('data-to')!,
       mid = b.getAttribute('data-march');
     E.ordersOf(G, me)
       .filter(function (x) {
@@ -258,13 +260,13 @@ export function onPane(e) {
     S.msg = writeSave('s' + Date.now(), gameLabel(G)) ? 'Game saved.' : 'Couldn’t save: this browser’s storage is full or blocked.';
     SFX.coin();
   } else if (act === 'load') {
-    if (loadSave(b.getAttribute('data-id'))) {
+    if (loadSave(b.getAttribute('data-id')!)) {
       SFX.turn();
       S.msg = 'Loaded ' + gameLabel(S.G) + '.';
     } else S.msg = 'That save couldn’t be loaded.';
     return renderAll();
   } else if (act === 'delsave') {
-    deleteSave(b.getAttribute('data-id'));
+    deleteSave(b.getAttribute('data-id')!);
     SFX.cancel();
   } else if (act === 'ally') {
     if (E.acceptsAlliance(G, f, me)) {
@@ -295,28 +297,30 @@ export function onPane(e) {
     S.msg = 'Alliance with ' + G.factions[f].name + ' dissolved.';
     SFX.cancel();
   } else if (act === 'accept' || act === 'decline') {
-    var p = G.proposals.splice(+b.getAttribute('data-i'), 1)[0];
+    var p = G.proposals.splice(+b.getAttribute('data-i')!, 1)[0]!;
     if (act === 'accept') {
       if (p.type === 'alliance') E.formAlliance(G, me, p.from);
       if (p.type === 'peace') E.makePeace(G, me, p.from);
-      if (p.type === 'callToArms') E.declareWar(G, me, p.against, { defensive: true, noCall: true });
+      if (p.type === 'callToArms') E.declareWar(G, me, p.against!, { defensive: true, noCall: true });
       SFX.diplo();
     } else {
-      if (p.type === 'callToArms') G.rel[p.from][me] = Math.max(-100, G.rel[p.from][me] - 15);
+      if (p.type === 'callToArms') G.rel[p.from]![me] = Math.max(-100, G.rel[p.from]![me]! - 15);
       SFX.cancel();
     }
   }
   renderAll();
 }
 
-export function onPaneInput(e) {
-  if (e.target.getAttribute('data-rto')) {
-    S.retreatTo = +e.target.value;
+/** A change in the side pane or the map card: where to fall back to, or the Chronicle's filter. */
+export function onPaneInput(e: Event) {
+  const t = e.target as HTMLInputElement;
+  if (t.getAttribute('data-rto')) {
+    S.retreatTo = +t.value;
     renderOrders();
     return;
   }
-  if (e.target.name === 'cf') {
-    S.chron = e.target.value;
+  if (t.name === 'cf') {
+    S.chron = t.value;
     renderPane();
   }
 }

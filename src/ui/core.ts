@@ -6,7 +6,8 @@ import type { Army, FactionId, GameState, LogEntry, ProvIndex, Report } from '..
 export const E = EENGINE,
   D = EDATA,
   R = E.REBELS;
-export const $ = (id: string) => document.getElementById(id)!;
+/** The element with this id; name its type when it is not a plain HTMLElement: $<HTMLDialogElement>('rules'). */
+export const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
 /** How the provinces look while the turn is played back: each as it stood before its battle, then after. */
 export interface ReplayView {
@@ -15,20 +16,22 @@ export interface ReplayView {
 }
 /** One arrow on the map during the playback. */
 export interface ReplayRoad {
-  k: string;
+  /** The army it belongs to (faction>target), for an army on the road from the start. */
+  k?: string;
   f: FactionId;
   from: ProvIndex;
   to: ProvIndex;
   men: number;
   atk: boolean;
-  faint: boolean;
+  /** On the road but not yet fought: drawn faint. */
+  faint?: boolean;
   color: string;
 }
 /** One entry of the turn being played back: a battle report, or a line of the log. */
 export interface ReplayItem {
   r?: Report;
   l?: LogEntry;
-  f?: FactionId;
+  f?: FactionId | null;
   [k: string]: unknown;
 }
 /** The turn being played back on the map after End turn (src/ui/replay.ts). */
