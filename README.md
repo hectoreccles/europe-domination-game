@@ -4,6 +4,10 @@ A turn-based grand strategy game of medieval Europe that runs in the browser. Yo
 
 ## Play
 
+**Play it in your browser: https://hectoreccles.github.io/europe-domination/**
+
+To run it locally:
+
 ```sh
 npm install
 npm run dev        # http://localhost:5173
@@ -23,7 +27,7 @@ npm run dev        # http://localhost:5173
 | `npm run golden:record` | Re-record the golden master after a deliberate change to how the game plays |
 | `npm run build-geo` | Regenerate `src/data/geometry.json` from the map sources |
 
-CI runs the typecheck, lint, unit and golden tests, and the build on every push and pull request.
+CI runs the typecheck, lint, unit and golden tests, and the build on every push and pull request. Every push to `main` also deploys the game to GitHub Pages.
 
 See [docs/architecture.md](docs/architecture.md) for how the code fits together, the rules that keep the engine deterministic, and how to change the game's behaviour on purpose.
 
