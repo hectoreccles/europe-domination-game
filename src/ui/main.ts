@@ -19,7 +19,7 @@ import { fullW, glideTo, homeView, PZ, setView, zoomCentre } from './map/zoom.ts
 import { openPast, PAST_KEY, showPast } from './past.ts';
 import { holdStop, onMoveDown, onRecruitClick, onRecruitDown } from './recruit.ts';
 import { finishReplay } from './replay.ts';
-import { openRules, } from './rules.ts';
+import { openRules } from './rules.ts';
 import { DIFF_NAME, OLD_ID, resumeAuto, saveOnLeave } from './saves.ts';
 import { SFX } from './sound.ts';
 import { initTips } from './tips.ts';

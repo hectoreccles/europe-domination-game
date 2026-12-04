@@ -299,7 +299,7 @@ function MoveAfter({ G, me, a, t, free }: { G: GameState; me: FactionId; a: Prov
         </div>
         {pool.lead ? (
           <p class="leadline">
-            <Crown /> <b>{leaderOf(G, me)} rides with them</b> ({oddsPct(lp)} without him). If he loses and is caught, your realm falls.
+            <Crown /> <b>{leaderOf(G, me)} rides with them</b> ({oddsPct(lp!)} without him). If he loses and is caught, your realm falls.
           </p>
         ) : lp != null ? (
           <p class="hint">

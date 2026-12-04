@@ -2,7 +2,7 @@
 // Clicks and changes in the side pane and the card on the map.
 import { canPlayCards } from './cards.ts';
 import { E, S } from './core.ts';
-import { esc, menText, oddsPct, turnsText } from './format.ts';
+import { menText, oddsPct, turnsText } from './format.ts';
 import { renderAll, renderPane } from './frame.ts';
 import { moveAll, moveClick, renderOrders } from './map/orders.ts';
 import { keepInView, showProv } from './map/zoom.ts';
@@ -44,12 +44,12 @@ export function onPane(e) {
     }
     S.pickK = null;
     if (r && mh) {
-      S.msg = esc(E.CARD_NAMES[c.type]) + ' merged into yours: now level ' + E.cardLv(mh) + '.';
+      S.msg = E.CARD_NAMES[c.type] + ' merged into yours: now level ' + E.cardLv(mh) + '.';
       SFX.coin();
     } else if (r) {
       S.msg =
         'Card taken: ' +
-        esc(E.CARD_NAMES[c.type]) +
+        E.CARD_NAMES[c.type] +
         (E.sortOf(c) === 'edict' ? ', at work while you hold it.' : '. Play it from the Cards tab when you choose.');
       SFX.coin();
     }
@@ -67,7 +67,7 @@ export function onPane(e) {
       var did = G.log[G.log.length - 1].text;
       S.pickK = null;
       E.pickCard(G, rk, null);
-      S.msg = esc(did) + ' Card taken: ' + esc(E.CARD_NAMES[rc.type]) + '.';
+      S.msg = did + ' Card taken: ' + E.CARD_NAMES[rc.type] + '.';
       SFX.coin();
       if (pc.type === 'land') S.sel = pc.p;
     }
@@ -115,12 +115,12 @@ export function onPane(e) {
       }
       S.discardI = null;
       E.discardCard(G, me, hi);
-      S.msg = esc(E.CARD_NAMES[hc.type]) + ' discarded.';
+      S.msg = E.CARD_NAMES[hc.type] + ' discarded.';
       SFX.tick();
     } else {
       S.discardI = null;
       if (E.playCard(G, me, hi)) {
-        S.msg = esc(G.log[G.log.length - 1].text);
+        S.msg = G.log[G.log.length - 1].text;
         SFX.coin();
         if (hc.type === 'land') S.sel = hc.p;
       }

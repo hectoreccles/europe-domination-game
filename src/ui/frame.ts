@@ -64,7 +64,7 @@ export function renderAll() {
     $('banner').hidden = false;
     $('bannerTitle').textContent = `${G.factions[me!]!.name} surrendered`;
     $('bannerText').textContent =
-      `Turn ${G.surrendered} (AD ${year(G.surrendered)}), holding ${E.size(G, me!)} provinces. The game is in Past games.`;
+      `Turn ${G.surrendered} (AD ${year(G.surrendered as number)}), holding ${E.size(G, me!)} provinces. The game is in Past games.`;
     stop();
   } else if (G.winner) {
     $('banner').hidden = false;
