@@ -56,10 +56,10 @@ import {
   troopsCard,
   truceTarget,
 } from './cards.ts';
-import { assaultOdds, attackPreview, takeLosses } from './combat.ts';
+import { assaultOdds, attackPreview, loserLoss, takeLosses } from './combat.ts';
 import { CFG, REBELS } from './config.ts';
 import { acceptsAlliance, acceptsPeace, allianceGround, breakAlliance, declareWar, formAlliance, makePeace } from './diplomacy.ts';
-import { CATHOLIC, chooseSide, EVENT_NAMES, eventStatus, POPES, REGION_NAMES, regionOf, unrestTarget } from './events.ts';
+import { CATHOLIC, chooseSide, EVENT_NAMES, eventStatus, POPES, REGION_NAMES, regionOf, unrestLose, unrestTarget } from './events.ts';
 import { HOOK, leaderAt } from './leaders.ts';
 import { addMarch, marchById, marchesOf, roadThrough } from './marches.ts';
 import { addOrder, orderable, orderableArmy, ordersOf, removeOrder, reserved, reservedArmy } from './orders.ts';
@@ -169,6 +169,7 @@ const EENGINE = {
   mixArmy: mixArmy,
   describe: describe,
   takeLosses: takeLosses,
+  loserLoss: loserLoss,
   availableArmy: availableArmy,
   unitCost: unitCost,
   armyCost: armyCost,
@@ -264,6 +265,7 @@ const EENGINE = {
   REGION_NAMES: REGION_NAMES,
   regionOf: regionOf,
   unrestTarget: unrestTarget,
+  unrestLose: unrestLose,
   skipOffer: skipOffer,
   aiTakeCard: aiTakeCard,
   playCard: playCard,

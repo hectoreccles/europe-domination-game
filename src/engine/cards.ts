@@ -65,23 +65,24 @@ export const CARD_RARITY: Record<string, string> = {
   troops: 'common',
   garrison: 'common',
   ally: 'common',
-  tithe: 'common',
   plague: 'common',
-  pilgrim: 'uncommon',
+  tithe: 'uncommon',
   merc: 'uncommon',
   boost: 'uncommon',
   harvest: 'uncommon',
   fortify: 'uncommon',
   masons: 'uncommon',
-  guard: 'rare',
-  guild: 'rare',
+  guild: 'uncommon',
+  crusade: 'uncommon',
+  pilgrim: 'rare',
   land: 'rare',
-  crusade: 'rare',
   drill: 'rare',
   truce: 'rare',
   charter: 'legendary',
+  guard: 'legendary',
 };
 export const CARD_SORT: Record<string, string> = {
+  boost: 'tactic',
   land: 'tactic',
   garrison: 'tactic',
   gold: 'tactic',
@@ -94,7 +95,6 @@ export const CARD_SORT: Record<string, string> = {
   harvest: 'timed',
   fortify: 'timed',
   crusade: 'timed',
-  boost: 'edict',
   charter: 'edict',
   guild: 'edict',
   guard: 'edict',
@@ -139,8 +139,8 @@ export function sortOf(c: Card) {
   return CARD_SORT[c.type] || 'tactic';
 }
 // Card levels: a card taken while the same card is held merges into it, one level up, without a new place in the hand.
-// Land, alliances and truces never merge.
-export const NO_MERGE: Record<string, number> = { land: 1, ally: 1, truce: 1 };
+// Land, alliances, truces and the bodyguard never merge.
+export const NO_MERGE: Record<string, number> = { land: 1, ally: 1, truce: 1, guard: 1 };
 export function cardLv(c: Card) {
   return c.lv || 1;
 }
@@ -231,6 +231,9 @@ export function cardPool(G: GameState, f: FactionId, start: boolean) {
   ['guard', 'pilgrim', 'merc', 'tithe', 'plague', 'truce', 'harvest', 'fortify', 'crusade', 'masons', 'drill'].forEach((t) => {
     pool[t] = [{ type: t } as Card];
   });
+  if (CFG.guardFull && (F.held || []).some((h) => h.type === 'guard')) pool.guard = []; // one bodyguard is all a leader needs
+  const permCap = CFG.cardBoost * CFG.cardLevelMax - 1e-9;
+  pool.boost = pool.boost.filter((c) => !(((F.perm as Record<string, number> | undefined) || {})[c.k] >= permCap));
   return pool;
 }
 // n cards of different types: each draws a rarity by CFG.cardOdds (among the rarities with a card left),
@@ -278,7 +281,7 @@ export function recalcCards(G: GameState, f: FactionId) {
     bo[k] = (bo[k] || 0) + x;
   }
   (F.held || []).forEach((h) => {
-    if (h.type === 'boost') add(h.k, cardSize(G, f, h));
+    if (h.type === 'boost' && CARD_SORT.boost === 'edict') add(h.k, cardSize(G, f, h));
     else if (h.type === 'guild') cheap[h.k] = 1 - (1 - (cheap[h.k] || 0)) * (1 - cardSize(G, f, h));
     else if (h.type === 'guard') guard += cardLv(h);
     else if (h.type === 'charter') charter += cardSize(G, f, h);
@@ -290,6 +293,7 @@ export function recalcCards(G: GameState, f: FactionId) {
     if (h.type === 'crusade') add('_att', cardSize(G, f, h));
     else if (h.type === 'fortify') add('_def', cardSize(G, f, h));
   });
+  if (F.perm) for (const pk in F.perm) add(pk, F.perm[pk]); // better troops, played: for good
   F.boost = bo;
   F.cheap = cheap;
   F.guard = guard;
@@ -319,6 +323,7 @@ export function mercCard(G: GameState, f: FactionId, n: number) {
 // An edict in hand always works.
 export function cardActive(G: GameState, f: FactionId, h: Card) {
   if (CARD_SORT[h.type] === 'timed') return h.left > 0;
+  if (h.type === 'boost' && h.played != null) return true;
   if (h.type === 'ally') return G.factions[h.f].alive && allied(G, f, h.f);
   return CARD_SORT[h.type] === 'edict';
 }
@@ -377,6 +382,11 @@ export function cannotPlay(G: GameState, f: FactionId, c: Card) {
     if (allies(G, f).length >= CFG.maxAllies || allies(G, c.f).length >= CFG.maxAllies) return 'No room for another alliance';
   }
   if (c.type === 'plague' && !plagueTarget(G, f)) return 'No enemy at war with you on your border';
+  if (
+    c.type === 'boost' &&
+    (((G.factions[f].perm as Record<string, number> | undefined) || {})[c.k] || 0) >= CFG.cardBoost * CFG.cardLevelMax - 1e-9
+  )
+    return `${UNITS[c.k].name} already fight as hard as cards can make them`;
   if (c.type === 'truce' && truceTarget(G, f) == null) return 'You are at war with nobody';
   return '';
 }
@@ -385,12 +395,15 @@ export function cardText(G: GameState, f: FactionId, c: Card) {
   if (c.type === 'land') return `Take ${G.provinces[c.p].name} from the rebels, with your troops spread across all your provinces`;
   if (c.type === 'garrison') return `A garrison of ${describe(garrisonCard(G, f, c))}`;
   if (c.type === 'gold') return `${cardSize(G, f, c)} gold`;
-  if (c.type === 'boost') return `${UNITS[c.k].name} fight ${cardPct(cardSize(G, f, c))} harder while held`;
+  if (c.type === 'boost') return `${UNITS[c.k].name} fight ${cardPct(cardSize(G, f, c))} harder for the rest of the game`;
   if (c.type === 'ally') return `An alliance with ${fname(G, c.f).replace(/^The /, 'the ')}`;
   if (c.type === 'troops') return `${describe(troopsCard(G, f, c.k, c))}, ${cardSize(G, f, c)} gold’s worth`;
   if (c.type === 'charter') return `Another ${cardSize(G, f, c)} of land free of tax while held`;
   if (c.type === 'guild') return `${UNITS[c.k].name} cost ${cardPct(cardSize(G, f, c))} less to raise while held`;
-  if (c.type === 'guard') return `While held, your leader gets away from ${cardPct(cardSize(G, f, c))} of the defeats he would fall in`;
+  if (c.type === 'guard')
+    return CFG.guardFull
+      ? 'While held, your leader always gets away from a defeat if he has a province to ride to'
+      : `While held, your leader gets away from ${cardPct(cardSize(G, f, c))} of the defeats he would fall in`;
   if (c.type === 'pilgrim') return `${cardSize(G, f, c)} gold a turn for ${CFG.cardPilgrimTurns} turns`;
   if (c.type === 'merc') return `${describe(mercCard(G, f, cardSize(G, f, c)))} join your leader each turn for ${CFG.cardMercTurns} turns`;
   if (c.type === 'tithe') return `${cardSize(G, f, c)} gold a turn while held`;
@@ -482,6 +495,10 @@ export function cardEffect(G: GameState, f: FactionId, c: Card) {
     if (!makePeace(G, f, o)) return null;
     other = o;
     text = `won a papal truce: peace with ${fname(G, o).replace(/^The /, 'the ')}`;
+  } else if (c.type === 'boost') {
+    F.perm = F.perm || {};
+    F.perm[c.k] = Math.min(CFG.cardBoost * CFG.cardLevelMax, (F.perm[c.k] || 0) + cardSize(G, f, c));
+    text = `made their ${UNITS[c.k].name.toLowerCase()} fight ${cardPct(F.perm[c.k])} harder for good`;
   } else if (c.type === 'pilgrim') {
     c.amt = cardSize(G, f, c);
     text = `opened a pilgrim road: ${c.amt} gold a turn for ${CFG.cardPilgrimTurns} turns`;

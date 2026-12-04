@@ -54,7 +54,10 @@ export function heldText(G: GameState, f: FactionId, c: Card) {
   if (c.type === 'boost') return U!.name + ' fight ' + pc + ' harder';
   if (c.type === 'charter') return 'Another ' + z + ' of land free of tax: the first ' + E.taxFreeOf(G, f) + ' is free now';
   if (c.type === 'guild') return U!.name + ' cost ' + pc + ' less to raise';
-  if (c.type === 'guard') return 'Gets the leader away from ' + pc + ' of the defeats he would fall in';
+  if (c.type === 'guard')
+    return C.guardFull
+      ? 'The leader always gets away from a lost battle if he has a province to ride to'
+      : 'Gets the leader away from ' + pc + ' of the defeats he would fall in';
   if (!c.played && !(E.sortOf(c) === 'edict') && c.type !== 'land') return E.cardText(G, f, c);
   if (c.type === 'pilgrim')
     return on

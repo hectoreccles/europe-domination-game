@@ -25,7 +25,7 @@ import { pairKey, shuffle } from './util.ts';
 // Now and then something befalls Europe: the first event comes between turns eventFirst and eventFirst + eventGap,
 // each later one eventMin to eventMax turns after the last. Every event is announced eventWarn turns ahead.
 //   harvest  the harvest fails across northern or southern Europe: income there falls and garrisons dwindle.
-//   unrest   every realm of unrestMin provinces or more loses its most far-flung province to rebels,
+//   unrest   every realm of unrestMin provinces or more loses far-flung provinces to rebels (one per unrestPer),
 //            unless its leader stands there when the revolt comes.
 // G.events: { next, warn: the event announced, last: the last type, active: the events still running }.
 //   plague   breaks out in a port and spreads to every neighbouring province that holds troops; empty land stops it.
@@ -120,11 +120,17 @@ export function regionOf(p: Province) {
 // The province of f's that would break away in a general unrest: the one furthest by land and sea from its
 // home (or its leader), never home itself nor where the leader stands. Null for a small realm.
 export function unrestTarget(G: GameState, f: FactionId) {
+  const lost = unrestLose(G, f);
+  return lost.length ? lost[0]! : null;
+}
+// The provinces of f's that a general unrest takes: one for every unrestPer it holds (at least one), the furthest from
+// its home first, never home itself nor where its leader stands when it is announced. Empty for a small realm.
+export function unrestLose(G: GameState, f: FactionId) {
   const F = G.factions[f],
     mine = owned(G, f);
-  if (!F.alive || mine.length < CFG.unrestMin) return null;
+  if (!F.alive || mine.length < CFG.unrestMin) return [];
   let home = F.capital != null && G.provinces[F.capital].owner === f ? F.capital : leaderAt(G, f);
-  if (home == null) home = mine[0].i;
+  if (home == null) home = mine[0]!.i;
   const dist: Record<ProvIndex, number> = {},
     q = [home];
   dist[home] = 0;
@@ -137,14 +143,15 @@ export function unrestTarget(G: GameState, f: FactionId) {
       }
     });
   }
-  let best: { p: Province; d: number } | null = null;
-  mine.forEach((p) => {
-    if (p.i === home || p.u.lead) return;
-    const d = dist[p.i] == null ? 99 : dist[p.i];
-    if (!best || d > best.d || (d === best.d && p.wealth < best.p.wealth)) best = { p: p, d: d };
-  });
-  const found = best as { p: Province; d: number } | null; // set inside forEach, which TS cannot see
-  return found ? found.p.i : null;
+  const n = Math.max(1, Math.floor(mine.length / ((CFG.unrestPer as number) || 1e9)));
+  return mine
+    .filter((p) => p.i !== home && !p.u.lead)
+    .sort(
+      (a, b) =>
+        (dist[b.i] == null ? 99 : dist[b.i]!) - (dist[a.i] == null ? 99 : dist[a.i]!) || a.wealth - b.wealth,
+    )
+    .slice(0, n)
+    .map((p) => p.i);
 }
 // Each turn: announce the next event when it is near, start it when it is due, and run the ones under way.
 export function eventsTurn(G: GameState) {
@@ -159,10 +166,10 @@ export function eventsTurn(G: GameState) {
     const ev: EventWarning = { type: types[Math.floor(G.rand() * types.length)], at: E.next };
     if (ev.type === 'harvest') ev.region = G.rand() < 0.5 ? 'north' : 'south';
     if (ev.type === 'unrest') {
-      const targets: Record<FactionId, ProvIndex> = (ev.targets = {});
+      const lose: Record<FactionId, ProvIndex[]> = (ev.lose = {});
       G.order.forEach((f) => {
-        const t = unrestTarget(G, f);
-        if (t != null) targets[f] = t;
+        const t = unrestLose(G, f);
+        if (t.length) lose[f] = t;
       });
     }
     if (ev.type === 'plague') ev.p = plagueStart(G);
@@ -176,8 +183,8 @@ export function eventsTurn(G: GameState) {
       log(
         G,
         'event',
-        `Unrest stirs across Europe: ${when}, a far-flung province of every large realm will rise in revolt, unless its leader is there to hold it.`,
-        Object.keys(ev.targets!),
+        `Unrest stirs across Europe: ${when}, the far-flung provinces of every large realm will rise in revolt, one for every ${CFG.unrestPer} it holds.`,
+        Object.keys(ev.lose || ev.targets || {}),
         null,
       );
     else if (ev.type === 'plague')
@@ -228,23 +235,29 @@ export function startEvent(G: GameState, ev: EventWarning) {
     );
   } else if (ev.type === 'unrest') {
     const lost: FactionId[] = [];
+    const LOSE: Record<FactionId, ProvIndex[]> = { ...(ev.lose || {}) };
     Object.keys(ev.targets || {}).forEach((f) => {
-      const p = G.provinces[ev.targets![f]],
-        F = G.factions[f];
-      if (!F.alive || p.owner !== f || size(G, f) < 2) return;
-      if (p.u.lead) {
-        log(
-          G,
-          'event',
-          `${F.leader || 'The king'} stood in ${p.name} and kept it loyal to ${fname(G, f).replace(/^The /, 'the ')}.`,
-          [f],
-          p.i,
-        );
-        return;
-      }
-      breakAway(G, p);
-      lost.push(f);
-      log(G, 'event', `${p.name} rose in revolt against ${fname(G, f).replace(/^The /, 'the ')} and is held by rebels.`, [f], p.i);
+      if (!LOSE[f]) LOSE[f] = [ev.targets![f]!]; // saves from before v41
+    });
+    Object.keys(LOSE).forEach((f) => {
+      LOSE[f]!.forEach((pi) => {
+        const p = G.provinces[pi],
+          F = G.factions[f];
+        if (!F.alive || p.owner !== f || size(G, f) < 2) return;
+        if (p.u.lead && !p.adj.some((j) => G.provinces[j].owner === f)) {
+          log(
+            G,
+            'event',
+            `${F.leader || 'The king'} stood in ${p.name} and kept it loyal to ${fname(G, f).replace(/^The /, 'the ')}.`,
+            [f],
+            p.i,
+          );
+          return;
+        }
+        breakAway(G, p);
+        lost.push(f);
+        log(G, 'event', `${p.name} rose in revolt against ${fname(G, f).replace(/^The /, 'the ')} and is held by rebels.`, [f], p.i);
+      });
     });
     E.active.push({ type: 'unrest', start: G.turn, end: G.turn + 1 });
     if (!lost.length) log(G, 'event', 'The unrest passed: no realm lost a province.', [], null);
@@ -451,7 +464,7 @@ export function raid(G: GameState, type: string) {
     u = mixArmy(RAIDER_MIX[type], n);
   }
   const r = fight(G, attackStrength(u, 1, t.u, null), defendStrength(t.u, t.q, u, boostOf(G, f)) * wall(t));
-  const loot = Math.min(Math.floor(F.gold), CFG.raidLoot + t.wealth * 4);
+  const loot = Math.min(Math.floor(F.gold), CFG.raidLoot + t.wealth * 8);
   if (r.win) {
     F.gold -= loot;
     F.lost++;

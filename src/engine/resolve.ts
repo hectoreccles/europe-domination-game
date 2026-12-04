@@ -1,10 +1,9 @@
 // Resolving a turn's orders: battles, sieges and retreats.
 
-import { roadsOut } from './ai/assess.ts';
 import { gene } from './ai/brains.ts';
 import { addArmy, copyArmy, drawArmy, subArmy, syncMen, total } from './army.ts';
 import { cardEarned, dealEarned } from './cards.ts';
-import { assaultOdds, fight, men, merge, retreatWeights, takeLosses, wall } from './combat.ts';
+import { assaultOdds, beaten, fight, loserLoss, men, merge, retreatWeights, takeLosses, wall } from './combat.ts';
 import { CFG, REBELS } from './config.ts';
 import { declareWar } from './diplomacy.ts';
 import { disband, leaderFalls } from './leaders.ts';
@@ -20,6 +19,7 @@ import {
   fname,
   hostile,
   log,
+  roadsOut,
   size,
   strengthOf,
 } from './queries.ts';
@@ -128,29 +128,34 @@ export function beginResolve(G: GameState) {
         G.provinces[a.to].name +
         ' and ' +
         G.provinces[b.to].name +
-        ' and destroyed them.';
+        ' and ' +
+        (CFG.loserKeep ? 'beat them.' : 'destroyed them.');
       w.u = takeLosses(w.u, r.loss);
       w.men = total(w.u);
       const lostLead = l.u.lead;
       if (w.u.lead) cardEarned(G, w.f, l.f, a.to);
+      l.u = beaten(l.u, r.lloss!);
+      l.men = total(l.u);
+      if (l.men) sendHome(G, l);
       l.u = {};
       l.men = 0;
       l.done = true;
       G.factions[w.f].battlesWon++;
       G.factions[l.f].battlesLost++;
       log(G, 'clash', text, [w.f, l.f], a.to);
-      G.reports.push({
-        type: 'clash',
-        who: [a.f, b.f],
-        where: a.to,
-        text: text,
-        winner: w.f,
-        loser: l.f,
-        armies: [
-          { f: a.f, to: a.to, men: am, u: a.startU!, left: a.men, from: a.from },
-          { f: b.f, to: b.to, men: bm, u: b.startU!, left: b.men, from: b.from },
-        ],
-      });
+      if (!G.sim)
+        G.reports.push({
+          type: 'clash',
+          who: [a.f, b.f],
+          where: a.to,
+          text: text,
+          winner: w.f,
+          loser: l.f,
+          armies: [
+            { f: a.f, to: a.to, men: am, u: a.startU!, left: a.men, from: a.from },
+            { f: b.f, to: b.to, men: bm, u: b.startU!, left: b.men, from: b.from },
+          ],
+        });
       if (lostLead)
         leaderFalls(
           G,
@@ -251,8 +256,8 @@ export function finishResolve(G: GameState) {
 }
 
 // Whether the garrison of t can fall back from the armies atk, where to, and what it costs:
-// retreatToll of its men times the attackers' chance of winning. attacked lists every province
-// under attack this turn; nobody falls back into one of those.
+// retreatToll of what losing would cost (or, with loserKeep 0, of its men times the attackers' chance).
+// attacked lists every province under attack this turn; nobody falls back into one of those.
 export function retreatOption(G: GameState, t: Province, atk: Attacker[], attacked: ProvIndex[]) {
   let d = t.owner,
     all = {},
@@ -277,7 +282,7 @@ export function retreatOption(G: GameState, t: Province, atk: Attacker[], attack
       G.provinces[b].men - G.provinces[a].men ||
       G.provinces[b].wealth - G.provinces[a].wealth,
   );
-  const share = CFG.retreatToll * p,
+  const share = CFG.loserKeep ? CFG.retreatToll * loserLoss(1 - p) : CFG.retreatToll * p,
     kept = outs.length ? takeLosses(t.u, share, retreatWeights()) : copyArmy(t.u),
     left = total(kept);
   return {
@@ -338,7 +343,8 @@ export function siege(G: GameState, t: Province, atk: Attacker[], lastTaker: Rec
 
   let defSurv: Army = {},
     defWon = false;
-  const victors: Attacker[] = [];
+  const victors: Attacker[] = [],
+    fleeing: Army = {};
   atk.forEach((a, i) => {
     const su = shareU[i],
       share = total(su),
@@ -351,6 +357,7 @@ export function siege(G: GameState, t: Province, atk: Attacker[], lastTaker: Rec
         a.u = takeLosses(a.u, r.loss);
         a.men = total(a.u);
       }
+      if (share > 0 && d !== REBELS) addArmy(fleeing, beaten(su, r.lloss!)); // the beaten defenders' survivors
       victors.push(a);
       Fa.battlesWon++;
       if (Fd) Fd.battlesLost++;
@@ -371,8 +378,14 @@ export function siege(G: GameState, t: Province, atk: Attacker[], lastTaker: Rec
         changeRel(G, d, a.f, -4);
         if (su.lead) cardEarned(G, d, a.f, t.i);
       }
-      if (atk.length > 1) lines.push(`${fname(G, a.f)} (${a.men}) were destroyed by ${men(share, 'defender')}.`);
+      if (atk.length > 1)
+        lines.push(
+          `${fname(G, a.f)} (${a.men}) ${CFG.loserKeep ? 'were beaten by ' : 'were destroyed by '}${men(share, 'defender')}.`,
+        );
       const al = a.u.lead;
+      a.u = beaten(a.u, r.lloss!);
+      a.men = total(a.u);
+      if (a.men) sendHome(G, a);
       a.u = {};
       a.men = 0;
       if (al)
@@ -411,6 +424,13 @@ export function siege(G: GameState, t: Province, atk: Attacker[], lastTaker: Rec
       a.men = total(a.u);
       const oc = champ;
       champ = a;
+      if (oc.defender) {
+        if (oc.f !== REBELS) addArmy(fleeing, beaten(oc.u, r.lloss!));
+      } else if (oc.from) {
+        oc.u = beaten(oc.u, r.lloss!);
+        oc.men = total(oc.u);
+        if (oc.men) sendHome(G, oc);
+      }
       if (a.u.lead) cardEarned(G, a.f, oc.f, t.i);
       if (oc.u.lead && oc.f !== REBELS) leaderFalls(G, oc.f, 1 - r.p, t.i, oc.defender ? [] : oc.from.map((s) => s.p), a.f, t.i);
     } else {
@@ -419,6 +439,9 @@ export function siege(G: GameState, t: Province, atk: Attacker[], lastTaker: Rec
       champ.men = total(champ.u);
       if (champ.u.lead && champ.f !== REBELS) cardEarned(G, champ.f, a.f, t.i);
       const bl = a.u.lead;
+      a.u = beaten(a.u, r.lloss!);
+      a.men = total(a.u);
+      if (a.men) sendHome(G, a);
       a.u = {};
       a.men = 0;
       if (bl)
@@ -444,6 +467,7 @@ export function siege(G: GameState, t: Province, atk: Attacker[], lastTaker: Rec
   let text: string, kind: string;
   if (champ.defender) {
     t.u = champ.u;
+    addArmy(t.u, fleeing);
     syncMen(t);
     kind = 'repulse';
     text = `${fname(G, d)} held ${t.name} against ${names} (${defMen0} defenders).`;
@@ -469,6 +493,14 @@ export function siege(G: GameState, t: Province, atk: Attacker[], lastTaker: Rec
       changeRel(G, d, f, -10);
     }
     lastTaker[d] = f;
+    if (total(fleeing)) {
+      let fl: Province | null = null;
+      t.adj.forEach((j) => {
+        const q = G.provinces[j];
+        if (q.owner === d && (!fl || q.men > fl.men)) fl = q;
+      });
+      if (fl) merge(fl, fleeing, t.q);
+    }
     kind = 'capture';
     // When the garrison fell back from several attackers, the province was not won unopposed: they fought each other for it.
     const rivals = atk
@@ -487,34 +519,35 @@ export function siege(G: GameState, t: Province, atk: Attacker[], lastTaker: Rec
   }
   const quiet = kind === 'repulse' && d === REBELS && atk.length === 1 && atkMen[0]! < 6;
   if (!quiet) log(G, kind, text, who, t.i);
-  G.reports.push({
-    type: kind,
-    who: who,
-    where: t.i,
-    text: text,
-    lines: lines,
-    winner: t.owner,
-    loser: kind === 'capture' ? d : null,
-    armies: atk.map((a) => ({
-      f: a.f,
-      to: t.i,
-      men: a.start!,
-      u: a.startU!,
-      arrived: a.arrived,
-      arrivedU: a.arrivedU,
-      left: a.men,
-      leftU: copyArmy(a.u),
-      chance: a.chance,
-      from: a.from,
-      back: a.back || null,
-    })),
-    defMen: fled ? fled.men : defMen0,
-    defU: fled ? fled.u : defU0,
-    fled: fled || null,
-    before: { owner: d, men: fled ? fled.men : defMen0 },
-    after: { owner: t.owner, men: t.men, u: copyArmy(t.u) },
-    seen: G.was ? G.was.men[t.i] : null,
-  });
+  if (!G.sim)
+    G.reports.push({
+      type: kind,
+      who: who,
+      where: t.i,
+      text: text,
+      lines: lines,
+      winner: t.owner,
+      loser: kind === 'capture' ? d : null,
+      armies: atk.map((a) => ({
+        f: a.f,
+        to: t.i,
+        men: a.start!,
+        u: a.startU!,
+        arrived: a.arrived,
+        arrivedU: a.arrivedU,
+        left: a.men,
+        leftU: copyArmy(a.u),
+        chance: a.chance,
+        from: a.from,
+        back: a.back || null,
+      })),
+      defMen: fled ? fled.men : defMen0,
+      defU: fled ? fled.u : defU0,
+      fled: fled || null,
+      before: { owner: d, men: fled ? fled.men : defMen0 },
+      after: { owner: t.owner, men: t.men, u: copyArmy(t.u) },
+      seen: G.was ? G.was.men[t.i] : null,
+    });
 }
 
 export function sendHome(G: GameState, a: Attacker) {

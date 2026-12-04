@@ -285,9 +285,11 @@ function Leaders() {
       </p>
       <ul>
         <li>
-          <b>If his army loses a battle</b>, he gets away to a neighbouring province of his court with the same chance the army had of
-          winning it: an attack at 90% that fails still leaves him a 90% chance. If the dice go against him, or there is no province of his
-          own to ride to, he falls.
+          <b>If his army loses a battle</b>, he usually gets away to a neighbouring province of his court. He falls with{' '}
+          {pct(C.leaderFall)}% of the chance his army had of losing: losing an attack at 50% odds, he falls 1 time in{' '}
+          {Math.round(1 / (0.5 * (C.leaderFall as number)))}; at 90% odds, 1 time in{' '}
+          {Math.round(1 / (0.1 * (C.leaderFall as number)))}. With a Royal bodyguard he always gets away. With no province of his own to ride
+          to, he falls.
         </li>
         <li>
           <b>When a leader falls</b>, his court is out of the game. Every province it holds rises in revolt and keeps its troops. If he fell
@@ -317,10 +319,13 @@ function cardEffects(): Record<string, ComponentChildren> {
     merc: `${C.cardMerc} men in your balanced mix join your leader each turn for ${C.cardMercTurns} turns. With so few men, they are always the two kinds your court raises most.`,
     boost: (
       <>
-        one kind fights <b>{pct(C.cardBoost)}% harder</b> in attack and defence while held.
+        one kind fights <b>{pct(C.cardBoost)}% harder</b> in attack and defence for the rest of the game. It is spent when played; play it
+        again for the same kind and the boosts add up, to {pct(C.cardBoost * C.cardLevelMax)}% at most.
       </>
     ),
-    guard: `while held, your leader gets away from ${pct(C.cardGuard)}% of the defeats he would otherwise fall in.`,
+    guard: C.guardFull
+      ? 'while held, your leader always gets away from a lost battle if he has a province of his own to ride to. You hold one at most.'
+      : `while held, your leader gets away from ${pct(C.cardGuard)}% of the defeats he would otherwise fall in.`,
     guild: `one kind other than peasants costs ${pct(C.cardGuild)}% less to raise while held.`,
     land: 'a rebel province on your border becomes yours, shown on the map, and your troops are spread evenly across all your provinces. Offered only at the start.',
     charter: `another ${C.cardCharter} of land free of tax while held.`,
@@ -366,9 +371,9 @@ function FortuneCards() {
       <p>
         <b>Levels.</b> A card you are offered while you hold the same card (for the same kind of troops, where it names one) merges into
         yours instead of taking a new place in your hand. It goes up a level, to level {C.cardLevelMax} at most, and each level adds its
-        effect again: a level 2 treasury gives twice the gold, a level 2 charter frees twice the land. Cheaper troops, the bodyguard and
-        poisoned wells grow by the same share of what is left ({[1, 2, 3].map((l) => `${pct(1 - (1 - C.cardGuild) ** l)}%`).join(', ')} for
-        the guild). Land, alliances and truces never merge.
+        effect again: a level 2 treasury gives twice the gold, a level 2 charter frees twice the land. Cheaper troops and poisoned wells grow
+        by the same share of what is left ({[1, 2, 3].map((l) => `${pct(1 - (1 - C.cardGuild) ** l)}%`).join(', ')} for the guild). Land,
+        alliances, truces and the bodyguard never merge.
       </p>
       <p>
         <b>Cards of gold and men grow with your realm.</b> Treasury, troops, garrison, pilgrim road, mercenary company and church tithes are
@@ -420,10 +425,14 @@ function Events() {
           less, and its garrison loses {pct(C.harvestLoss)}% of its men each turn (never the leader). A full treasury tides you over.
         </li>
         <li>
-          <b>Plague</b> breaks out in a port and, for {C.plagueSpread} turns, spreads to each neighbouring province that holds troops (
-          {pct(C.plagueChance)}% a turn for each), across the sea crossings too, to {C.plagueCap} provinces at most. A sick garrison loses{' '}
-          {pct(C.plagueToll)}% of its men a turn for {C.plagueTurns} turns, then is immune. Empty provinces stop it: pull your troops back
-          to quarantine, and your border stands open. Sick provinces are ringed on the map.
+          <b>Plague</b> breaks out in a port and, for {C.plagueSpread} turns, spreads to{' '}
+          {(C.plagueChance as number) >= 1
+            ? 'every neighbouring province that holds troops'
+            : `each neighbouring province that holds troops (${pct(C.plagueChance)}% a turn for each)`}
+          , across the sea crossings too, to {C.plagueCap} provinces at most. A sick garrison loses {pct(C.plagueToll)}% of its men a turn
+          for {C.plagueTurns} turns
+          {C.plagueCut ? `, and pays ${pct(C.plagueCut as number)}% less while sick` : ''}, then is immune. Empty provinces stop it: pull
+          your troops back to quarantine, and your border stands open. Sick provinces are ringed on the map.
         </li>
         <li>
           <b>Papal schism</b>: rival popes sit in Rome and Avignon, and every Catholic court takes a side; you choose yours while it is
@@ -433,13 +442,12 @@ function Events() {
         <li>
           <b>Viking raids</b> on the Atlantic and Baltic coasts, and <b>pirate raids</b> on the Mediterranean: one landing a turn for{' '}
           {C.raidTurns} turns, on a coastal province of a realm of 3 or more, never its capital or where its leader stands; the richer the
-          province, the likelier. The raiders come about as strong as the garrison. If they win, they carry off gold, lower the province’s
-          development and hold it as rebels.
+          province, the likelier. The raiders come at least as strong as the garrison, often stronger. If they win, they carry off gold,
+          lower the province’s development and hold it as rebels.
         </li>
         <li>
-          <b>General unrest</b>: every realm of {C.unrestMin} or more provinces loses its most far-flung province to rebels, never its
-          capital. Its garrison falls back to a neighbouring province of yours. If your leader stands in that province when the revolt
-          comes, it stays loyal.
+          <b>General unrest</b>: every realm of {C.unrestMin} or more provinces loses its most far-flung provinces to rebels, one for every{' '}
+          {C.unrestPer} it holds, never its capital. Their garrisons fall back to a neighbouring province of yours.
         </li>
       </ul>
     </>
@@ -488,16 +496,23 @@ function Battles() {
       </table>
       <ul>
         <li>
-          <b>The loser loses every man.</b> The winner loses a share that grows the closer the fight was: winning 2 : 1 typically costs
-          about a quarter of your army. Casualties fall first on the kinds with the poorest cohesion.
+          <b>The loser loses most of its men, not all</b>: 1 − {C.loserKeep} × its own chance of winning. Losing an even fight costs{' '}
+          {pct(E.loserLoss(0.5))}% of the army; losing a long shot at 10% costs {pct(E.loserLoss(0.1))}%; losing a battle you were 90% to win
+          costs {pct(E.loserLoss(0.9))}%. Beaten attackers’ survivors go home. A beaten garrison’s survivors fall back to a neighbouring
+          province of theirs, or are lost if there is none. Rebels and raiders lose every man.
+        </li>
+        <li>
+          The winner loses a share that grows the closer the fight was: winning 2 : 1 typically costs about a quarter of your army.
+          Casualties fall first on the kinds with the poorest cohesion.
         </li>
         <li>
           <b>Falling back:</b> when a province of yours is attacked and one of your neighbouring provinces is free of attack, the turn
           pauses when it reaches that battle and you may retreat the garrison there instead of fighting. A single attacker takes the
-          province unopposed and unharmed; several attackers then fight each other for it. The retreat costs {pct(C.retreatToll)}% of the
-          garrison × the attackers’ chance of winning (horsemen get away more easily, losing {pct(C.retreatHorse)}% of a foot soldier’s
-          share): facing 90% odds you lose {Math.round(C.retreatToll * 90)}% of the men, facing 60% odds {Math.round(C.retreatToll * 60)}%.
-          Computer powers fall back on the same terms when the odds against them are {pct(C.aiRetreatOdds)}% or worse.
+          province unopposed and unharmed; several attackers then fight each other for it. The retreat costs {pct(C.retreatToll)}% of what
+          losing the battle would (horsemen get away more easily, losing {pct(C.retreatHorse)}% of a foot soldier’s share): facing 90% odds
+          you lose {Math.round(C.retreatToll * E.loserLoss(0.1) * 100)}% of the men, facing 60% odds{' '}
+          {Math.round(C.retreatToll * E.loserLoss(0.4) * 100)}%, against {pct(E.loserLoss(0.1))}% and {pct(E.loserLoss(0.4))}% for losing the
+          battle. Computer powers fall back on the same terms when the odds against them are {pct(C.aiRetreatOdds)}% or worse.
         </li>
         <li>
           <b>Several attackers at once:</b> the defender splits its garrison between them in proportion to their strength and fights every

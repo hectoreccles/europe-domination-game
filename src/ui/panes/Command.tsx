@@ -7,7 +7,6 @@ import { Painted, Qm, Tipq } from '../components/common.tsx';
 import { E, R, S } from '../core.ts';
 import { eventLabel } from '../events.ts';
 import { menText, oddsPct, turnsText } from '../format.ts';
-import { leaderOf } from '../recruit.ts';
 import { diffName } from '../saves.ts';
 import { Proposals } from './Diplomacy.tsx';
 
@@ -314,14 +313,18 @@ export function EventsBlock({ G, me }: { G: GameState; me: FactionId }) {
   const w = st.warn;
   if (w) {
     const n = w.at - G.turn,
-      t = w.targets && w.targets[me];
+      ts = w.lose
+        ? (w.lose[me] || []).filter((t) => G.provinces[t]!.owner === me)
+        : w.targets && w.targets[me] != null && G.provinces[w.targets[me]!]!.owner === me
+          ? [w.targets[me]!]
+          : [];
     rows.push(
       <li>
         <b>{eventLabel(w)}</b> <span class="hint">{n <= 1 ? 'next turn' : `in ${n} turns`}</span>
         {w.type === 'unrest' ? (
           <small>
-            {t != null && G.provinces[t]!.owner === me
-              ? `${G.provinces[t]!.name} will rise in revolt unless ${leaderOf(G, me)} is there when it comes.`
+            {ts.length
+              ? `${ts.map((t) => G.provinces[t]!.name).join(', ')} will rise in revolt.`
               : 'Your realm is too small to be troubled.'}
           </small>
         ) : null}

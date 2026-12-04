@@ -85,6 +85,10 @@ export interface UiState {
   logSeen: number;
   /** The faction under the mouse in the standings, traced on the chart. */
   hoverF: FactionId | null;
+  /** A turn has been played since the Chronicle was last open: its tab shows a dot. */
+  unseenNews?: boolean;
+  /** The Diplomacy tab's view: your standing with each court, or how every court feels about every other. */
+  dipView?: 'courts' | 'matrix';
   /** The Chronicle's filter. */
   chron: string;
   replay: Replay | null;
@@ -126,4 +130,4 @@ export const S: UiState = {
   logMark: null,
 };
 export const NS = 'http://www.w3.org/2000/svg',
-  VERSION = 37;
+  VERSION = 42;

@@ -30,13 +30,24 @@ export function assaultOdds(G: GameState, u: Army, q: number, t: Province, f: Fa
   return { strength: str, defence: def, chance: winProb(str, def) };
 }
 
-// One fight. Returns whether side A won and the winner's share of men lost.
+// One fight. Returns whether side A won, the winner's share of men lost, and the loser's (lloss).
 export function fight(G: GameState, A: number, D: number) {
   if (D <= 0) return { win: true, p: 1, loss: 0 };
   const p = winProb(A, D),
     win = G.rand() < p;
   const loss = clamp(CFG.winnerLoss * (win ? D / A : A / D) * (0.7 + 0.6 * G.rand()), 0.05, 0.9);
-  return { win: win, p: p, loss: loss };
+  return { win: win, p: p, loss: loss, lloss: loserLoss(win ? 1 - p : p) };
+}
+// The loser's share of men lost, from its own chance of winning: all of them with loserKeep 0.
+export function loserLoss(pl: number) {
+  return clamp(1 - (CFG.loserKeep as number) * pl, 0.05, 1);
+}
+// A beaten army's survivors, without its leader (leaderFalls sees to him): none when every man is lost.
+export function beaten(u: Army, l: number) {
+  if (!(l < 1)) return {};
+  const s = takeLosses(u, l);
+  delete s.lead;
+  return s;
 }
 // The army after losing a share of its men: at least one survives, and casualties fall unevenly,
 // the flimsiest kinds first. weights (by kind) tilt them further, as on a retreat.

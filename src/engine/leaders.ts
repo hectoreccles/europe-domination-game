@@ -1,10 +1,9 @@
 // Rulers in the field: capture, escape, and disbanding.
 
-import { roadsOut } from './ai/assess.ts';
 import { syncMen, total } from './army.ts';
 import { merge } from './combat.ts';
 import { CFG, REBELS } from './config.ts';
-import { fname, log, owned } from './queries.ts';
+import { fname, log, owned, roadsOut } from './queries.ts';
 import type { Attacker, FactionId, GameState, ProvIndex } from './types.ts';
 
 // The province holding f's leader, or null.
@@ -51,7 +50,15 @@ export function leaderFalls(
   if (!F || !F.alive) return true;
   const outs = leaderEscape(G, f, around, first, exclude),
     name = F.leader || 'The king';
-  const got = outs.length && G.rand() < 1 - (1 - p) * (1 - CFG.cardGuard) ** (F.guard || 0); // a bodyguard turns some falls into escapes
+  const got =
+    outs.length &&
+    (CFG.guardFull && (F.guard || 0) > 0
+      ? true
+      : G.rand() <
+        1 -
+          (1 - p) *
+            (CFG.leaderFall != null ? (CFG.leaderFall as number) : 1) *
+            (1 - CFG.cardGuard) ** (F.guard || 0)); // a bodyguard turns some falls into escapes
   if (HOOK.leader && !G.clone)
     HOOK.leader(G, f, p, outs.length, exclude == null ? 'field' : G.provinces[around].owner === f ? 'defence' : 'attack', got, by);
   if (got) {

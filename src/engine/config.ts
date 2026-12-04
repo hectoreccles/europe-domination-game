@@ -29,7 +29,9 @@ const DEFAULTS = {
   defenceBonus: 1.2,    // defenders fight from walls
   battlePower: 2.2,     // how sharply bigger armies win
   winnerLoss: 0.55,     // scales the winner's casualties
-  retreatToll: 0.5,     // a garrison that falls back loses this share of its men times the attackers' chance of winning
+  retreatToll: 0.5,     // a garrison that falls back loses this share of what losing the battle would cost it (with loserKeep 0: x the attackers' chance)
+  loserKeep: 0.8,       // the loser of a battle loses 1 - loserKeep x its own chance of winning (0: every man); the survivors fall back
+  leaderFall: 0.5,      // a leader whose army loses falls this share as often as (1 - its chance of winning)
   aiRetreatOdds: 0.9,   // the computer falls back when the attackers' chance is at least this
   // Developing a province costs improveFlat + wealth x (improveBase + improvePerLevel x level):
   // richer land repays a little faster, and each step takes longer to repay than the last.
@@ -68,7 +70,7 @@ const DEFAULTS = {
   warEagerness: 0.18,
   armyShare: 0.7,       // share of income the AI will spend on upkeep
   // Early victory, judged on income.
-  victoryShare: 0.45,   // share of the whole map's income
+  victoryShare: 0.4,    // share of the whole map's income
   victoryRatio: 1.5,    // times the income of the next biggest earner
   // Extremely Hard and above: every computer court collects this much gold on top of its income. It is gold only:
   // income shares, the victory lines and the balance of power all read the income without it.
@@ -106,11 +108,11 @@ const DEFAULTS = {
   cardRebels: 1,        // 1: beating rebels earns cards too
   cardCharter: 20,      // royal charter: this much more land free of tax
   cardGuild: 0.25,      // armourers' guild: one kind costs this share less
-  cardGuard: 0.25,      // royal bodyguard: this share of the leader's falls become escapes
+  cardGuard: 0.25, guardFull: 1,      // royal bodyguard: this share of the leader's falls become escapes
   cardPilgrim: 8, cardPilgrimTurns: 20,   // pilgrim road: gold a turn, for this many turns
   cardMerc: 2, cardMercTurns: 10,         // mercenary company: men a turn at the leader, for this many turns
   cardTithe: 3,                           // church tithes: gold a turn while held
-  cardPlague: 0.3,                        // plague: share of an enemy garrison that dies
+  cardPlague: 0.25,                        // plague: share of an enemy garrison that dies
   cardHarvest: 0.5, cardHarvestTurns: 5,  // bountiful harvest: this share of income again, for this many turns
   cardFortify: 0.3, cardFortifyTurns: 6,  // hold the walls: garrisons defend this share harder, for this many turns
   cardCrusade: 0.2, cardCrusadeTurns: 6,  // holy war: armies attack this share harder, for this many turns
@@ -149,19 +151,20 @@ const DEFAULTS = {
   eventMin: 25, eventMax: 55,             // each later one this many turns after the last
   eventWarn: 2,                           // announced this many turns ahead
   southLat: 45,                           // provinces south of this latitude are southern Europe
-  harvestCut: 0.35, harvestTurns: 5,      // failed harvest: income lost, for this many turns
-  harvestLoss: 0.04,                      // and this share of each garrison lost each of those turns
+  harvestCut: 0.5, harvestTurns: 5,      // failed harvest: income lost, for this many turns
+  harvestLoss: 0.1,                       // and this share of each garrison lost each of those turns
   unrestMin: 4,                           // general unrest spares realms smaller than this
-  plagueTurns: 3, plagueToll: 0.18,       // plague: an infected garrison loses this share a turn, for this many turns
-  plagueSpread: 6, plagueChance: 0.4,     // it spreads for this many turns, to each neighbour with troops at this chance
-  plagueCap: 12,                          // and reaches this many provinces at most
+  unrestPer: 6,                           // and takes one province for every this many a realm holds
+  plagueTurns: 3, plagueToll: 0.2, plagueCut: 0.5,       // plague: an infected garrison loses this share a turn, for this many turns
+  plagueSpread: 10, plagueChance: 1,      // it spreads for this many turns, to each neighbour with troops at this chance
+  plagueCap: 20,                          // and reaches this many provinces at most
   schismTurns: 10, schismRel: 30,         // papal schism: how long it lasts, and how far rivals fall out
   schismWars: 3, schismWarChance: 0.5,    // at most this many wars over it, each pair of rival neighbours at this chance
-  raidTurns: 3,                           // vikings and pirates: one landing a turn for this many turns
+  raidTurns: 5,                           // vikings and pirates: one landing a turn for this many turns
   raidBase: 8, raidCap: 60,               // raiders: at least this many men, at most this many
-  raidMin: 0.85, raidMax: 1.35,           // their strength against the garrison's
-  raidLoot: 10,                           // gold carried off from a province taken: this plus 4 x its wealth
-  cardOdds: <Record<string, number>>{ common: 0.6, uncommon: 0.25, rare: 0.1, legendary: 0.05 }   // how often each rarity is drawn
+  raidMin: 1, raidMax: 1.6,           // their strength against the garrison's
+  raidLoot: 20,                           // gold carried off from a province taken: this plus 4 x its wealth
+  cardOdds: <Record<string, number>>{ common: 0.55, uncommon: 0.3, rare: 0.1, legendary: 0.05 }   // how often each rarity is drawn
 };
 
 /**

@@ -138,7 +138,13 @@ export function hoardLoss(gold: number) {
   return Math.max(0, gold - CFG.hoardFree) * CFG.hoardTax;
 }
 export function provIncome(p: Province) {
-  return p.wealth * (1 + 0.5 * (p.level - 1)) * settled(p) * ((p.famine ?? 0) > 0 ? 1 - CFG.harvestCut : 1);
+  return (
+    p.wealth *
+    (1 + 0.5 * (p.level - 1)) *
+    settled(p) *
+    ((p.famine ?? 0) > 0 ? 1 - CFG.harvestCut : 1) *
+    ((p.plague ?? 0) > 0 ? 1 - ((CFG.plagueCut as number) || 0) : 1)
+  );
 }
 // Share of its income a newly conquered province pays while it settles.
 export function settled(p: Province) {
@@ -228,7 +234,12 @@ export function holding(p: Province) {
   return defendStrength(p.u, p.q, null);
 }
 
+/** How many of province i's neighbours f holds: its roads out through f's own land. */
+export function roadsOut(G: GameState, f: FactionId, i: ProvIndex) {
+  return G.provinces[i].adj.filter((j) => G.provinces[j].owner === f).length;
+}
 export function log(G: GameState, type: string, text: string, who: FactionId[], where?: ProvIndex | null) {
+  if (G.sim) return; // a simulation copy keeps no log
   G.log.push({ turn: G.turn, type: type, text: text, who: who || [], where: where });
   if (G.log.length > 4000) G.log.splice(0, 1000);
 }

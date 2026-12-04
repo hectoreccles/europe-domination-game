@@ -145,6 +145,8 @@ export interface Faction {
   hand?: Card[];
   cards?: number;
   boost?: Record<string, number>;
+  /** Better troops played for good (permanent kind boosts). */
+  perm?: Record<string, number>;
   cheap?: Record<Kind, number>;
   guard?: number;
   charter?: number;
@@ -262,8 +264,10 @@ export interface EventWarning {
   region?: string;
   /** Plague: where it breaks out. */
   p?: ProvIndex;
-  /** Unrest: the province each court will lose. */
+  /** Unrest: the province each court will lose (saves from before v41). */
   targets?: Record<FactionId, ProvIndex>;
+  /** Unrest: the provinces each court will lose. */
+  lose?: Record<FactionId, ProvIndex[]>;
   /** Schism: each court's pope. */
   sides?: Record<FactionId, string>;
   /** Schism: the player has chosen a side. */
@@ -368,6 +372,8 @@ export interface GameState {
   planner?: FactionId;
   /** True on the lookahead's copies of the state (see cloneState). */
   clone?: boolean;
+  /** Sim mode (see sim.ts): a copy for the AI's search, which keeps no log or battle reports. */
+  sim?: boolean;
   /** Per-turn caches of the balance of power (see power.ts and victory.ts). */
   _rise?: { turn: number; h: FactionId | null; a: number };
   _nbr?: { turn: number } & Record<FactionId, { h: FactionId | null; a: number }>;

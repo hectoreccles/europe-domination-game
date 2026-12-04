@@ -2,7 +2,6 @@
 import type { EventWarning, FactionId, GameState, LogEntry } from '../../engine/types.ts';
 import { Painted } from '../components/common.tsx';
 import { PopeChoice } from '../panes/Command.tsx';
-import { leaderOf } from '../recruit.ts';
 
 /** The button that closes the dialog. */
 function Ok({ label, onOk }: { label: string; onOk: () => void }) {
@@ -30,7 +29,15 @@ export function EventNews(props: {
   const { G, me, ls, warn, onOk, onPope } = props;
   const mine = ls.filter((l) => !l.who.length || l.who.length > 1 || l.who[0] === me),
     others = ls.length - mine.length;
-  const t = warn && warn.type === 'unrest' && warn.targets ? warn.targets[me] : null;
+  const ts =
+    warn && warn.type === 'unrest'
+      ? (warn.lose
+          ? warn.lose[me] || []
+          : warn.targets && warn.targets[me] != null
+            ? [warn.targets[me]!]
+            : []
+        ).filter((t) => G.provinces[t]!.owner === me)
+      : [];
   return (
     <>
       <div class="evcard">
@@ -39,10 +46,9 @@ export function EventNews(props: {
             <Painted text={l.text} />
           </p>
         ))}
-        {t != null && G.provinces[t]!.owner === me ? (
+        {ts.length ? (
           <p class="me">
-            Yours is {G.provinces[t]!.name}. Move {leaderOf(G, me)} there to keep it loyal; otherwise its garrison falls back to a
-            neighbouring province.
+            Yours: {ts.map((t) => G.provinces[t]!.name).join(', ')}. Their garrisons will fall back to a neighbouring province.
           </p>
         ) : null}
         {others ? (

@@ -106,11 +106,12 @@ function OwnProvince({ G, me, F, p }: { G: GameState; me: FactionId; F: Faction;
           <Qm tip={settlingText(p)} />
         </p>
       ) : null}
-      {evw && evw.type === 'unrest' && evw.targets && evw.targets[me] === p.i ? (
+      {evw &&
+      evw.type === 'unrest' &&
+      ((evw.lose && (evw.lose[me] || []).indexOf(p.i) >= 0) || (evw.targets && evw.targets[me] === p.i)) ? (
         <p class="hint evhint">
-          Unrest: {p.name} will rise in revolt {evw.at - G.turn <= 1 ? 'next turn' : `in ${evw.at - G.turn} turns`} unless {leaderOf(G, me)}{' '}
-          is here.
-          <Qm tip="If it rises, its garrison falls back to a neighbouring province." />
+          Unrest: {p.name} will rise in revolt {evw.at - G.turn <= 1 ? 'next turn' : `in ${evw.at - G.turn} turns`}.
+          <Qm tip="When it rises, its garrison falls back to a neighbouring province." />
         </p>
       ) : null}
       <button class="armybtn" data-act="army" disabled={!free}>
@@ -706,7 +707,7 @@ function BattleCard({ G, me }: { G: GameState; me: FactionId }) {
             })}
           </select>
           <Qm
-            tip={`Retreating abandons ${t.name}. The road costs ${Math.round(E.CFG.retreatToll * 100)}% of the garrison times the attackers’ ${pct(r.p)} chance, less for horsemen.`}
+            tip={`Retreating abandons ${t.name}. The road costs ${Math.round(E.CFG.retreatToll * 100)}% of what losing would (${pct(r.share)} of the garrison at these odds), less for horsemen.`}
           />
         </div>
       ) : null}
