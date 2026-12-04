@@ -39,8 +39,9 @@ src/styles/    the stylesheet
 tests/         golden master, data checks, DOM and visual comparisons
 tools/         Node command-line tools (AI A/B test, map geometry)
 legacy/        a frozen copy of the original single-file game, the reference the tests compare against
-aitest/, train/, engine.js, data.js, geometry.js, stages.js
-               the original AI experiment and training scripts (run with JavaScriptCore), kept until the AI is rewritten
+aitest/, train/, stages.js, engine.js, data.js, geometry.js
+               the original AI test and training scripts, run with JavaScriptCore, and the engine copy they load;
+               kept until the AI is rewritten. train/ also holds the trained brains (hard2_brain.json, runs/)
 ```
 
 ## AI tools
