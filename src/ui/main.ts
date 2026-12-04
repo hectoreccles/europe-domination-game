@@ -5,6 +5,8 @@ import '@fontsource/alegreya-sans/400-italic.css';
 import '@fontsource/alegreya-sans/500.css';
 import '@fontsource/alegreya-sans/700.css';
 import '../styles/game.css';
+import '../styles/shell.css';
+import '../styles/panes.css';
 
 import { h, render } from 'preact';
 import { onPane, onPaneInput } from './actions.ts';
@@ -14,7 +16,6 @@ import { $, S } from './core.ts';
 import { renderAll, renderPane, TABS } from './frame.ts';
 import { buildMap } from './map/map.ts';
 import { renderOrders } from './map/orders.ts';
-import { fullW, glideTo, homeView, PZ, setView, zoomCentre } from './map/zoom.ts';
 import { openPast, PAST_KEY, showPast } from './past.ts';
 import { holdStop, onMoveDown, onRecruitClick, onRecruitDown } from './recruit.ts';
 import { finishReplay } from './replay.ts';
@@ -166,26 +167,6 @@ export function init() {
     if (at(e).closest && at(e).closest('button[data-hold]')) holdStop();
   });
   $('recruit').addEventListener('close', holdStop);
-  // Keys for the map: + and − zoom, 0 shows the whole map, H your realm, the arrows pan.
-  document.addEventListener('keydown', function (e) {
-    if (e.ctrlKey || e.metaKey || e.altKey || !S.G) return;
-    var t = at(e),
-      tag = t && t.tagName;
-    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || document.querySelector('dialog[open]')) return;
-    var v = PZ.v,
-      step = v.w * 0.15,
-      k = e.key;
-    if (k === '+' || k === '=') zoomCentre(1.5);
-    else if (k === '-' || k === '_') zoomCentre(1 / 1.5);
-    else if (k === '0') glideTo(0, 0, fullW());
-    else if (k === 'h' || k === 'H') homeView();
-    else if (k === 'ArrowLeft') glideTo(v.x - step, v.y, v.w);
-    else if (k === 'ArrowRight') glideTo(v.x + step, v.y, v.w);
-    else if (k === 'ArrowUp') glideTo(v.x, v.y - step, v.w);
-    else if (k === 'ArrowDown') glideTo(v.x, v.y + step, v.w);
-    else return;
-    e.preventDefault();
-  });
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape') return;
     if (S.replay) {
@@ -217,16 +198,19 @@ export function init() {
       renderChart();
     }
   });
-  $('chart').addEventListener('pointermove', onChartMove);
-  $('chart').addEventListener('pointerdown', onChartMove);
-  $('chart').addEventListener('mouseleave', onChartLeave);
-  // A window that changes shape keeps the whole map in view if that is what was showing.
+  // The chart lives in the Standings tab, so its pointer is followed on the pane.
+  const onChartPointer = function (e: PointerEvent) {
+    if (at(e).closest && at(e).closest('#chart')) onChartMove(e);
+    else if ($('ctip') && !$('ctip').hidden) onChartLeave();
+  };
+  $('pane').addEventListener('pointermove', onChartPointer);
+  $('pane').addEventListener('pointerdown', onChartPointer);
+  $('pane').addEventListener('pointerleave', function () {
+    if ($('ctip')) onChartLeave();
+  });
+  // The chart is drawn to its width, so a window that changes shape redraws it.
   window.addEventListener('resize', function () {
-    if (S.G) {
-      renderChart();
-      if (PZ.full) setView(0, 0, fullW());
-      else setView(PZ.v.x, PZ.v.y, PZ.v.w);
-    }
+    if (S.G && $('chart')) renderChart();
   });
   // Orders given this turn are kept when the window is hidden or closed.
   document.addEventListener('visibilitychange', function () {

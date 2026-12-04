@@ -107,6 +107,73 @@ export function OrdersSummary({
   );
 }
 
+/** The Command tab's orders: two short lines per destination, the target with its odds, then each army sent with its cancel. */
+function OrderLines({ G, me }: { G: GameState; me: FactionId }) {
+  const groups: Record<string, Order[]> = {},
+    keys: string[] = [];
+  for (const o of E.ordersOf(G, me)) {
+    const k = o.march != null ? `m${o.march}` : String(o.to);
+    if (!groups[k]) {
+      groups[k] = [];
+      keys.push(k);
+    }
+    groups[k].push(o);
+  }
+  return (
+    <ul class="cmd-orders">
+      {keys.map((key) => {
+        const list = groups[key]!,
+          first = list[0]!,
+          march = first.march != null ? E.marchById(G, first.march) : null,
+          to = march ? march.to : first.to,
+          t = G.provinces[to]!,
+          mine = t.owner === me,
+          pv = E.attackPreview(G, me, to);
+        return (
+          <li>
+            <div class="cmd-order-head">
+              <span class="cmd-order-to">
+                {mine ? 'March to ' : 'Attack '}
+                {t.name}
+              </span>
+              <span class="hint num">
+                {pv.men} men{march ? ` · arrives in ${turnsText(march.left)}` : ''}
+              </span>
+              {mine ? null : (
+                <span
+                  class="num cmd-odds"
+                  tabIndex={0}
+                  data-tip={`Strength ${Math.round(pv.strength)} against ${Math.round(pv.defence)}. Held by ${E.fname(G, t.owner)} with ${menText(t.men)}. The chance assumes the garrison stays as it is.`}
+                >
+                  {oddsPct(pv.chance)}
+                </span>
+              )}
+            </div>
+            <div class="cmd-sources">
+              {list.map((o) => (
+                <span class="cmd-source">
+                  {G.provinces[o.from]!.name} <span class="num">{o.men}</span>
+                  <button
+                    class="cmd-cancel"
+                    data-act="unorder"
+                    data-from={o.from}
+                    data-to={o.to}
+                    data-march={o.march != null ? o.march : undefined}
+                    aria-label={`Cancel order from ${G.provinces[o.from]!.name}`}
+                    title="Cancel this order"
+                  >
+                    ×
+                  </button>
+                </span>
+              ))}
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 const pc = (v: number) => Math.round(v * 100);
 
 /** The two bars to an early victory: share of Europe's income, and the lead over the next earner. */
@@ -115,23 +182,21 @@ export function VictoryMeter({ G, me }: { G: GameState; me: FactionId }) {
     C = E.CFG,
     V = E.victoryBar(G),
     hard = G.difficulty !== 'easy';
-  const bar = (value: number, max: number, met: boolean, parts: ComponentChildren) => (
-    <div class={`gauge${met ? ' met' : ''}`}>
-      <i style={{ width: `${Math.min(100, (value / max) * 100)}%` }} />
-      {parts}
+  const at = (v: number, max: number) => `${Math.min(100, (v / max) * 100)}%`;
+  const tick = (v: number, max: number, text: string) => (
+    <>
+      <b class="cmd-tick" style={{ left: at(v, max) }} />
+      <span class="cmd-tick-label" style={{ left: at(v, max) }}>
+        {text}
+      </span>
+    </>
+  );
+  const bar = (value: number, max: number, met: boolean, marks: ComponentChildren) => (
+    <div class={`cmd-gauge${met ? ' met' : ''}${marks ? ' marked' : ''}`}>
+      <i class="cmd-fill" style={{ width: at(value, max) }} />
+      {marks}
     </div>
   );
-  const tick = (v: number, max: number, text: string, cls?: string) => {
-    const x = `${Math.min(100, (v / max) * 100)}%`;
-    return (
-      <>
-        <b class="tk" style={{ left: x }} />
-        <span class={`lb${cls ? ` ${cls}` : ''}`} style={{ left: x }}>
-          {text}
-        </span>
-      </>
-    );
-  };
   let line: ComponentChildren = null;
   if (hard) {
     // Pressure on the leader in plain words.
@@ -163,56 +228,45 @@ export function VictoryMeter({ G, me }: { G: GameState; me: FactionId }) {
     else
       line = (
         <>
-          <b>No pressure on you.</b>
+          No pressure on you.
           <Qm
             tip={`It starts once you hold ${pc(C.balanceLow)}% of Europe’s income${gateWords(C, ' and earn more than any other court.', ' and lead the next earner by N×.')}`}
           />
         </>
       );
   }
-  const shareParts = (
+  const shareMarks = hard ? (
     <>
-      {hard ? (
-        <>
-          <span
-            class="band"
-            style={{ left: `${pc(C.balanceLow / V.share)}%`, width: `${pc((C.balanceHigh - C.balanceLow) / V.share)}%` }}
-          />
-          {tick(C.balanceLow, V.share, `${pc(C.balanceLow)}%`)}
-          {tick(C.balanceShare, V.share, `hegemon ${pc(C.balanceShare)}%`, 'up')}
-          {tick(C.balanceHigh, V.share, `${pc(C.balanceHigh)}%`)}
-        </>
-      ) : null}
-      {tick(V.share, V.share, `victory ${pc(V.share)}%`, 'end')}
+      <span class="cmd-band" style={{ left: at(C.balanceLow, V.share), width: at(C.balanceHigh - C.balanceLow, V.share) }} />
+      {tick(C.balanceShare, V.share, `hegemon ${pc(C.balanceShare)}%`)}
     </>
-  );
-  const ratioParts = (
-    <>
-      {hard ? tick(C.balanceRatio, V.ratio, gateWords(C, 'pressure', 'pressure N×'), 'up') : null}
-      {tick(V.ratio, V.ratio, `victory ${V.ratio}×`, 'end')}
-    </>
-  );
+  ) : null;
+  const ratioMarks = hard ? tick(C.balanceRatio, V.ratio, gateWords(C, 'pressure', `pressure ${C.balanceRatio}×`)) : null;
   return (
-    <>
-      <div class="eyebrow">
+    <section class="cmd-section">
+      <div class="eyebrow cmd-eyebrow">
         Road to victory · {diffName(G)}
         <Qm tip={`${hard ? 'Pressure on the leader builds across the shaded band. ' : ''}Fill both bars to claim an early victory.`} />
       </div>
-      {hard ? (
-        <p class="hint" style={{ margin: '0 0 8px' }}>
-          {line}
-        </p>
-      ) : null}
-      <div class="kv">
-        <span>Share of Europe’s income</span>
-        <span>{pc(d.share)}%</span>
+      {line ? <p class="hint cmd-pressure">{line}</p> : null}
+      <div class="cmd-meter">
+        <div class="cmd-meter-head">
+          <span>Share of Europe’s income</span>
+          <span class="num">
+            <b>{pc(d.share)}%</b> <span class="hint">of {pc(V.share)}%</span>
+          </span>
+        </div>
+        {bar(d.share, V.share, d.share >= V.share, shareMarks)}
       </div>
-      {bar(d.share, V.share, d.share >= V.share, shareParts)}
-      <div class="kv">
-        <span>Lead over {d.rival ? G.factions[d.rival]!.name : 'the next earner'}</span>
-        <span>{Math.min(d.ratio, 9.99).toFixed(2)}×</span>
+      <div class="cmd-meter">
+        <div class="cmd-meter-head">
+          <span>Lead over {d.rival ? G.factions[d.rival]!.name : 'the next earner'}</span>
+          <span class="num">
+            <b>{Math.min(d.ratio, 9.99).toFixed(2)}×</b> <span class="hint">of {V.ratio}×</span>
+          </span>
+        </div>
+        {bar(d.ratio, V.ratio, d.ratio >= V.ratio, ratioMarks)}
       </div>
-      {bar(d.ratio, V.ratio, d.ratio >= V.ratio, ratioParts)}
       {d.met ? (
         <div class="action">
           <button class="primary" data-act="claim">
@@ -220,7 +274,7 @@ export function VictoryMeter({ G, me }: { G: GameState; me: FactionId }) {
           </button>
         </div>
       ) : null}
-    </>
+    </section>
   );
 }
 
@@ -345,10 +399,10 @@ export function EventsBlock({ G, me }: { G: GameState; me: FactionId }) {
     );
   }
   return rows.length ? (
-    <>
-      <div class="eyebrow">Events</div>
-      <ul class="evlist">{rows}</ul>
-    </>
+    <section class="cmd-tile ${'wide'}">
+      <div class="cmd-tile-title">Events</div>
+      <ul class="evlist cmd-events">{rows}</ul>
+    </section>
   ) : null;
 }
 
@@ -373,6 +427,15 @@ function Fallen({ G, me }: { G: GameState; me: FactionId }) {
   );
 }
 
+/** One figure in a tile: the number large, what it is small beneath. */
+const Stat = ({ v, label, cls }: { v: ComponentChildren; label: ComponentChildren; cls?: string }) => (
+  <div class="cmd-stat">
+    <b class={`num${cls ? ` ${cls}` : ''}`}>{v}</b>
+    <span>{label}</span>
+  </div>
+);
+const signed = (n: number) => `${n >= 0 ? '+' : '−'}${Math.abs(n).toFixed(0)}`;
+
 export function Command() {
   const G = S.G,
     me = G.player!,
@@ -381,94 +444,100 @@ export function Command() {
   const C = E.CFG;
   const inc = E.income(G, me),
     up = E.upkeep(G, me);
-  const hasOrders = E.ordersOf(G, me).length > 0;
+  const orders = E.ordersOf(G, me).length;
   const act = atWork(G, me),
     pil = pilgrimGold(G, me) + (F.held || []).filter((c) => c.type === 'tithe').reduce((n, c) => n + E.cardSize(G, me, c), 0);
   const eff = E.efficiency(G, me),
     waste = E.hoardLoss(F.gold),
     net = inc - up - waste + pil;
+  const extras: ComponentChildren[] = [];
+  if (eff < 0.995) extras.push(<Tipq tip="Already taken off the income.">{Math.round((1 - eff) * 100)}% tax on a large realm</Tipq>);
+  if (pil) extras.push(<span>+{pil} from pilgrim roads and tithes</span>);
+  if (waste > 0)
+    extras.push(
+      <span class="cmd-warn">
+        −{waste.toFixed(0)} wasted: spend the gold beyond {C.hoardFree}
+      </span>,
+    );
   return (
     <>
       <Proposals />
-      <div class="eyebrow">Orders this turn</div>
-      {hasOrders ? (
-        <OrdersSummary G={G} me={me} />
-      ) : (
-        <p class="hint" style={{ margin: '0' }}>
-          None yet
-          <Qm tip="Pick one of your provinces, pick its army, then pick where it should go." />
-        </p>
-      )}
+      <section class="cmd-section">
+        <div class="eyebrow cmd-eyebrow">Orders this turn{orders ? <span class="cmd-count">{orders}</span> : null}</div>
+        {orders ? (
+          <OrderLines G={G} me={me} />
+        ) : (
+          <p class="hint cmd-none">None yet. Pick one of your provinces, pick its army, then pick where it should go.</p>
+        )}
+      </section>
       <VictoryMeter G={G} me={me} />
-      {G.cards ? (
-        <>
-          <div class="eyebrow">Fortune</div>
-          <div class="kv">
-            <span>Cards in hand</span>
-            <span>
-              {(F.held || []).length} of {C.handMax}
-            </span>
-            <span>At work</span>
-            <span>{act.length}</span>
+      <div class="cmd-tiles">
+        <section class={`cmd-tile wide${waste > 0 ? ' alert' : ''}`}>
+          <div class="cmd-tile-title">Treasury</div>
+          <div class="cmd-stats">
+            <Stat v={Math.floor(F.gold)} label="gold" />
+            <Stat v={`+${inc.toFixed(0)}`} label="income" />
+            <Stat v={`−${up.toFixed(0)}`} label="upkeep" />
+            <Stat v={signed(net)} label="net a turn" cls={net >= 0 ? 'cmd-pos' : 'cmd-neg'} />
           </div>
-        </>
-      ) : null}
-      <EventsBlock G={G} me={me} />
-      <div class="eyebrow">Treasury</div>
-      <div class="kv">
-        <span>Gold</span>
-        <span>{Math.floor(F.gold)}</span>
-        <span>Income after tax</span>
-        <span>+{inc.toFixed(0)}</span>
-        {eff < 0.995 ? (
-          <>
-            <span>
-              <Tipq tip="Already taken off the income above.">Tax on a large realm</Tipq>
-            </span>
-            <span>{Math.round((1 - eff) * 100)}%</span>
-          </>
+          {extras.length ? (
+            <div class="cmd-extras">
+              {extras.map((x, i) => (
+                <>
+                  {i ? ' · ' : ''}
+                  {x}
+                </>
+              ))}
+            </div>
+          ) : null}
+        </section>
+        <section class="cmd-tile">
+          <div class="cmd-tile-title">
+            Troops
+            <Qm tip="New recruits are raised at this quality. Each level makes every man stronger in battle." />
+          </div>
+          <div class="cmd-stats">
+            <Stat
+              v={
+                <>
+                  {F.tech}
+                  <small>/{C.techMax}</small>
+                </>
+              }
+              label="quality"
+            />
+            <Stat v={`×${E.qualityMult(F.tech).toFixed(2)}`} label="strength" />
+          </div>
+          {F.tech < C.techMax ? (
+            <button class="cmd-tile-btn" data-act="tech" disabled={F.gold < E.techCost(F)}>
+              Train better · {E.techCost(F)} gold
+            </button>
+          ) : (
+            <p class="hint cmd-tile-note">Your troops are the best there are.</p>
+          )}
+        </section>
+        {G.cards ? (
+          <section class="cmd-tile">
+            <div class="cmd-tile-title">Fortune</div>
+            <div class="cmd-stats">
+              <Stat
+                v={
+                  <>
+                    {(F.held || []).length}
+                    <small>/{C.handMax}</small>
+                  </>
+                }
+                label="in hand"
+              />
+              <Stat v={act.length} label="at work" />
+            </div>
+            <button class="cmd-tile-btn" data-tab="cards">
+              Open cards
+            </button>
+          </section>
         ) : null}
-        {pil ? (
-          <>
-            <span>Pilgrim roads and tithes</span>
-            <span>+{pil}</span>
-          </>
-        ) : null}
-        <span>Army upkeep</span>
-        <span>−{up.toFixed(0)}</span>
-        {waste > 0 ? (
-          <>
-            <span>Waste on gold beyond {C.hoardFree}</span>
-            <span>−{waste.toFixed(0)}</span>
-          </>
-        ) : null}
-        <span>Net per turn</span>
-        <span>
-          {net >= 0 ? '+' : '−'}
-          {Math.abs(net).toFixed(0)}
-        </span>
+        <EventsBlock G={G} me={me} />
       </div>
-      {waste > 0 ? (
-        <p class="hint" style={{ margin: '6px 0 0' }}>
-          Spend the gold beyond {C.hoardFree} before you end the turn.
-        </p>
-      ) : null}
-      <div class="eyebrow">Unit quality</div>
-      <div class="kv">
-        <span>Recruits</span>
-        <span>
-          quality {F.tech} of {C.techMax}
-        </span>
-        <span>Strength per man</span>
-        <span>×{E.qualityMult(F.tech).toFixed(2)}</span>
-      </div>
-      {F.tech < C.techMax ? (
-        <div class="action">
-          <button data-act="tech" disabled={F.gold < E.techCost(F)}>
-            Train better troops ({E.techCost(F)} gold)
-          </button>
-        </div>
-      ) : null}
     </>
   );
 }

@@ -618,22 +618,14 @@ table.send input {
   border-left: 1px solid var(--line);
 }
 
-.layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 330px;
-  gap: 12px;
-  align-items: start;
-}
 @media (max-width: 1080px) {
   .layout {
-    grid-template-columns: minmax(0, 1fr);
+    display: grid;
+    gap: 12px;
   }
   .layout > .maincol {
     display: contents !important;
-  } /* one column: the map, then the tabs, then the chart */
-  .layout > .maincol > .timeline {
-    order: 2;
-  }
+  } /* one column: the map, then the tabs */
 }
 .pstats {
   margin-top: 12px;
@@ -673,19 +665,6 @@ table.send input {
   border: 1px solid var(--line);
   border-radius: 8px;
   overflow: hidden;
-}
-.mapscroll {
-  overflow-x: auto;
-}
-/* The map keeps 4:3 but never runs taller than the window, so the whole of Europe is on screen at once. */
-#map {
-  display: block;
-  width: 100%;
-  min-width: 720px;
-  height: auto;
-  aspect-ratio: 4 / 3;
-  max-height: max(420px, calc(100vh - 100px));
-  user-select: none;
 }
 /* Beyond the map's frame the card shows as a mount, with a thin frame line around the map itself. */
 .margin {
@@ -756,59 +735,6 @@ table.send input {
 .badge circle {
   stroke: #fff;
   stroke-width: 1.5;
-}
-.gauge {
-  position: relative;
-  height: 10px;
-  background: var(--line);
-  border-radius: 5px;
-  margin: 4px 0 22px;
-}
-.gauge i {
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  background: var(--accent);
-  border-radius: 5px;
-}
-.gauge.met i {
-  background: var(--ally);
-}
-.gauge .band {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--war) 15%, transparent), color-mix(in srgb, var(--war) 65%, transparent));
-}
-.gauge .tk {
-  position: absolute;
-  top: -3px;
-  bottom: -3px;
-  width: 0;
-  border-left: 1.5px solid var(--ink);
-  opacity: 0.6;
-}
-.gauge .lb {
-  position: absolute;
-  top: 12px;
-  font-size: 10.5px;
-  line-height: 1;
-  color: var(--muted);
-  white-space: nowrap;
-  transform: translateX(-50%);
-}
-.gauge .lb.up {
-  top: auto;
-  bottom: 13px;
-}
-.gauge .lb.end {
-  left: auto !important;
-  right: 0;
-  transform: none;
-}
-.gauge + .kv {
-  margin-top: 6px;
 }
 #past .stats {
   display: grid;
@@ -1392,13 +1318,6 @@ table.kinds tr.leadrow td:first-child {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  max-height: calc(100vh - 98px);
-  min-height: 520px;
-}
-@media (max-width: 1080px) {
-  .side {
-    max-height: none;
-  }
 }
 .tabs {
   display: flex;
@@ -1410,8 +1329,6 @@ table.kinds tr.leadrow td:first-child {
   border: 0;
   border-radius: 0;
   background: none;
-  padding: 10px 2px;
-  font-size: 12.5px;
   color: var(--muted);
   border-bottom: 2px solid transparent;
   font-weight: 500;
@@ -1654,41 +1571,6 @@ table.stand {
   margin-top: 8px;
 }
 
-.dip {
-  display: grid;
-  gap: 8px;
-}
-.diprow {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 4px 8px;
-  align-items: center;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--line);
-}
-.diprow .acts {
-  display: flex;
-  gap: 4px;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-}
-.diprow .acts button {
-  padding: 3px 8px;
-  font-size: 13px;
-}
-.relbar {
-  grid-column: 1 / -1;
-  height: 5px;
-  background: var(--line);
-  border-radius: 3px;
-  position: relative;
-  overflow: hidden;
-}
-.relbar i {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-}
 .notice {
   border: 1px solid var(--accent);
   border-radius: 6px;
@@ -1922,29 +1804,7 @@ table.provs {
   background: color-mix(in srgb, var(--accent) 14%, transparent);
 }
 
-/* Timeline */
-.timeline {
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 10px 14px 6px;
-  position: relative;
-}
-.timeline .head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-.timeline h2 {
-  font-size: 19px;
-}
-#chart {
-  display: block;
-  width: 100%;
-  height: 180px;
-}
+/* The Provinces held chart (in the Standings tab) */
 #chart text {
   fill: var(--muted);
   font-size: 11px;
@@ -1965,33 +1825,6 @@ table.provs {
 #chart .cross {
   stroke: var(--muted);
   stroke-width: 1;
-}
-.news {
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 10px 14px;
-}
-.news .head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 10px;
-  flex-wrap: wrap;
-  margin-bottom: 6px;
-}
-.news h2 {
-  font-size: 19px;
-}
-.news .chron {
-  font-size: 13.5px;
-  gap: 4px;
-}
-.news .chron li {
-  grid-template-columns: 1fr;
-}
-.news .me {
-  font-weight: 700;
 }
 .fchip {
   display: inline-block;
@@ -2090,35 +1923,6 @@ table.provs {
   display: flex;
   gap: 6px;
   align-items: center;
-}
-/* Map zoom: pinch or drag on touch, buttons everywhere. */
-#map {
-  touch-action: none;
-}
-#map.panning {
-  cursor: grabbing;
-}
-.zoomctl {
-  position: absolute;
-  right: 10px;
-  bottom: 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  z-index: 2;
-}
-.zoomctl button {
-  width: 34px;
-  height: 34px;
-  padding: 0;
-  font-size: 19px;
-  line-height: 1;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
-}
-.zoomctl button.fit {
-  font-size: 13px;
-  display: grid;
-  place-items: center;
 }
 .mobileonly {
   display: none;
@@ -2239,9 +2043,9 @@ table.provs {
     min-height: 40px;
   }
   #map {
-    min-width: 0;
+    display: block;
+    width: 100%;
     height: min(62vh, 560px);
-    max-height: none;
   }
   .margin {
     fill: var(--sea);
@@ -2251,14 +2055,6 @@ table.provs {
   }
   .mapcard {
     scroll-margin-top: 110px;
-  }
-  .zoomctl {
-    display: grid;
-    grid-template-columns: 44px 44px;
-  } /* two by two, so the buttons cover less of the small map */
-  .zoomctl button {
-    width: 44px;
-    height: 44px;
   }
   .orders {
     position: fixed;
@@ -2310,13 +2106,9 @@ table.provs {
     overflow-x: auto;
   }
   .provs td button,
-  .diprow .acts button,
+  .dip-acts button,
   .olist button {
     min-height: 36px;
-  }
-  .timeline .head .hint,
-  .news .head .hint {
-    font-size: 12px;
   }
   .banner div {
     margin: 0 16px;

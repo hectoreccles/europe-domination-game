@@ -1,0 +1,414 @@
+/* Side-panel tabs: Command, Chronicle, News, Diplomacy, Standings, Provinces. */
+
+/* Shared: fill the pane and scroll a log or chart in the leftover height. */
+.pane-fill {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.pane-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  align-content: start;
+  margin-inline: -4px;
+  padding-inline: 4px;
+}
+
+/* News of the last turn (top of the Chronicle). */
+.news {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  background: color-mix(in srgb, var(--ink) 3%, transparent);
+}
+.news-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 10px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+.news-title {
+  font-size: 17px;
+}
+.news-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  font-size: 13.5px;
+  line-height: 1.35;
+}
+.news-me {
+  font-weight: 700;
+}
+
+/* Command: orders, the road to victory, then the realm in tiles. */
+.cmd-section {
+  margin-bottom: 18px;
+}
+.cmd-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  margin: 0 0 8px;
+}
+.cmd-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.cmd-none {
+  margin: 0;
+  line-height: 1.4;
+}
+
+.cmd-orders {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.cmd-orders li {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 6px 8px 6px 10px;
+}
+.cmd-order-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.cmd-order-to {
+  font-weight: 700;
+  margin-right: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cmd-odds {
+  font-weight: 700;
+  color: var(--accent);
+}
+.cmd-sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+.cmd-source {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.cmd-cancel {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: 50%;
+  line-height: 1;
+  font-size: 14px;
+  color: var(--muted);
+}
+.cmd-cancel:hover {
+  color: var(--war);
+}
+
+.cmd-pressure {
+  margin: 0 0 10px;
+}
+.cmd-meter + .cmd-meter {
+  margin-top: 12px;
+}
+.cmd-meter-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 14px;
+  margin-bottom: 6px;
+}
+.cmd-meter-head .hint {
+  font-size: 12px;
+}
+.cmd-gauge {
+  position: relative;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--line);
+}
+.cmd-gauge.marked {
+  margin-bottom: 18px;
+}
+.cmd-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 4px;
+  background: var(--accent);
+}
+.cmd-gauge.met .cmd-fill {
+  background: var(--ally);
+}
+.cmd-band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--war) 15%, transparent), color-mix(in srgb, var(--war) 65%, transparent));
+}
+.cmd-tick {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  border-left: 1.5px solid var(--ink);
+  opacity: 0.6;
+}
+.cmd-tick-label {
+  position: absolute;
+  top: 12px;
+  font-size: 11px;
+  line-height: 1;
+  color: var(--muted);
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.cmd-tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.cmd-tile {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: color-mix(in srgb, var(--ink) 3%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.cmd-tile.wide {
+  grid-column: 1 / -1;
+}
+.cmd-tile.alert {
+  border-color: var(--accent);
+}
+.cmd-tile-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+.cmd-stats {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cmd-stat {
+  display: grid;
+  gap: 1px;
+}
+.cmd-stat b {
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.cmd-stat b small {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.cmd-stat span {
+  font-size: 12px;
+  color: var(--muted);
+}
+.cmd-pos {
+  color: var(--ally);
+}
+.cmd-neg {
+  color: var(--war);
+}
+.cmd-extras {
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.35;
+}
+.cmd-warn {
+  color: var(--accent);
+}
+.cmd-tile-btn {
+  margin-top: auto;
+  font-size: 13px;
+  padding: 4px 8px;
+}
+.cmd-tile-note {
+  margin: auto 0 0;
+  font-size: 12.5px;
+}
+.cmd-events {
+  font-size: 13.5px;
+}
+.cmd-events li {
+  padding: 4px 0;
+}
+
+/* Diplomacy: one compact row per court. */
+.dip-you {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+}
+.dip-you .warwith {
+  font-size: 12.5px;
+}
+.dip-list {
+  display: grid;
+}
+.dip-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0 10px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line);
+}
+.dip-row:last-child {
+  border-bottom: 0;
+}
+.dip-row .warwith {
+  font-size: 12px;
+  line-height: 1.3;
+}
+.dip-name {
+  min-width: 0;
+  gap: 6px;
+  font-weight: 500;
+}
+.dip-who {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dip-feel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.dip-feel .num {
+  min-width: 2.2em;
+  text-align: right;
+}
+.dip-relbar {
+  position: relative;
+  width: 40px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
+  overflow: hidden;
+}
+.dip-relbar i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+.dip-acts {
+  display: flex;
+  gap: 4px;
+  justify-content: flex-end;
+}
+.dip-acts button {
+  padding: 2px 9px;
+  font-size: 12.5px;
+  min-width: 48px;
+}
+
+/* Standings: table at its height, chart takes the rest. */
+.stand td {
+  padding-block: 4px 3px;
+}
+.stand td:first-child {
+  max-width: 0;
+  width: 100%;
+}
+.stand-name {
+  gap: 6px;
+  min-width: 0;
+}
+.stand-who {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.stand-note {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 11.5px;
+}
+.stand-bar {
+  height: 2px;
+  border-radius: 1px;
+  margin-top: 3px;
+  opacity: 0.85;
+}
+.stand-feared {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+.stand-label {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 11.5px;
+}
+.stand-chart-head {
+  display: flex;
+  align-items: center;
+  margin-top: 10px;
+}
+.stand-chart-head .eyebrow {
+  margin: 0;
+}
+.stand-chart-box {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 90px;
+}
+.stand-chart {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Provinces: sticky column names while a long list scrolls. */
+.provs thead th {
+  position: sticky;
+  top: -14px;
+  z-index: 1;
+  background: var(--panel);
+}

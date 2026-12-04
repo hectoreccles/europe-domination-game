@@ -26,7 +26,7 @@ export function Standings() {
   const th = G.threat || {};
   const feared = G.order.filter((f) => G.factions[f]!.alive && th[f]! > 3).sort((a, b) => th[b]! - th[a]!);
   return (
-    <>
+    <div class="pane-fill">
       <div class="eyebrow">Ranked by income</div>
       <table class="stand">
         <thead>
@@ -35,7 +35,7 @@ export function Standings() {
             <th>Income</th>
             <th>Prov.</th>
             <th>Army</th>
-            <th>Quality</th>
+            <th>Qual.</th>
           </tr>
         </thead>
         <tbody>
@@ -43,30 +43,22 @@ export function Standings() {
             const F = G.factions[f]!;
             const wars = E.enemies(G, f).length,
               al = E.allies(G, f).length;
+            const note = F.alive
+              ? `${wars ? plural(wars, 'war', 'wars') : 'at peace'}${al ? ` · ${plural(al, 'ally', 'allies')}` : ''}`
+              : 'destroyed';
             return (
               <tr class={(F.alive ? '' : 'dead') + (f === me ? ' me' : '')} data-f={f}>
                 <td>
-                  <div class="fname">
+                  <div class="fname stand-name">
                     <span class="sw" style={{ background: F.color }} />
-                    {F.name}
-                    {f === me ? ' (you)' : ''}
+                    <span class="stand-who">
+                      {F.name}
+                      {f === me ? ' (you)' : ''}
+                    </span>
+                    {F.alive && me && f !== me ? <RelChip G={G} me={me} f={f} /> : null}
+                    <span class="relline stand-note">{note}</span>
                   </div>
-                  <div>
-                    {F.alive ? (
-                      <>
-                        {me && f !== me ? <RelChip G={G} me={me} f={f} /> : null}{' '}
-                        <span class="relline">
-                          {wars ? plural(wars, 'war', 'wars') : 'at peace'}
-                          {al ? ` · ${plural(al, 'ally', 'allies')}` : ''}
-                        </span>
-                      </>
-                    ) : (
-                      <span class="relline">Destroyed</span>
-                    )}
-                  </div>
-                  <div class="sbtrack">
-                    <div class="sizebar" style={{ width: `${(inc[f]! / scale) * 100}%`, background: F.color }} />
-                  </div>
+                  <div class="stand-bar" style={{ width: `${(inc[f]! / scale) * 100}%`, background: F.color }} />
                 </td>
                 <td>{Math.round(inc[f]!)}</td>
                 <td>{E.size(G, f)}</td>
@@ -77,25 +69,28 @@ export function Standings() {
           })}
         </tbody>
       </table>
-      <div class="eyebrow">
-        Feared by their neighbours
-        <Qm tip="Fast or large empires sour relations with their neighbours, who then ally and declare coalition wars." />
-      </div>
-      <p class="hint" style={{ margin: '0' }}>
-        {feared.length ? (
-          <>
-            {feared.map((f, i) => (
+      <p class="hint stand-feared">
+        <span class="stand-label">
+          Feared
+          <Qm tip="Fast or large empires sour relations with their neighbours, who then ally and declare coalition wars." />
+        </span>{' '}
+        {feared.length
+          ? feared.map((f, i) => (
               <>
                 {i ? ', ' : ''}
-                <b style={{ color: 'var(--ink)' }}>{G.factions[f]!.name}</b> (alarm {th[f]!.toFixed(0)})
+                <b style={{ color: 'var(--ink)' }}>{G.factions[f]!.name}</b> ({th[f]!.toFixed(0)})
               </>
-            ))}
-            .
-          </>
-        ) : (
-          'Nobody yet.'
-        )}
+            ))
+          : 'Nobody yet.'}
       </p>
-    </>
+      <div class="stand-chart-head">
+        <span class="eyebrow">Provinces held</span>
+        <Qm tip="Hover or tap the chart to read any turn. Hover a court in the table to trace its line. Above Easy, the reading shows how close the top earner is to becoming hegemon." />
+      </div>
+      <div class="stand-chart-box">
+        <svg id="chart" class="stand-chart" preserveAspectRatio="none" />
+        <div class="ctip" id="ctip" hidden />
+      </div>
+    </div>
   );
 }

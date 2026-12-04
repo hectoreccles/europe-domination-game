@@ -1,6 +1,7 @@
 // The Chronicle tab, and the list of a turn as it is played back.
 import type { GameState, LogEntry } from '../../engine/types.ts';
 import { FChip, Painted } from '../components/common.tsx';
+import { News } from '../components/News.tsx';
 import { type ReplayItem, S } from '../core.ts';
 import { year } from '../format.ts';
 import { itemText, OPENING } from '../replay.ts';
@@ -30,7 +31,7 @@ export function Chronicle() {
     LT = S.lastTurn;
   if (rp)
     return (
-      <>
+      <div class="pane-fill">
         <div class="rphead">
           <span>
             <b>Turn {rp.t0}</b> · AD {year(rp.t0)}
@@ -40,14 +41,16 @@ export function Chronicle() {
           </span>
           {rp.wait ? <span class="hint">Waiting for your answer</span> : <button data-act="skip">Skip</button>}
         </div>
-        {rp.i < 0 ? (
-          <p class="hint" style={gap}>
-            {OPENING}
-          </p>
-        ) : (
-          <ReplayList items={rp.items} upto={Math.min(rp.i, rp.items.length - 1)} live />
-        )}
-      </>
+        <div class="pane-scroll" id="chronlog">
+          {rp.i < 0 ? (
+            <p class="hint" style={gap}>
+              {OPENING}
+            </p>
+          ) : (
+            <ReplayList items={rp.items} upto={Math.min(rp.i, rp.items.length - 1)} live />
+          )}
+        </div>
+      </div>
     );
   if (S.chron === 'turn' && !LT) S.chron = 'major';
   const filter = (value: string, label: string) => (
@@ -65,13 +68,16 @@ export function Chronicle() {
   );
   if (S.chron === 'turn' && LT)
     return (
-      <>
+      <div class="pane-fill">
+        <News G={G} />
         {filters}
-        <p class="hint" style={gap}>
-          Turn {LT.turn}, in the order it was played.
-        </p>
-        <ReplayList items={LT.items} upto={LT.items.length - 1} live={false} />
-      </>
+        <div class="pane-scroll" id="chronlog">
+          <p class="hint" style={gap}>
+            Turn {LT.turn}, in the order it was played.
+          </p>
+          <ReplayList items={LT.items} upto={LT.items.length - 1} live={false} />
+        </div>
+      </div>
     );
   const items: LogEntry[] = [];
   for (let i = G.log.length - 1; i >= 0 && items.length < 250; i--) {
@@ -83,9 +89,10 @@ export function Chronicle() {
     items.push(l);
   }
   return (
-    <>
+    <div class="pane-fill">
+      <News G={G} />
       {filters}
-      <ul class="chron">
+      <ul class="chron pane-scroll" id="chronlog">
         {items.length ? null : (
           <li>
             <span class="t" />
@@ -101,7 +108,7 @@ export function Chronicle() {
           </li>
         ))}
       </ul>
-    </>
+    </div>
   );
 }
 

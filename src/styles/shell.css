@@ -1,0 +1,70 @@
+/* Desktop shell: header, then the map beside the side panel, filling the window.
+   Phones keep the one-column page in game.css. */
+@media (min-width: 1081px) {
+  .wrap {
+    box-sizing: border-box;
+    height: 100dvh;
+    max-width: none;
+    padding-block: 10px 14px;
+    grid-template-rows: auto minmax(0, 1fr);
+    overflow: hidden;
+  }
+  /* The map column is as wide as the board at the full height of its row (4:3; the header and padding take about 88px),
+     and the side panel takes the rest, never less than 360px. Where the panel needs that room, the map is narrower. */
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, calc((100dvh - 88px) * 4 / 3)) minmax(360px, 1fr);
+    gap: 12px;
+    min-height: 0;
+  }
+  .maincol {
+    min-width: 0;
+    min-height: 0;
+    display: grid;
+  }
+  .mapcard {
+    min-height: 0;
+  }
+  /* The whole board, as large as the card allows; what is left over shows as the card's mount. */
+  #map {
+    display: block;
+    width: 100%;
+    height: 100%;
+    user-select: none;
+  }
+  /* War notices sit low on the left, over the Sahara and the Atlantic, where they hide the least of Europe; two at most. */
+  .pops {
+    top: auto;
+    bottom: 12px;
+    width: min(290px, calc(100% - 24px));
+  }
+  .pops > :nth-last-child(n + 3) {
+    display: none;
+  }
+  .side {
+    min-height: 0;
+  }
+  .tabs button {
+    padding: 11px 4px 10px;
+    font-size: 13.5px;
+    position: relative;
+  }
+  .pane {
+    padding: 14px 16px;
+  }
+}
+
+/* A small dot on a tab with something new in it, such as the Chronicle after a turn. */
+.tabs button.dot {
+  position: relative;
+}
+.tabs button.dot::after {
+  content: "";
+  position: absolute;
+  top: 7px;
+  right: 2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}

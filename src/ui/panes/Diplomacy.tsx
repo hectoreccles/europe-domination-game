@@ -95,11 +95,12 @@ const ABBR: Record<FactionId, string> = {
   almohads: 'ALM',
 };
 
-/** How the player stands with one court, with the buttons to change it. */
+/** How the player stands with one court, on two lines: name and feeling with the buttons to change it, then its wars. */
 function CourtRow({ G, me, f }: { G: GameState; me: FactionId; f: FactionId }) {
   const r = Math.round(G.rel[f]![me]!),
     war = E.atWar(G, me, f),
-    al = E.allied(G, me, f);
+    al = E.allied(G, me, f),
+    name = G.factions[f]!.name;
   const k = me < f ? `${me}|${f}` : `${f}|${me}`;
   let acts;
   // A court answers one offer of peace a turn.
@@ -110,47 +111,54 @@ function CourtRow({ G, me, f }: { G: GameState; me: FactionId; f: FactionId }) {
           Refused
         </button>
       ) : (
-        <button data-act="peace" data-f={f}>
-          Offer peace
+        <button data-act="peace" data-f={f} title={`Offer peace to ${name}`}>
+          Peace
         </button>
       );
   else {
-    const wt = ((G.truces[k] ? `Truce until turn ${G.truces[k]}; breaking it angers everyone.` : '') + alliesWarn(G, me, f)).trim();
+    const wt = ((G.truces[k] ? `Truce until turn ${G.truces[k]}; breaking it angers everyone. ` : '') + alliesWarn(G, me, f)).trim();
     acts = (
       <>
         {al ? (
-          <button data-act="break" data-f={f}>
-            Break alliance
+          <button data-act="break" data-f={f} title={`Break the alliance with ${name}`}>
+            Break
           </button>
         ) : (
-          <button data-act="ally" data-f={f}>
-            Propose alliance
+          <button data-act="ally" data-f={f} title={`Propose an alliance to ${name}`}>
+            Ally
           </button>
         )}
-        <button class="danger" data-act="war" data-f={f} title={wt || undefined}>
-          Declare war
+        <button class="danger" data-act="war" data-f={f} title={`Declare war on ${name}${wt ? `. ${wt}` : ''}`}>
+          War
         </button>
       </>
     );
   }
   return (
-    <div class="diprow">
-      <div class="fname">
+    <div class="dip-row">
+      <div class="fname dip-name">
         <span class="sw" style={{ background: G.factions[f]!.color }} />
-        {G.factions[f]!.name} <RelChip G={G} me={me} f={f} />{' '}
-        <span class="relline num">
+        <span class="dip-who">{name}</span>
+        <RelChip G={G} me={me} f={f} />
+      </div>
+      <span class="dip-feel" data-tip={`How ${name} feel about you, from −100 to +100`} tabIndex={0}>
+        <span class="num">
           {r > 0 ? '+' : ''}
           {r}
         </span>
-      </div>
-      <div class="acts">{acts}</div>
+        <span class="dip-relbar">
+          <i
+            style={{
+              left: `${r < 0 ? 50 + r / 2 : 50}%`,
+              width: `${Math.abs(r) / 2}%`,
+              background: r < 0 ? 'var(--war)' : 'var(--ally)',
+            }}
+          />
+        </span>
+      </span>
+      <div class="dip-acts">{acts}</div>
       <WarLine G={G} f={f} />
       <StyleLine G={G} f={f} />
-      <div class="relbar">
-        <i
-          style={{ left: `${r < 0 ? 50 + r / 2 : 50}%`, width: `${Math.abs(r) / 2}%`, background: r < 0 ? 'var(--war)' : 'var(--ally)' }}
-        />
-      </div>
     </div>
   );
 }
@@ -207,31 +215,52 @@ function Matrix({ G }: { G: GameState }) {
   );
 }
 
+/** The two views of the tab: the courts one by one, or the table of how every court feels about every other. */
+function ViewToggle({ first }: { first: string }) {
+  const v = S.dipView || 'courts',
+    opt = (value: string, label: string) => (
+      <label>
+        <input type="radio" name="dv" value={value} checked={v === value} /> {label}
+      </label>
+    );
+  return (
+    <div class="filters">
+      {opt('courts', first)}
+      {opt('matrix', 'All relations')}
+    </div>
+  );
+}
+
 export function Diplomacy() {
   const G = S.G,
-    me = G.player;
+    me = G.player,
+    player = !!me && G.factions[me]!.alive;
+  if (S.dipView === 'matrix')
+    return (
+      <>
+        {player ? <Proposals /> : null}
+        <ViewToggle first={player ? 'Your courts' : 'Wars and alliances'} />
+        <Matrix G={G} />
+      </>
+    );
   return (
     <>
-      {me && G.factions[me]!.alive ? (
+      {player ? (
         <>
           <Proposals />
-          <div class="eyebrow">You</div>
-          <div class="dip">
-            <div class="diprow">
-              <div class="fname">
-                <Sw f={me} />
-                {G.factions[me]!.name}
-              </div>
-              <div />
-              <WarLine G={G} f={me} />
+          <ViewToggle first="Your courts" />
+          <div class="dip-you">
+            <div class="fname">
+              <Sw f={me!} />
+              {G.factions[me!]!.name}
             </div>
+            <WarLine G={G} f={me!} />
           </div>
-          <div class="eyebrow">Your standing with each court</div>
-          <div class="dip">
+          <div class="dip-list">
             {G.order
               .filter((f) => f !== me && G.factions[f]!.alive)
               .map((f) => (
-                <CourtRow G={G} me={me} f={f} />
+                <CourtRow G={G} me={me!} f={f} />
               ))}
           </div>
           {S.msg && S.tab === 'diplomacy' ? (
@@ -242,17 +271,16 @@ export function Diplomacy() {
         </>
       ) : (
         <>
-          <div class="eyebrow">Wars and alliances</div>
-          <div class="dip">
+          <ViewToggle first="Wars and alliances" />
+          <div class="dip-list">
             {G.order
               .filter((f) => G.factions[f]!.alive)
               .map((f) => (
-                <div class="diprow">
-                  <div class="fname">
+                <div class="dip-row">
+                  <div class="fname dip-name">
                     <Sw f={f} />
-                    {G.factions[f]!.name}
+                    <span class="dip-who">{G.factions[f]!.name}</span>
                   </div>
-                  <div />
                   <WarLine G={G} f={f} />
                   <StyleLine G={G} f={f} />
                 </div>
@@ -260,7 +288,6 @@ export function Diplomacy() {
           </div>
         </>
       )}
-      <Matrix G={G} />
     </>
   );
 }

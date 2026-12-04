@@ -1,12 +1,12 @@
 // Drawing the whole page: the tabs, the pane, the map and the header.
 import { type ComponentType, h, render } from 'preact';
+import type { FactionId, GameState } from '../engine/types.ts';
 import { renderChart } from './chart.ts';
 import { Treasury } from './components/News.tsx';
 import { $, E, S } from './core.ts';
 import { year } from './format.ts';
 import { renderMap } from './map/map.ts';
 import { renderOrders } from './map/orders.ts';
-import { renderNews } from './news.ts';
 import { Cards } from './panes/Cards.tsx';
 import { Chronicle } from './panes/Chronicle.tsx';
 import { Command } from './panes/Command.tsx';
@@ -29,9 +29,22 @@ export function renderPane() {
   else if (S.tab === 'diplomacy') Tab = Diplomacy;
   const pane = $('pane'),
     st = pane.scrollTop;
+  if (Tab === Chronicle) S.unseenNews = false;
   render(h(Tab, {}), pane);
-  pane.scrollTop = S.replay && S.tab === 'chronicle' ? pane.scrollHeight : st; // the newest line of the replay stays in view
+  pane.scrollTop = st;
+  // The newest line of the replay stays in view; the Chronicle's log scrolls in a box of its own.
+  const log = $('chronlog');
+  if (S.replay && log) log.scrollTop = log.scrollHeight;
+  if (Tab === Standings) renderChart();
   for (const t of TABS) $(`tab-${t}`).setAttribute('aria-selected', String(S.tab === t));
+  $('tab-chronicle').classList.toggle('dot', !!S.unseenNews);
+}
+/** The header's gold, explained: where the turn's net comes from. */
+function treasuryTip(G: GameState, me: FactionId) {
+  const inc = E.income(G, me),
+    up = E.upkeep(G, me),
+    waste = E.hoardLoss(G.factions[me]!.gold);
+  return `Income after tax +${inc.toFixed(0)}, army upkeep −${up.toFixed(0)}${waste > 0 ? `, waste on hoarded gold −${waste.toFixed(0)}` : ''}. The Command tab has the rest.`;
 }
 export function renderAll() {
   const G = S.G,
@@ -40,7 +53,10 @@ export function renderAll() {
     shown = rp ? rp.t0 : G.turn; // while the turn is played back, the header stays on the turn being shown
   $('turnNo').textContent = String(shown);
   $('year').textContent = `· AD ${year(shown)}`;
-  if (me && !rp) render(h(Treasury, { G, me }), $('treasury'));
+  if (me && !rp) {
+    render(h(Treasury, { G, me }), $('treasury'));
+    $('treasury').setAttribute('data-tip', treasuryTip(G, me));
+  }
   $('endTurnBtn').textContent = rp && !rp.wait ? 'Skip' : G.pending ? 'To the battle' : 'End turn';
   $('soundBtn').textContent = SFX.on() ? 'Sound on' : 'Sound off';
   $('soundBtn').setAttribute('aria-pressed', String(SFX.on()));
@@ -48,8 +64,6 @@ export function renderAll() {
   renderPane();
   renderOrders();
   if (rp) return; // the result waits until the turn has been played back
-  renderNews();
-  renderChart();
   const alive = !!me && G.factions[me]!.alive;
   if (me && !G.recorded && (G.winner || G.surrendered || !alive)) {
     recordResult(G);

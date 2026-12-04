@@ -1,4 +1,4 @@
-// The news under the map, the war notices flashed over it, and the treasury in the header.
+// The news of the last turn (top of the Chronicle), the war notices flashed over the map, and the treasury in the header.
 import type { FactionId, GameState, LogEntry } from '../../engine/types.ts';
 import { E, R } from '../core.ts';
 import { dots } from '../format.ts';
@@ -24,21 +24,11 @@ export const NEWS: Record<string, 1> = {
 const BATTLE = ['capture', 'repulse', 'clash'];
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 
-/** Every war, treaty and battle between powers in the turn just played. */
-export function News({ G }: { G: GameState }) {
+/** Every war, treaty and battle between powers in the turn just played: the first `limit`, the rest left to the log below. */
+export function News({ G, limit = 5 }: { G: GameState; limit?: number }) {
   const me = G.player;
   const last = G.history.length > 1 ? G.history[G.history.length - 1]!.turn : null;
-  if (last == null)
-    return (
-      <>
-        <div class="head">
-          <h2>Last turn in Europe</h2>
-        </div>
-        <p class="hint" style="margin:0">
-          Nothing yet.
-        </p>
-      </>
-    );
+  if (last == null) return null;
   const diplo: LogEntry[] = [],
     battles: LogEntry[] = [];
   for (const l of G.log) {
@@ -48,28 +38,25 @@ export function News({ G }: { G: GameState }) {
     (BATTLE.indexOf(l.type) >= 0 ? battles : diplo).push(l);
   }
   const items = diplo.concat(battles),
-    shown = items.slice(0, 14);
+    shown = items.slice(0, limit);
   return (
-    <>
-      <div class="head">
-        <h2>Last turn in Europe</h2>
+    <section class="news">
+      <div class="news-head">
+        <h2 class="news-title">Last turn in Europe</h2>
         <span class="hint">
-          Turn {last} · {diplo.length} diplomatic {plural(diplo.length, 'event', 'events')}, {battles.length}{' '}
-          {plural(battles.length, 'battle', 'battles')} between powers
+          Turn {last} · {diplo.length} diplomatic, {battles.length} {plural(battles.length, 'battle', 'battles')}
         </span>
       </div>
-      <ul class="chron">
+      <ul class="news-list">
         {items.length ? null : <li class="hint">A quiet turn: no new wars, treaties or battles between powers.</li>}
         {shown.map((l) => (
-          <li class={`k-${l.type}${me && l.who.indexOf(me) >= 0 ? ' me' : ''}`}>
-            <span>
-              <Painted text={l.text} />
-            </span>
+          <li class={me && l.who.indexOf(me) >= 0 ? 'news-me' : undefined}>
+            <Painted text={l.text} />
           </li>
         ))}
-        {items.length > shown.length ? <li class="hint">…and {items.length - shown.length} more in the Chronicle.</li> : null}
+        {items.length > shown.length ? <li class="hint">…and {items.length - shown.length} more below.</li> : null}
       </ul>
-    </>
+    </section>
   );
 }
 
