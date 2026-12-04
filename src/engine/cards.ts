@@ -657,7 +657,7 @@ export function dealEarned(G: GameState) {
     else aiTakeCard(G, d.f, offer, d.where);
   });
 }
-// A card's rough worth in gold, for the computer's choice (see stages.js cardvalue).
+// A card's rough worth in gold, for the computer's choice (see old-ai/stages.js cardvalue).
 export const CARD_WORTH: Record<string, number> = {
   charter: 150,
   guild: 110,

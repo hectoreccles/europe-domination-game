@@ -1,5 +1,5 @@
-// DRAFT, not verified: this port does not yet print the same numbers as the original stages.js
-// (`jsc stages.js -- 2 60 honest 0 "" - english,french` differs). The AI is due to be rewritten, so it was left here.
+// DRAFT, not verified: this port does not yet print the same numbers as the original old-ai/stages.js
+// (`cd old-ai && jsc stages.js -- 2 60 honest 0 "" - english,french` differs). The AI is due to be rewritten, so it was left here.
 //
 // Stage and exploit tester: plays one faction (the "bot") through many games and reports when it reaches each
 // share of Europe's income, and how often it wins.

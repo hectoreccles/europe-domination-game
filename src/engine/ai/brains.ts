@@ -5,7 +5,7 @@ import type { FactionId, GameState } from '../types.ts';
 import trained from './trained.json';
 
 // The computer's brain: the weights behind its decisions that are not rules of the game. A court with a
-// `brain` of its own (see train/) reads its weights from there; every other court uses these, or the CFG
+// `brain` of its own (see old-ai/train/) reads its weights from there; every other court uses these, or the CFG
 // setting of the same name.
 // biome-ignore format: aligned table
 export const BRAIN: Record<string, number> = {
@@ -53,12 +53,12 @@ export const BRAIN: Record<string, number> = {
   evalEnemy: 1.5        // ...and enemy armies at war at minus this
 };
 // Cunning: Hard's rules, with every computer court playing the brain it taught itself in practice games
-// (train/train.js). The weights live in trained.json, written by the training tools.
+// (old-ai/train/train.js). The weights live in trained.json, written by the training tools.
 export const TRAINED: Record<string, Record<string, number>> = trained;
 // Play styles for the computer courts. Feudal is the classic play (no brain: the BRAIN defaults). Cunning is each court's
 // trained brain. The others are hand-made changes to the defaults. Varied deals a style to every court at the start.
 // Charlemagne, dealt only in Varied, is the classic play with the Version 24 upgrades (see aiv).
-// Vigilant (Version 30, not dealt in Varied) is Cunning retrained against a fast-growing player (train/snow.js run snow1),
+// Vigilant (Version 30, not dealt in Varied) is Cunning retrained against a fast-growing player (old-ai/train/snow.js run snow1),
 // with the switches of STYLE_AIV on.
 export const STYLES: Record<string, Record<string, number> | null> = {
   feudal: null,
@@ -223,7 +223,7 @@ export const SMART: Record<string, number> = { strike: 1, opp: 1, guard2: 1, mas
 // Upgrades for one style only. Vigilant: rise (fears Europe's top earner from CFG.riseLow), nbr (fears a fast-growing
 // neighbour), hunt (goes after enemy leaders), loc (fears a neighbour that dominates its own region; Version 37).
 export const STYLE_AIV: Record<string, Record<string, number>> = { vigilant: { rise: 1, hunt: 1, nbr: 1, loc: 1 } };
-// AI upgrades under test: on for every court with CFG['ai_' + k], or for one court with F.aiv[k] (aitest/).
+// AI upgrades under test: on for every court with CFG['ai_' + k], or for one court with F.aiv[k] (old-ai/aitest/).
 export function aiv(G: GameState, f: FactionId, k: string) {
   const F = G.factions[f];
   if (SMART[k] && F && F.style && F.style !== 'feudal' && !CFG.ai_classic) return true;

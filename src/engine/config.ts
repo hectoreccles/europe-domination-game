@@ -42,7 +42,7 @@ const DEFAULTS = {
   truceTurns: 15,
   maxAllies: 3,
   proposalGap: 5,       // a court asks the player for peace or an alliance at most once in this many turns
-  // Brakes on runaway empires (see stages.js for the experiments behind them).
+  // Brakes on runaway empires (see old-ai/stages.js for the experiments behind them).
   // Large realms are taxed on the wealth of the land they hold, never on what development adds to it,
   // so conquest is braked and building up a province pays in full (less the realm's tax share).
   tax: 0.0045,          // share of all income lost per point of land wealth beyond taxFree (Easy and Medium)

@@ -18,13 +18,12 @@ npm run dev        # http://localhost:5173
 | `npm run dev` | Vite dev server with hot reload |
 | `npm run typecheck` | TypeScript, strict |
 | `npm run lint` / `npm run format` | Biome lint and format (check or fix) |
-| `npm test` | Vitest: data checks and the golden master (first turns of every scenario) |
-| `npm run test:golden` | The golden master over whole games (slow) |
-| `npm run test:dom` | Playwright: the built page against the original page, DOM for DOM |
-| `npm run test:visual` | Playwright: screenshots against the original page (baselines are from macOS) |
+| `npm test` | Vitest: the golden master (first turns of every scenario) and the geometry check |
+| `npm run test:golden` | The golden master over whole games (about a minute and a half) |
+| `npm run golden:record` | Re-record the golden master after a deliberate change to how the game plays |
 | `npm run build-geo` | Regenerate `src/data/geometry.json` from the map sources |
 
-CI runs the typecheck, lint, unit and golden tests, the build and the DOM test on every push and pull request.
+CI runs the typecheck, lint, unit and golden tests, and the build on every push and pull request.
 
 See [docs/architecture.md](docs/architecture.md) for how the code fits together, the rules that keep the engine deterministic, and how to change the game's behaviour on purpose.
 
@@ -36,12 +35,10 @@ src/engine/ai/ the computer courts (diplomacy, spending, military, trained brain
 src/data/      provinces, factions, relations and the map geometry
 src/ui/        the page: Preact components plus the code that drives them
 src/styles/    the stylesheet
-tests/         golden master, data checks, DOM and visual comparisons
+tests/         the golden master and the geometry check
 tools/         Node command-line tools (AI A/B test, map geometry)
-legacy/        a frozen copy of the original single-file game, the reference the tests compare against
-aitest/, train/, stages.js, engine.js, data.js, geometry.js
-               the original AI test and training scripts, run with JavaScriptCore, and the engine copy they load;
-               kept until the AI is rewritten. train/ also holds the trained brains (hard2_brain.json, runs/)
+old-ai/        the original AI test and training scripts and the copy of the original engine they load,
+               kept until the AI is rewritten (see old-ai/README.md)
 ```
 
 ## AI tools
@@ -50,4 +47,4 @@ aitest/, train/, stages.js, engine.js, data.js, geometry.js
 npm run ab -- --seeds 20 --up worthEdict --cfg upkeep=0.3   # paired A/B test of an AI change
 ```
 
-`tools/stages.ts` is an unfinished port of `stages.js` and does not yet give the same numbers. The other scripts in `aitest/` and `train/` still run under JavaScriptCore: `jsc stages.js -- 10 150 honest 0`.
+`tools/stages.ts` is an unfinished port of `old-ai/stages.js` and does not yet give the same numbers. The original scripts are in [old-ai/](old-ai/README.md).
