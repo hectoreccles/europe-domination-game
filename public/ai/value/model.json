@@ -1,0 +1,1 @@
+{"cfg": {"d": 64, "layers": 2, "heads": 4, "dec": 128, "dec_heads": 4, "ptr": 64, "dropout": 0.0}, "vocab": 145, "d": 64, "dec": 128}

@@ -16,7 +16,7 @@ import { Standings } from './panes/Standings.tsx';
 import { recordResult } from './past.ts';
 import { gameLabel, writeSave } from './saves.ts';
 import { SFX } from './sound.ts';
-import { stop } from './turn.ts';
+import { stop, thinking } from './turn.ts';
 
 export const TABS = ['command', 'provinces', 'cards', 'standings', 'chronicle', 'diplomacy'];
 export function renderPane() {
@@ -57,7 +57,8 @@ export function renderAll() {
     render(h(Treasury, { G, me }), $('treasury'));
     $('treasury').setAttribute('data-tip', treasuryTip(G, me));
   }
-  $('endTurnBtn').textContent = rp && !rp.wait ? 'Skip' : G.pending ? 'To the battle' : 'End turn';
+  $('endTurnBtn').textContent = thinking ? 'The courts deliberate…' : rp && !rp.wait ? 'Skip' : G.pending ? 'To the battle' : 'End turn';
+  ($('endTurnBtn') as HTMLButtonElement).disabled = thinking;
   $('soundBtn').textContent = SFX.on() ? 'Sound on' : 'Sound off';
   $('soundBtn').setAttribute('aria-pressed', String(SFX.on()));
   renderMap();
@@ -84,7 +85,7 @@ export function renderAll() {
     $('banner').hidden = false;
     $('bannerTitle').textContent = `${G.factions[G.winner]!.name} rule Europe`;
     $('bannerText').textContent = G.earlyWin
-      ? `Victory claimed in turn ${G.turn} (AD ${year(G.turn)}) with ${E.size(G, G.winner)} provinces. No rival could match them.`
+      ? `Europe dominated in turn ${G.turn} (AD ${year(G.turn)}) with ${E.size(G, G.winner)} provinces. No rival could match them.`
       : `Total domination in turn ${G.turn} (AD ${year(G.turn)}).`;
     stop();
   } else $('banner').hidden = true;

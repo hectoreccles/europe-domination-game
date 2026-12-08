@@ -1,0 +1,25 @@
+[project]
+name = "aitrain"
+version = "0.1.0"
+description = "Training for the computer courts of Fortunes of War"
+readme = "README.md"
+authors = [
+    { name = "Hector Eccles", email = "hectoreccles@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "numpy>=2.5.5",
+    "onnx>=1.23.2",
+    "onnxruntime>=1.32.0",
+    "onnxscript>=0.7.2",
+    "torch>=2.15.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.12.23,<0.13.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]

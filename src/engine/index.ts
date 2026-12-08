@@ -2,12 +2,6 @@
 // Pure logic with no DOM access, so it runs in the browser and headless (tests, tools).
 // EENGINE keeps the shape of the original single-file engine, so callers can use `E.fn(G, ...)`.
 import { improve, planMix, recruit, recruitMix, upgradeTech } from './actions.ts';
-import { garrisonNeed, threatAt } from './ai/assess.ts';
-import { BRAIN, gene, STYLE_AIV, STYLE_IDS, STYLES, TRAINED } from './ai/brains.ts';
-import { aiDiplomacy } from './ai/diplomacy.ts';
-import { aiMilitaryLookahead } from './ai/lookahead.ts';
-import { aiMilitary } from './ai/military.ts';
-import { aiSpend } from './ai/spend.ts';
 import {
   ALL_KINDS,
   addArmy,
@@ -25,8 +19,6 @@ import {
   VS,
 } from './army.ts';
 import {
-  aiPickCard,
-  aiTakeCard,
   CARD_NAMES,
   CARD_RARITY,
   CARD_SORT,
@@ -58,8 +50,19 @@ import {
 } from './cards.ts';
 import { assaultOdds, attackPreview, loserLoss, takeLosses } from './combat.ts';
 import { CFG, REBELS } from './config.ts';
-import { acceptsAlliance, acceptsPeace, allianceGround, breakAlliance, declareWar, formAlliance, makePeace } from './diplomacy.ts';
-import { CATHOLIC, chooseSide, EVENT_NAMES, eventStatus, POPES, REGION_NAMES, regionOf, unrestLose, unrestTarget } from './events.ts';
+import { breakAlliance, canSeek, declareWar, formAlliance, makePeace, seek, seeking, unseek } from './diplomacy.ts';
+import {
+  CATHOLIC,
+  chooseSide,
+  EVENT_NAMES,
+  eventStatus,
+  hasChosenSide,
+  POPES,
+  REGION_NAMES,
+  regionOf,
+  unrestLose,
+  unrestTarget,
+} from './events.ts';
 import { HOOK, leaderAt } from './leaders.ts';
 import { addMarch, marchById, marchesOf, roadThrough } from './marches.ts';
 import { addOrder, orderable, orderableArmy, ordersOf, removeOrder, reserved, reservedArmy } from './orders.ts';
@@ -75,7 +78,6 @@ import {
   boostOf,
   borders,
   cohesion,
-  courtBonus,
   defenceOf,
   defendStrength,
   efficiency,
@@ -91,7 +93,6 @@ import {
   income,
   keepShare,
   landWealth,
-  levelBonus,
   manCost,
   marginalKeep,
   matchup,
@@ -114,21 +115,16 @@ import {
   winProb,
 } from './queries.ts';
 import { resolveOrders, retreatOption } from './resolve.ts';
-import { deserialize, serialize } from './save.ts';
+import { deserialize, SAVE_VERSION, serialize } from './save.ts';
 import { newGame } from './setup.ts';
-import { decide, endTurn, finishTurn, pendingBattle, startTurn, threatLevels } from './turn.ts';
+import { decide, endTurn, finishTurn, pendingBattle, startTurn } from './turn.ts';
 import { claimVictory, dominance } from './victory.ts';
 
 const EENGINE = {
   CFG: CFG,
-  BRAIN: BRAIN,
-  TRAINED: TRAINED,
-  STYLES: STYLES,
-  STYLE_IDS: STYLE_IDS,
-  STYLE_AIV: STYLE_AIV,
-  gene: gene,
   REBELS: REBELS,
   newGame: newGame,
+  SAVE_VERSION: SAVE_VERSION,
   endTurn: endTurn,
   finishTurn: finishTurn,
   decide: decide,
@@ -190,8 +186,6 @@ const EENGINE = {
   taxRate: taxRate,
   victoryBar: victoryBar,
   revenue: revenue,
-  courtBonus: courtBonus,
-  levelBonus: levelBonus,
   marginalKeep: marginalKeep,
   hoardLoss: hoardLoss,
   alarm: alarm,
@@ -199,15 +193,6 @@ const EENGINE = {
   settled: settled,
   grossIncome: grossIncome,
   landWealth: landWealth,
-  threatLevels: threatLevels,
-  ai: {
-    diplomacy: aiDiplomacy,
-    spend: aiSpend,
-    military: aiMilitary,
-    lookahead: aiMilitaryLookahead,
-    threatAt: threatAt,
-    garrisonNeed: garrisonNeed,
-  },
   improve: improve,
   upgradeTech: upgradeTech,
   recruit: recruit,
@@ -215,9 +200,10 @@ const EENGINE = {
   makePeace: makePeace,
   formAlliance: formAlliance,
   breakAlliance: breakAlliance,
-  acceptsAlliance: acceptsAlliance,
-  acceptsPeace: acceptsPeace,
-  allianceGround: allianceGround,
+  seek: seek,
+  unseek: unseek,
+  seeking: seeking,
+  canSeek: canSeek,
   size: size,
   income: income,
   upkeep: upkeep,
@@ -259,6 +245,7 @@ const EENGINE = {
   taxBase: taxBase,
   eventStatus: eventStatus,
   chooseSide: chooseSide,
+  hasChosenSide: hasChosenSide,
   POPES: POPES,
   CATHOLIC: CATHOLIC,
   EVENT_NAMES: EVENT_NAMES,
@@ -267,7 +254,6 @@ const EENGINE = {
   unrestTarget: unrestTarget,
   unrestLose: unrestLose,
   skipOffer: skipOffer,
-  aiTakeCard: aiTakeCard,
   playCard: playCard,
   discardCard: discardCard,
   cannotPlay: cannotPlay,
@@ -277,7 +263,6 @@ const EENGINE = {
   plagueTarget: plagueTarget,
   truceTarget: truceTarget,
   recalcCards: recalcCards,
-  aiPickCard: aiPickCard,
   drawCards: drawCards,
   boostOf: boostOf,
   troopsCard: troopsCard,
@@ -286,12 +271,6 @@ const EENGINE = {
 
 export default EENGINE;
 export * from './actions.ts';
-export * from './ai/assess.ts';
-export * from './ai/brains.ts';
-export * from './ai/diplomacy.ts';
-export * from './ai/lookahead.ts';
-export * from './ai/military.ts';
-export * from './ai/spend.ts';
 export * from './army.ts';
 export * from './cards.ts';
 export * from './combat.ts';

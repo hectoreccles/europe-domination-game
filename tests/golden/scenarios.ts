@@ -1,7 +1,11 @@
-// Golden-master scenarios: whole games played from fixed seeds. The engine is deterministic
-// (a seeded PRNG kept in G.rs), so the same scenario must produce the same state, turn by turn,
-// in any faithful port of the engine. Each turn's serialized state is reduced to a short hash.
+// Golden-master scenarios: whole games played from fixed seeds, every court not played by the scripted
+// player played by the scripted AI (src/ai/agents.ts). The engine is deterministic (a seeded PRNG kept in
+// G.rs), so the same scenario must produce the same state, turn by turn. Each turn's serialized state is
+// reduced to a short hash.
 import { createHash } from 'node:crypto';
+import { courtsOf, ScriptedAgent } from '../../src/ai/agents.ts';
+import { applyPlan } from '../../src/ai/plan.ts';
+import { cloneState } from '../../src/engine/sim.ts';
 
 export interface Scenario {
   name: string;
@@ -13,27 +17,17 @@ export interface Scenario {
   player: string | null;
 }
 
-const DIFFS = ['easy', 'medium', 'hard', 'veryhard', 'extreme', 'outrageous', 'absurd'];
-const STYLES = ['feudal', 'cunning', 'varied', 'vigilant'];
 const PLAYERS = ['english', 'french', 'hre', 'byzantines', 'polish', 'spanish'];
 
 export const SCENARIOS: Scenario[] = (() => {
   const out: Scenario[] = [];
-  // Computer-only games across every difficulty and court style, cards on.
-  DIFFS.forEach((difficulty, i) => {
-    const style = STYLES[i % STYLES.length];
-    out.push({
-      name: `ai-${difficulty}-${style}`,
-      seed: 1000 + i * 7919,
-      turns: 120,
-      player: null,
-      opts: { difficulty, style, cards: true, cardsAll: true },
-    });
-  });
+  // Games with no player, cards on for every court.
+  for (let i = 0; i < 5; i++)
+    out.push({ name: `ai-${i + 1}`, seed: 1000 + i * 7919, turns: 120, player: null, opts: { cards: true, cardsAll: true } });
   // Feature switches: no cards, no events, no leaders.
-  out.push({ name: 'ai-nocards', seed: 4242, turns: 120, player: null, opts: { difficulty: 'hard', style: 'feudal' } });
-  out.push({ name: 'ai-noevents', seed: 5151, turns: 120, player: null, opts: { difficulty: 'hard', cards: true, events: false } });
-  out.push({ name: 'ai-noleaders', seed: 6262, turns: 120, player: null, opts: { difficulty: 'medium', cards: true, leaders: false } });
+  out.push({ name: 'ai-nocards', seed: 4242, turns: 120, player: null, opts: {} });
+  out.push({ name: 'ai-noevents', seed: 5151, turns: 120, player: null, opts: { cards: true, events: false } });
+  out.push({ name: 'ai-noleaders', seed: 6262, turns: 120, player: null, opts: { cards: true, leaders: false } });
   // A scripted human player through the UI's calls: recruit, improve, march, cards, battles, diplomacy.
   PLAYERS.forEach((player, i) => {
     out.push({
@@ -41,17 +35,14 @@ export const SCENARIOS: Scenario[] = (() => {
       seed: 777 + i * 104729,
       turns: 100,
       player,
-      opts: {
-        difficulty: DIFFS[(i + 1) % DIFFS.length],
-        style: STYLES[i % STYLES.length],
-        cards: true,
-        cardsAll: i % 2 === 0,
-        manual: i % 3 === 0,
-      },
+      opts: { cards: true, cardsAll: i % 2 === 0, manual: i % 3 === 0 },
     });
   });
   return out;
 })();
+
+/** The courts no person plays: the scripted AI (deterministic, with no network). */
+export const courts = courtsOf(() => ScriptedAgent);
 
 export const hash = (s: string): string => createHash('sha256').update(s).digest('hex').slice(0, 16);
 
@@ -80,10 +71,10 @@ function botTurn(E: Engine, G: Game, me: string): void {
   (F.held || []).forEach((c: Game, i: number) => {
     if (G.turn % 4 === 0 && !E.cannotPlay(G, me, c)) E.playCard(G, me, i);
   });
-  // Diplomacy: occasionally make peace with whoever accepts.
+  // Diplomacy: now and then seek peace with every enemy (made if they seek it too).
   if (G.turn % 7 === 3)
     E.enemies(G, me).forEach((e: string) => {
-      if (E.acceptsPeace(G, e, me)) E.makePeace(G, me, e);
+      E.seek(G, me, e, 'peace');
     });
   // Economy: develop the richest province, buy quality, then recruit with the preset mix.
   const mine = E.owned(G, me)
@@ -97,9 +88,9 @@ function botTurn(E: Engine, G: Game, me: string): void {
       if ((G.turn + j) % 3 === 0) E.recruit(G, me, at, k, 2 + j);
     });
   }
-  // War and marches: let the computer's own planner pick targets for this court half the time,
-  // otherwise march by hand to a hostile neighbour.
-  if (G.turn % 2 === 0) E.ai.military(G, me);
+  // War and marches: let the scripted AI plan the rest of this court's turn half the time, otherwise march
+  // by hand to a hostile neighbour.
+  if (G.turn % 2 === 0) applyPlan(G, me, ScriptedAgent.plan(cloneState(G), me) as number[]);
   else {
     for (const p of mine) {
       const free = E.availableArmy(p);
@@ -110,7 +101,6 @@ function botTurn(E: Engine, G: Game, me: string): void {
       }
     }
   }
-  if (G.turn % 11 === 10 && E.dominance(G, me).share > 0.5) E.claimVictory(G, me);
 }
 
 /**
@@ -127,7 +117,7 @@ export function playOn(E: Engine, G: Game, sc: Scenario, turns: number, onTurn?:
   const out: string[] = [];
   for (let t = 0; t < turns && !G.winner; t++) {
     if (sc.player) botTurn(E, G, sc.player);
-    let waiting = E.endTurn(G);
+    let waiting = E.endTurn(G, courts);
     // Battles waiting on the player's answer: alternate standing and falling back.
     for (let n = 0; waiting && n < 100; n++) {
       const B = E.pendingBattle(G);

@@ -1,23 +1,19 @@
 // Starting a new game from the map data.
 
-import { attachBrains, dealStyles, GAME_STYLES } from './ai/brains.ts';
 import { DEFAULT_MIX, mixArmy, REBEL_MIX, syncMen } from './army.ts';
 import { startCards } from './cards.ts';
-import { CFG, DIFFS, REBELS } from './config.ts';
+import { CFG, REBELS } from './config.ts';
 import { initEvents } from './events.ts';
+import { SAVE_VERSION } from './save.ts';
 import { recordHistory, startTurn } from './turn.ts';
-import type { Difficulty, GameData, GameOptions, GameState, GameStyle, Province } from './types.ts';
+import type { GameData, GameOptions, GameState, Province } from './types.ts';
 import { makeRand } from './util.ts';
 
 export function newGame(data: GameData, opts?: GameOptions): GameState {
   opts = opts || {};
-  let style = GAME_STYLES.indexOf(opts.style as string) >= 0 ? (opts.style as GameStyle) : 'feudal';
-  if (opts.difficulty === 'cunning') {
-    opts = Object.assign({}, opts, { difficulty: 'hard' as const });
-    if (!opts.style) style = 'cunning';
-  }
   const seed = opts.seed != null ? opts.seed : Math.floor(Math.random() * 1e9);
   const G = {
+    version: SAVE_VERSION,
     seed: seed,
     rs: seed | 0,
     turn: 0,
@@ -28,8 +24,6 @@ export function newGame(data: GameData, opts?: GameOptions): GameState {
     byId: {},
     factions: {},
     order: [],
-    rel: {},
-    base: {},
     wars: {},
     alliances: {},
     truces: {},
@@ -37,10 +31,8 @@ export function newGame(data: GameData, opts?: GameOptions): GameState {
     history: [],
     winner: null,
     player: opts.player || null,
-    difficulty: DIFFS.indexOf(opts.difficulty as Difficulty) >= 0 ? (opts.difficulty as Difficulty) : 'medium',
-    levels: 2,
-    style: style,
     proposals: [],
+    seek: {},
     marches: [],
     marchSeq: 0,
     manual: !!opts.manual,
@@ -110,20 +102,6 @@ export function newGame(data: GameData, opts?: GameOptions): GameState {
     };
     G.order.push(f[0]);
   });
-  G.order.forEach((a) => {
-    G.rel[a] = {};
-    G.base[a] = {};
-    G.order.forEach((b) => {
-      if (a !== b) {
-        G.rel[a][b] = 0;
-        G.base[a][b] = 0;
-      }
-    });
-  });
-  data.relations.forEach((r) => {
-    G.rel[r[0]][r[1]] = G.rel[r[1]][r[0]] = r[2];
-    G.base[r[0]][r[1]] = G.base[r[1]][r[0]] = r[2];
-  });
   Object.keys(data.start).forEach((f) => {
     data.start[f].forEach((pid) => {
       const F = G.factions[f];
@@ -154,8 +132,6 @@ export function newGame(data: GameData, opts?: GameOptions): GameState {
       syncMen(p);
     }
   });
-  if (G.style === 'varied') dealStyles(G);
-  attachBrains(G);
   if (G.cards) startCards(G);
   recordHistory(G);
   startTurn(G);

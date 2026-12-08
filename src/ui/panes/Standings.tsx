@@ -23,8 +23,10 @@ export function Standings() {
   for (const f of G.order) inc[f] = E.income(G, f);
   const fs = G.order.slice().sort((a, b) => inc[b]! - inc[a]! || E.size(G, b) - E.size(G, a));
   const scale = Math.max(1, inc[fs[0]!]!);
-  const th = G.threat || {};
-  const feared = G.order.filter((f) => G.factions[f]!.alive && th[f]! > 3).sort((a, b) => th[b]! - th[a]!);
+  const lead = fs.find((f) => G.factions[f]!.alive),
+    dom = lead ? E.dominance(G, lead) : null,
+    bar = E.victoryBar(G);
+  const pct = (x: number) => Math.round(x * 100);
   return (
     <div class="pane-fill">
       <div class="eyebrow">Ranked by income</div>
@@ -69,23 +71,21 @@ export function Standings() {
           })}
         </tbody>
       </table>
-      <p class="hint stand-feared">
-        <span class="stand-label">
-          Feared
-          <Qm tip="Fast or large empires sour relations with their neighbours, who then ally and declare coalition wars." />
-        </span>{' '}
-        {feared.length
-          ? feared.map((f, i) => (
-              <>
-                {i ? ', ' : ''}
-                <b style={{ color: 'var(--ink)' }}>{G.factions[f]!.name}</b> ({th[f]!.toFixed(0)})
-              </>
-            ))
-          : 'Nobody yet.'}
-      </p>
+      {lead ? (
+        <p class="hint stand-feared">
+          <span class="stand-label">
+            Leading
+            <Qm
+              tip={`A court wins outright once it earns ${pct(bar.share)}% of Europe’s income and ${bar.ratio}× as much as the next court.`}
+            />
+          </span>{' '}
+          <b style={{ color: 'var(--ink)' }}>{G.factions[lead]!.name}</b>, {pct(dom!.share)}% of Europe’s income and {dom!.ratio.toFixed(1)}
+          × the next court.
+        </p>
+      ) : null}
       <div class="stand-chart-head">
         <span class="eyebrow">Provinces held</span>
-        <Qm tip="Hover or tap the chart to read any turn. Hover a court in the table to trace its line. Above Easy, the reading shows how close the top earner is to becoming hegemon." />
+        <Qm tip="Hover or tap the chart to read any turn. Hover a court in the table to trace its line. The reading shows how close the top earner is to dominating Europe." />
       </div>
       <div class="stand-chart-box">
         <svg id="chart" class="stand-chart" preserveAspectRatio="none" />

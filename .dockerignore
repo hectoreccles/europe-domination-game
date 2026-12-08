@@ -1,0 +1,6 @@
+node_modules
+dist
+ai-train/.venv
+ai-train/data
+ai-train/runs
+.git

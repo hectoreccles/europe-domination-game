@@ -7,7 +7,6 @@ import { renderAll } from '../frame.ts';
 import { SFX } from '../sound.ts';
 import { Arrows, MapView, ProvTip } from './MapView.tsx';
 import { moveAll } from './orders.ts';
-import { initZoom, PZ } from './zoom.ts';
 
 /** A province's shape on the map. */
 export const provEl = (i: ProvIndex) => $('map').querySelector(`.prov[data-i="${i}"]`) as SVGPathElement;
@@ -16,19 +15,12 @@ export const provEl = (i: ProvIndex) => $('map').querySelector(`.prov[data-i="${
 export function buildMap() {
   const svg = $('map');
   svg.addEventListener('pointermove', (e) => {
-    if (e.pointerType === 'mouse' && !PZ.drag) onMapHover(e);
+    if (e.pointerType === 'mouse') onMapHover(e);
   });
   svg.addEventListener('mouseleave', () => {
     $('tip').hidden = true;
   });
-  svg.addEventListener('click', (e) => {
-    if (PZ.moved) {
-      PZ.moved = false;
-      return;
-    }
-    onMapClick(e);
-  });
-  initZoom(svg);
+  svg.addEventListener('click', onMapClick);
 }
 
 /** Restarts a province's flash, after it changed hands. */

@@ -6,7 +6,6 @@ import { E, S } from './core.ts';
 import { menText, oddsPct, turnsText } from './format.ts';
 import { renderAll, renderPane } from './frame.ts';
 import { moveAll, moveClick, renderOrders } from './map/orders.ts';
-import { keepInView, showProv } from './map/zoom.ts';
 import { recordResult } from './past.ts';
 import { openRecruit } from './recruit.ts';
 import { finishReplay } from './replay.ts';
@@ -20,6 +19,16 @@ export function onPane(e: Event) {
     G = S.G,
     me = G.player!; // the buttons that act for the player exist only in a player's game
   if (!b) return;
+  // A button that opens another tab, like the tab itself.
+  var tab = b.getAttribute('data-tab');
+  if (tab) {
+    finishReplay();
+    S.tab = tab;
+    S.msg = '';
+    SFX.tick();
+    renderPane();
+    return;
+  }
   if (!G.offer && !(S.replay && !S.replay.wait) && moveClick(b)) return;
   var act = b.getAttribute('data-act'),
     f = b.getAttribute('data-f') as FactionId;
@@ -28,7 +37,7 @@ export function onPane(e: Event) {
     if (act === 'skip') finishReplay();
     return;
   }
-  if (G.offer && ['card', 'drop', 'roomplay', 'cardback', 'skipcard', 'claim'].indexOf(act) < 0) {
+  if (G.offer && ['card', 'drop', 'roomplay', 'cardback', 'skipcard'].indexOf(act) < 0) {
     renderOrders();
     return;
   } // the choice of cards comes first, but victory can always be claimed
@@ -163,12 +172,10 @@ export function onPane(e: Event) {
     S.sel = +b.getAttribute('data-i')!;
     S.moveFrom = S.moveTo = null;
     SFX.tick();
-    showProv(S.sel);
   } else if (act === 'army') {
     S.moveFrom = S.sel;
     S.moveTo = null;
     SFX.select();
-    keepInView(S.moveFrom!);
   } else if (act === 'from') {
     S.moveFrom = +b.getAttribute('data-p')!;
     S.moveTo = S.sel;
@@ -231,25 +238,12 @@ export function onPane(e: Event) {
         E.removeOrder(G, x);
       });
     SFX.cancel();
-  } else if (act === 'claim') {
-    if (E.claimVictory(G, me)) {
-      G.offer = null;
-      G.offerWhere = null;
-      G.offerQueue = [];
-      S.pickK = null;
-      S.dialog = null;
-      SFX.victory();
-    }
   } else if (act === 'surrender') {
     G.surrendered = G.turn;
     S.dialog = null;
     SFX.defeat();
     recordResult(G);
     writeSave('auto', gameLabel(G));
-  } else if (act === 'fighton') {
-    G.victoryDeclined = true;
-    S.dialog = null;
-    SFX.order();
   } else if (act === 'close') {
     S.sel = null;
     S.moveFrom = S.moveTo = null;
@@ -268,25 +262,24 @@ export function onPane(e: Event) {
   } else if (act === 'delsave') {
     deleteSave(b.getAttribute('data-id')!);
     SFX.cancel();
-  } else if (act === 'ally') {
-    if (E.acceptsAlliance(G, f, me)) {
-      E.formAlliance(G, me, f);
-      S.msg = G.factions[f].name + ' accepted your alliance.';
-      SFX.diplo();
-    } else {
-      S.msg = G.factions[f].name + ' declined. Improve relations first (above +35), or find a common enemy.';
+  } else if (act === 'ally' || act === 'peace' || act === 'accept') {
+    // Seek an alliance or peace (or seek back what a court sought of you): made at the end of the turn if
+    // they seek it too. Asking again takes it back.
+    const what = act === 'accept' ? G.proposals[+b.getAttribute('data-i')!]!.type : act === 'ally' ? 'alliance' : 'peace',
+      o = act === 'accept' ? G.proposals[+b.getAttribute('data-i')!]!.from : f;
+    if (what !== 'peace' && what !== 'alliance') return renderAll();
+    if (E.seeking(G, me, o) === what) {
+      E.unseek(G, me, o);
+      S.msg = 'You no longer seek ' + (what === 'peace' ? 'peace' : 'an alliance') + ' with ' + G.factions[o].name + '.';
       SFX.cancel();
-    }
-  } else if (act === 'peace') {
-    if (G.peaceAsked && G.peaceAsked[f] === G.turn) return renderAll();
-    (G.peaceAsked = G.peaceAsked || {})[f] = G.turn;
-    if (E.acceptsPeace(G, f, me)) {
-      E.makePeace(G, me, f);
-      S.msg = 'Peace with ' + G.factions[f].name + '. Orders against them were cancelled.';
+    } else if (E.seek(G, me, o, what)) {
+      S.msg =
+        'You seek ' +
+        (what === 'peace' ? 'peace' : 'an alliance') +
+        ' with ' +
+        G.factions[o].name +
+        '. If they seek it too this turn, it is made when the turn ends.';
       SFX.diplo();
-    } else {
-      S.msg = G.factions[f].name + ' refused peace. Ask again next turn.';
-      SFX.cancel();
     }
   } else if (act === 'war') {
     E.declareWar(G, me, f);
@@ -296,17 +289,9 @@ export function onPane(e: Event) {
     E.breakAlliance(G, me, f);
     S.msg = 'Alliance with ' + G.factions[f].name + ' dissolved.';
     SFX.cancel();
-  } else if (act === 'accept' || act === 'decline') {
-    var p = G.proposals.splice(+b.getAttribute('data-i')!, 1)[0]!;
-    if (act === 'accept') {
-      if (p.type === 'alliance') E.formAlliance(G, me, p.from);
-      if (p.type === 'peace') E.makePeace(G, me, p.from);
-      if (p.type === 'callToArms') E.declareWar(G, me, p.against!, { defensive: true, noCall: true });
-      SFX.diplo();
-    } else {
-      if (p.type === 'callToArms') G.rel[p.from]![me] = Math.max(-100, G.rel[p.from]![me]! - 15);
-      SFX.cancel();
-    }
+  } else if (act === 'decline') {
+    G.proposals.splice(+b.getAttribute('data-i')!, 1);
+    SFX.cancel();
   }
   renderAll();
 }
@@ -321,6 +306,10 @@ export function onPaneInput(e: Event) {
   }
   if (t.name === 'cf') {
     S.chron = t.value;
+    renderPane();
+  }
+  if (t.name === 'dv') {
+    S.dipView = t.value === 'matrix' ? 'matrix' : 'courts';
     renderPane();
   }
 }

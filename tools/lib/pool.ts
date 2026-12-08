@@ -18,12 +18,22 @@ export function defaultWorkers() {
 }
 
 /**
- * Plays every job with `play` and returns the results in job order. With one worker the jobs run on this
+ * Plays every job with `play` (which may be async) and returns the results in job order. With one worker the jobs run on this
  * thread; otherwise `script` (the tool's own module, import.meta.url) is started `workers` times with
  * `settings` as its workerData, and must call serveJobs(play) at the top level.
  */
-export async function runJobs<J, R>(script: string, jobs: J[], play: (job: J) => R, workers: number, settings: unknown): Promise<R[]> {
-  if (workers <= 1 || jobs.length <= 1) return jobs.map(play);
+export async function runJobs<J, R>(
+  script: string,
+  jobs: J[],
+  play: (job: J) => R | Promise<R>,
+  workers: number,
+  settings: unknown,
+): Promise<R[]> {
+  if (workers <= 1 || jobs.length <= 1) {
+    const out: R[] = [];
+    for (const j of jobs) out.push(await play(j));
+    return out;
+  }
   const out: R[] = new Array(jobs.length);
   let next = 0;
   const start = (w: Worker) => {
@@ -49,8 +59,8 @@ export async function runJobs<J, R>(script: string, jobs: J[], play: (job: J) =>
 }
 
 /** In a worker thread: answers each job the main thread sends with play(job). */
-export function serveJobs<J, R>(play: (job: J) => R) {
-  parentPort!.on('message', ({ i, job }: { i: number; job: J }) => {
-    parentPort!.postMessage({ i, result: play(job) });
+export function serveJobs<J, R>(play: (job: J) => R | Promise<R>) {
+  parentPort!.on('message', async ({ i, job }: { i: number; job: J }) => {
+    parentPort!.postMessage({ i, result: await play(job) });
   });
 }

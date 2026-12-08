@@ -31,12 +31,9 @@ export function EventNews(props: {
     others = ls.length - mine.length;
   const ts =
     warn && warn.type === 'unrest'
-      ? (warn.lose
-          ? warn.lose[me] || []
-          : warn.targets && warn.targets[me] != null
-            ? [warn.targets[me]!]
-            : []
-        ).filter((t) => G.provinces[t]!.owner === me)
+      ? (warn.lose ? warn.lose[me] || [] : warn.targets && warn.targets[me] != null ? [warn.targets[me]!] : []).filter(
+          (t) => G.provinces[t]!.owner === me,
+        )
       : [];
   return (
     <>

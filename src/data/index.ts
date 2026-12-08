@@ -324,9 +324,7 @@ export const sea: string[] = [
   'cyprus-antioch',
 ];
 
-// [id, name, color, personality]
-// aggression: willingness to start wars. growth: economy vs army focus.
-// tech: priority on unit quality. caution: share of troops kept home. loyalty: chance of honouring alliances.
+// [id, name, color, traits]
 // startTech / startMen: head start for small nations. mix: the kinds of troops its starting garrisons are made of.
 // horseArchers: may raise horse archers (the Muslim powers, the Byzantines and the Polish).
 export const factions: FactionRow[] = [
@@ -335,11 +333,6 @@ export const factions: FactionRow[] = [
     'The English',
     '#c8312b',
     {
-      aggression: 0.6,
-      growth: 0.45,
-      tech: 0.5,
-      caution: 0.35,
-      loyalty: 0.75,
       startMen: 0.75,
       mix: { spear: 0.3, bow: 0.4, maa: 0.15, cav: 0.1, lcav: 0.05 },
     },
@@ -349,11 +342,6 @@ export const factions: FactionRow[] = [
     'The French',
     '#2a5cb8',
     {
-      aggression: 0.9,
-      growth: 0.35,
-      tech: 0.4,
-      caution: 0.2,
-      loyalty: 0.6,
       mix: { spear: 0.3, bow: 0.15, maa: 0.2, cav: 0.3, lcav: 0.05 },
     },
   ],
@@ -362,11 +350,6 @@ export const factions: FactionRow[] = [
     'H.R.E.',
     '#2b2b2b',
     {
-      aggression: 0.6,
-      growth: 0.45,
-      tech: 0.45,
-      caution: 0.35,
-      loyalty: 0.7,
       mix: { spear: 0.35, bow: 0.15, maa: 0.2, cav: 0.25, lcav: 0.05 },
     },
   ],
@@ -375,11 +358,6 @@ export const factions: FactionRow[] = [
     'The Italians',
     '#3a9a46',
     {
-      aggression: 0.25,
-      growth: 0.75,
-      tech: 0.6,
-      caution: 0.6,
-      loyalty: 0.85,
       startTech: 1,
       startMen: 1.5,
       mix: { spear: 0.35, bow: 0.3, maa: 0.2, cav: 0.1, lcav: 0.05 },
@@ -390,11 +368,6 @@ export const factions: FactionRow[] = [
     'The Spanish',
     '#e3b921',
     {
-      aggression: 0.5,
-      growth: 0.45,
-      tech: 0.45,
-      caution: 0.45,
-      loyalty: 0.8,
       startTech: 1,
       startMen: 1.4,
       mix: { spear: 0.3, bow: 0.15, maa: 0.15, cav: 0.2, lcav: 0.2 },
@@ -405,11 +378,6 @@ export const factions: FactionRow[] = [
     'The Danes',
     '#e57fb0',
     {
-      aggression: 0.35,
-      growth: 0.5,
-      tech: 0.5,
-      caution: 0.55,
-      loyalty: 0.85,
       startMen: 1.8,
       mix: { spear: 0.4, bow: 0.2, maa: 0.3, cav: 0.05, lcav: 0.05 },
     },
@@ -419,11 +387,6 @@ export const factions: FactionRow[] = [
     'The Polish',
     '#e8735f',
     {
-      aggression: 0.3,
-      growth: 0.5,
-      tech: 0.5,
-      caution: 0.6,
-      loyalty: 0.9,
       startMen: 1.4,
       horseArchers: true,
       mix: { spear: 0.35, bow: 0.15, maa: 0.15, cav: 0.2, lcav: 0.1, harch: 0.05 },
@@ -434,11 +397,6 @@ export const factions: FactionRow[] = [
     'The Byzantines',
     '#7a3fa6',
     {
-      aggression: 0.3,
-      growth: 0.6,
-      tech: 0.55,
-      caution: 0.55,
-      loyalty: 0.75,
       horseArchers: true,
       mix: { spear: 0.3, bow: 0.2, maa: 0.15, cav: 0.15, lcav: 0.1, harch: 0.1 },
     },
@@ -448,11 +406,6 @@ export const factions: FactionRow[] = [
     'The Turks',
     '#1f5e3a',
     {
-      aggression: 0.85,
-      growth: 0.3,
-      tech: 0.35,
-      caution: 0.25,
-      loyalty: 0.5,
       startTech: 1,
       startMen: 1.6,
       horseArchers: true,
@@ -464,11 +417,6 @@ export const factions: FactionRow[] = [
     'The Egyptians',
     '#c9a25a',
     {
-      aggression: 0.55,
-      growth: 0.5,
-      tech: 0.45,
-      caution: 0.4,
-      loyalty: 0.7,
       horseArchers: true,
       mix: { spear: 0.3, bow: 0.2, maa: 0.15, cav: 0.1, lcav: 0.1, harch: 0.15 },
     },
@@ -478,11 +426,6 @@ export const factions: FactionRow[] = [
     'The Almohads',
     '#7d1f22',
     {
-      aggression: 0.65,
-      growth: 0.45,
-      tech: 0.4,
-      caution: 0.35,
-      loyalty: 0.65,
       horseArchers: true,
       mix: { spear: 0.3, bow: 0.15, maa: 0.1, cav: 0.1, lcav: 0.25, harch: 0.1 },
     },
@@ -517,23 +460,6 @@ export const leaders: Record<FactionId, string> = {
   egyptians: 'Saladin',
   almohads: 'Yaqub al-Mansur',
 };
-
-// Historic grudges and friendships at the start (symmetric).
-export const relations: [FactionId, FactionId, number][] = [
-  ['english', 'french', -30],
-  ['spanish', 'almohads', -40],
-  ['byzantines', 'turks', -40],
-  ['egyptians', 'turks', 0],
-  ['hre', 'italians', -20],
-  ['hre', 'polish', -15],
-  ['hre', 'danes', -10],
-  ['hre', 'french', -10],
-  ['byzantines', 'italians', 10],
-  ['english', 'hre', 10],
-  ['polish', 'hre', 0],
-  ['egyptians', 'byzantines', -10],
-  ['spanish', 'french', 10],
-];
 
 // Listed easiest first; the page shows them in this order. The numbers are the honest bot’s win rates
 // (strong, then decent) over 60 games each on Hard in version 38. The Danes and Polish are rated Hard
@@ -583,5 +509,5 @@ export const ratings: Record<FactionId, Rating> = {
 };
 
 /** Everything newGame() needs, in the shape the engine has always taken. */
-const DATA: GameData = { provinces, land, sea, factions, start, relations, ratings, leaders };
+const DATA: GameData = { provinces, land, sea, factions, start, ratings, leaders };
 export default DATA;

@@ -1,6 +1,5 @@
 // Resolving a turn's orders: battles, sieges and retreats.
 
-import { gene } from './ai/brains.ts';
 import { addArmy, copyArmy, drawArmy, subArmy, syncMen, total } from './army.ts';
 import { cardEarned, dealEarned } from './cards.ts';
 import { assaultOdds, beaten, fight, loserLoss, men, merge, retreatWeights, takeLosses, wall } from './combat.ts';
@@ -14,7 +13,6 @@ import {
   atWar,
   availableArmy,
   boostOf,
-  changeRel,
   defendStrength,
   fname,
   hostile,
@@ -99,8 +97,7 @@ export function beginResolve(G: GameState) {
   attacks.forEach((a) => {
     const d = G.provinces[a.to].owner;
     if (d !== REBELS && !atWar(G, a.f, d) && G.factions[d].alive) {
-      const I = G.factions[a.f].intent;
-      declareWar(G, a.f, d, I && I.o === d && I.coalition ? { coalition: true } : undefined);
+      declareWar(G, a.f, d);
     }
   });
 
@@ -173,8 +170,8 @@ export function beginResolve(G: GameState) {
   }); // a court that fell in the field
 
   // 5. The battles for each province are fought in the order of play (see siegeOrder). Every attacked
-  //    garrison with a way out may fall back: the computer decides now, the player is asked when the
-  //    turn reaches that province.
+  //    garrison with a way out may fall back: by the court's standing order (retreatAt), or, for a player
+  //    who decides each battle (G.manual), when the turn reaches that province.
   const byTarget: Record<ProvIndex, Attacker[]> = {};
   attacks.forEach((a) => {
     if (!a.done && a.men > 0) (byTarget[a.to] = byTarget[a.to] || []).push(a);
@@ -192,7 +189,7 @@ export function beginResolve(G: GameState) {
       r = retreatOption(G, t, byTarget[i], P.targets);
     if (!r.can) return;
     if (G.manual && t.owner === G.player) P.queue.push(i);
-    else if (aiRetreats(G, t, r)) P.decisions[i] = r.to!; // set whenever r.can
+    else if (fallsBack(G, t, r)) P.decisions[i] = r.to!; // set whenever r.can
   });
   return runSieges(G);
 }
@@ -296,9 +293,17 @@ export function retreatOption(G: GameState, t: Province, atk: Attacker[], attack
     keptU: kept,
   };
 }
-export function aiRetreats(G: GameState, t: Province, r: RetreatOption) {
-  if (r.can && t.u.lead) return r.p >= gene(G, t.owner, 'leaderFlee'); // the leader is not risked on poor odds
-  return r.can && t.men >= 3 && r.p >= gene(G, t.owner, 'aiRetreatOdds');
+/**
+ * Whether the garrison of t falls back by its court's standing order: at the odds the court set for this
+ * turn (F.retreatAt, from its plan), or CFG.autoRetreat for a player who did not set one. A garrison
+ * holding its leader falls back at leaderFlee if that comes first.
+ */
+export function fallsBack(G: GameState, t: Province, r: RetreatOption) {
+  if (!r.can) return false;
+  const F = G.factions[t.owner],
+    at = F?.retreatAt ?? CFG.autoRetreat;
+  if (t.u.lead) return r.p >= Math.min(at, CFG.leaderFlee);
+  return t.men >= 3 && r.p >= at;
 }
 // The garrison of t marches out to province `to` before the attackers arrive, paying the toll on the road.
 export function retreat(G: GameState, t: Province, atk: Attacker[], to: ProvIndex | null, attacked: ProvIndex[]) {
@@ -375,13 +380,10 @@ export function siege(G: GameState, t: Province, atk: Attacker[], lastTaker: Rec
       Fa.battlesLost++;
       if (Fd) {
         Fd.battlesWon++;
-        changeRel(G, d, a.f, -4);
         if (su.lead) cardEarned(G, d, a.f, t.i);
       }
       if (atk.length > 1)
-        lines.push(
-          `${fname(G, a.f)} (${a.men}) ${CFG.loserKeep ? 'were beaten by ' : 'were destroyed by '}${men(share, 'defender')}.`,
-        );
+        lines.push(`${fname(G, a.f)} (${a.men}) ${CFG.loserKeep ? 'were beaten by ' : 'were destroyed by '}${men(share, 'defender')}.`);
       const al = a.u.lead;
       a.u = beaten(a.u, r.lloss!);
       a.men = total(a.u);
@@ -413,7 +415,6 @@ export function siege(G: GameState, t: Province, atk: Attacker[], lastTaker: Rec
       champ = stay;
       return;
     }
-    const foe = champ.f;
     const cs = champ.defender
       ? defendStrength(champ.u, champ.q, a.u, boostOf(G, champ.f)) * wall(t)
       : attackStrength(champ.u, champ.q, a.u, boostOf(G, champ.f));
@@ -455,11 +456,6 @@ export function siege(G: GameState, t: Province, atk: Attacker[], lastTaker: Rec
           t.i,
         );
     }
-    // Rivals at peace who clash over the same prize resent it.
-    if (foe !== REBELS && !atWar(G, a.f, foe)) {
-      changeRel(G, a.f, foe, -10);
-      changeRel(G, foe, a.f, -10);
-    }
   });
 
   const atkMen = atk.map((a) => a.start);
@@ -490,7 +486,6 @@ export function siege(G: GameState, t: Province, atk: Attacker[], lastTaker: Rec
     if (Fd) {
       Fd.lost++;
       Fd.lastLoss[f] = G.turn;
-      changeRel(G, d, f, -10);
     }
     lastTaker[d] = f;
     if (total(fleeing)) {

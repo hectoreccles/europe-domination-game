@@ -4,9 +4,6 @@ import E from '../../src/engine/index.ts';
 
 export { E, EDATA };
 
-export const DIFFICULTIES = ['easy', 'medium', 'hard', 'veryhard', 'extreme', 'outrageous', 'absurd'] as const;
-export const STYLES = ['feudal', 'cunning', 'varied'] as const;
-
 /** Rule overrides written as name=value,name=value, applied to E.CFG (numbers only, as the old tools did). */
 export function applyCfg(list: string | undefined) {
   for (const kv of (list || '').split(',')) {

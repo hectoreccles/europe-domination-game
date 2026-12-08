@@ -17,10 +17,11 @@ import { renderAll, renderPane, TABS } from './frame.ts';
 import { buildMap } from './map/map.ts';
 import { renderOrders } from './map/orders.ts';
 import { openPast, PAST_KEY, showPast } from './past.ts';
+import { exportRecorded, recording, setRecording, startOfTurn } from './recorder.ts';
 import { holdStop, onMoveDown, onRecruitClick, onRecruitDown } from './recruit.ts';
 import { finishReplay } from './replay.ts';
 import { openRules } from './rules.ts';
-import { DIFF_NAME, OLD_ID, resumeAuto, saveOnLeave } from './saves.ts';
+import { resumeAuto, saveOnLeave } from './saves.ts';
 import { SFX } from './sound.ts';
 import { initTips } from './tips.ts';
 import { endTurn, foldMenuOnPhone, newGame, setMenu, start, stop, tick } from './turn.ts';
@@ -34,16 +35,6 @@ export function init() {
   initTips();
   var sel = $('who');
   render(h(FactionOptions, {}), sel);
-  try {
-    var d0 = localStorage.getItem('edf-level') || OLD_ID[localStorage.getItem('edf-diff')!],
-      s0 = localStorage.getItem('edf-style');
-    if (d0 === 'cunning') {
-      d0 = 'hard';
-      s0 = s0 || 'cunning';
-    } // Cunning was a level of its own in versions 46 to 48
-    if (d0 && DIFF_NAME[d0]) $<HTMLSelectElement>('diff').value = d0;
-    if (s0 === 'feudal' || s0 === 'cunning' || s0 === 'vigilant' || s0 === 'varied') $<HTMLSelectElement>('style').value = s0;
-  } catch (_e) {}
   buildMap();
   $('playBtn').onclick = function () {
     S.running ? stop() : start();
@@ -64,6 +55,23 @@ export function init() {
     try {
       localStorage.setItem('edf-replay', $<HTMLSelectElement>('replaySel').value);
     } catch (_e) {}
+  };
+  $<HTMLInputElement>('recordChk').checked = recording();
+  $('recordChk').onchange = function () {
+    setRecording($<HTMLInputElement>('recordChk').checked);
+    if (recording()) startOfTurn(S.G);
+  };
+  $('exportRecBtn').onclick = function () {
+    exportRecorded().then(
+      (n) => {
+        S.msg = n ? `Exported ${n} recorded game${n > 1 ? 's' : ''}.` : 'No games recorded yet: tick Record my games and play.';
+        renderAll();
+      },
+      () => {
+        S.msg = 'The recordings could not be exported.';
+        renderAll();
+      },
+    );
   };
   $('newBtn').onclick = newGame;
   $('bannerBtn').onclick = function () {

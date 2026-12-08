@@ -7,13 +7,11 @@
 *.out
 *.log
 log.txt
-aig.txt
-old-ai/aitest/results/
-ab_*/
-
-# Your own recorded games, downloaded from the artifact (personal play data, kept local)
-old-ai/aitest/records/
 
 # Node / build
 node_modules/
 dist/
+
+# Personal notes and scratch scripts, kept local
+TODO.md
+tools/_*.ts

@@ -2,7 +2,6 @@
 import type { ComponentChildren } from 'preact';
 import type { Faction, FactionId, Kind } from '../../engine/types.ts';
 import { RARITY_NAME, SORT_NAME } from '../cards.ts';
-import { gateWords } from '../chart.ts';
 import { CardBadge } from '../components/Cards.tsx';
 import { D, E, S } from '../core.ts';
 import { byDifficulty, conquestRule, RATE_NAME } from '../rules.ts';
@@ -188,9 +187,9 @@ function Goal() {
     <>
       <h3>Goal</h3>
       <p>
-        Rule Europe. Conquer every province, or claim an early victory once you hold <b>{pct(C.victoryShare)}% of the map’s income</b> and
-        earn <b>{C.victoryRatio}× the income</b> of the next biggest earner. Provinces nobody holds are rebel land: rebels never attack, but
-        they slowly reinforce.
+        Rule Europe. Conquer every province, or dominate it: a court that holds <b>{pct(C.victoryShare)}% of the map’s income</b> and earns{' '}
+        <b>{C.victoryRatio}× the income</b> of the next biggest earner at the end of a turn has won, you or any other. Provinces nobody
+        holds are rebel land: rebels never attack, but they slowly reinforce.
       </p>
     </>
   );
@@ -264,8 +263,7 @@ function Troops() {
         <b>Balanced</b> (your court’s usual mix) or <b>Defensive</b> (mostly spearmen and archers) and how many men, or choose{' '}
         <b>By kind</b> and set each kind with − and +. The screen opens on the choice you made last time; each mix starts at as many men as
         your treasury pays for, and Max spends the rest of your gold on one kind. Only the Muslim powers (the Egyptians, the Almohads and
-        the Turks), the Byzantines and the Polish can raise horse archers. The computer courts buy in much the same way, bent towards
-        whatever beats their neighbours’ troops.
+        the Turks), the Byzantines and the Polish can raise horse archers. The computer courts choose among the same three mixes.
       </p>
       <TroopsTable />
     </>
@@ -285,11 +283,10 @@ function Leaders() {
       </p>
       <ul>
         <li>
-          <b>If his army loses a battle</b>, he usually gets away to a neighbouring province of his court. He falls with{' '}
-          {pct(C.leaderFall)}% of the chance his army had of losing: losing an attack at 50% odds, he falls 1 time in{' '}
-          {Math.round(1 / (0.5 * (C.leaderFall as number)))}; at 90% odds, 1 time in{' '}
-          {Math.round(1 / (0.1 * (C.leaderFall as number)))}. With a Royal bodyguard he always gets away. With no province of his own to ride
-          to, he falls.
+          <b>If his army loses a battle</b>, he usually gets away to a neighbouring province of his court. He falls with {pct(C.leaderFall)}
+          % of the chance his army had of losing: losing an attack at 50% odds, he falls 1 time in{' '}
+          {Math.round(1 / (0.5 * (C.leaderFall as number)))}; at 90% odds, 1 time in {Math.round(1 / (0.1 * (C.leaderFall as number)))}.
+          With a Royal bodyguard he always gets away. With no province of his own to ride to, he falls.
         </li>
         <li>
           <b>When a leader falls</b>, his court is out of the game. Every province it holds rises in revolt and keeps its troops. If he fell
@@ -297,10 +294,6 @@ function Leaders() {
         </li>
         <li>
           <b>Falling back</b> always saves him: he leaves with the garrison.
-        </li>
-        <li>
-          The computer courts send their leaders into attacks they are at least {pct(C.leaderOdds)}% likely to win, to earn fortune cards,
-          and keep them away from the borders the rest of the time.
         </li>
       </ul>
       <LeadersTable />
@@ -371,9 +364,9 @@ function FortuneCards() {
       <p>
         <b>Levels.</b> A card you are offered while you hold the same card (for the same kind of troops, where it names one) merges into
         yours instead of taking a new place in your hand. It goes up a level, to level {C.cardLevelMax} at most, and each level adds its
-        effect again: a level 2 treasury gives twice the gold, a level 2 charter frees twice the land. Cheaper troops and poisoned wells grow
-        by the same share of what is left ({[1, 2, 3].map((l) => `${pct(1 - (1 - C.cardGuild) ** l)}%`).join(', ')} for the guild). Land,
-        alliances, truces and the bodyguard never merge.
+        effect again: a level 2 treasury gives twice the gold, a level 2 charter frees twice the land. Cheaper troops and poisoned wells
+        grow by the same share of what is left ({[1, 2, 3].map((l) => `${pct(1 - (1 - C.cardGuild) ** l)}%`).join(', ')} for the guild).
+        Land, alliances, truces and the bodyguard never merge.
       </p>
       <p>
         <b>Cards of gold and men grow with your realm.</b> Treasury, troops, garrison, pilgrim road, mercenary company and church tithes are
@@ -400,11 +393,8 @@ function FortuneCards() {
       </ul>
       <p>New men from a card join your leader. The Cards tab shows your hand and the cards at work for you and every other court.</p>
       <p>
-        The computer courts play by the same rules: each picks a start card and a card for every battle its leader wins. They play tactics
-        and timed cards at once and keep edicts, swapping out the weakest when their hand is full. Courts of any style but Feudal value a
-        card that strengthens the whole army by the size of their army, and a Holy war or Hold the walls by whether they have a war to use
-        it in. A Papal truce they keep until their strongest foe is taking their land or they are outmatched on two fronts; it can make
-        peace with you, as yours can with them. A computer court’s alliance card never binds you.
+        The computer courts play by the same rules: each picks a start card and a card for every battle its leader wins, and decides like
+        you which to keep, which to play and when. A Papal truce or an alliance card binds the other court, you included, whoever plays it.
       </p>
     </>
   );
@@ -497,8 +487,8 @@ function Battles() {
       <ul>
         <li>
           <b>The loser loses most of its men, not all</b>: 1 − {C.loserKeep} × its own chance of winning. Losing an even fight costs{' '}
-          {pct(E.loserLoss(0.5))}% of the army; losing a long shot at 10% costs {pct(E.loserLoss(0.1))}%; losing a battle you were 90% to win
-          costs {pct(E.loserLoss(0.9))}%. Beaten attackers’ survivors go home. A beaten garrison’s survivors fall back to a neighbouring
+          {pct(E.loserLoss(0.5))}% of the army; losing a long shot at 10% costs {pct(E.loserLoss(0.1))}%; losing a battle you were 90% to
+          win costs {pct(E.loserLoss(0.9))}%. Beaten attackers’ survivors go home. A beaten garrison’s survivors fall back to a neighbouring
           province of theirs, or are lost if there is none. Rebels and raiders lose every man.
         </li>
         <li>
@@ -511,8 +501,10 @@ function Battles() {
           province unopposed and unharmed; several attackers then fight each other for it. The retreat costs {pct(C.retreatToll)}% of what
           losing the battle would (horsemen get away more easily, losing {pct(C.retreatHorse)}% of a foot soldier’s share): facing 90% odds
           you lose {Math.round(C.retreatToll * E.loserLoss(0.1) * 100)}% of the men, facing 60% odds{' '}
-          {Math.round(C.retreatToll * E.loserLoss(0.4) * 100)}%, against {pct(E.loserLoss(0.1))}% and {pct(E.loserLoss(0.4))}% for losing the
-          battle. Computer powers fall back on the same terms when the odds against them are {pct(C.aiRetreatOdds)}% or worse.
+          {Math.round(C.retreatToll * E.loserLoss(0.4) * 100)}%, against {pct(E.loserLoss(0.1))}% and {pct(E.loserLoss(0.4))}% for losing
+          the battle. Computer powers fall back on the same terms, at odds each sets for itself every turn. Leave the choice to the game and
+          your garrisons fall back when the odds against them are {pct(C.autoRetreat)}% or worse, or {pct(C.leaderFlee)}% where your leader
+          stands.
         </li>
         <li>
           <b>Several attackers at once:</b> the defender splits its garrison between them in proportion to their strength and fights every
@@ -563,8 +555,7 @@ function Money() {
                 beyond that trims a little off <b>all</b> your income, on a sliding scale: you keep 1 ÷ (1 + rate × land over {C.taxFree}).
               </li>
               <li>
-                The rate is {C.tax} on Easy and Medium, {C.taxHard} on Hard and {C.taxVeryHard} from Very Hard up. On Easy and Medium,{' '}
-                {keptList(C.tax)}.
+                The rate is {C.tax}: {keptList(C.tax)}.
               </li>
               <li>
                 Conquest raises the tax; development does not. An upgrade adds income but no land, so it keeps the same share as the rest of
@@ -610,184 +601,43 @@ function Diplomacy() {
       <h3>Diplomacy</h3>
       <ul>
         <li>
-          Every court has a relation score with every other, from −100 to +100. Wars, conquests and broken promises lower it; sharing an
-          enemy raises it.
+          <b>War</b> is yours to declare, on anyone you are not at war with; attacking a court’s province declares it. Breaking an alliance
+          is yours alone too.
         </li>
         <li>
-          <b>Alliances</b> need relations above +35 (or +15 with a shared enemy). When you are attacked, allies may join in; you choose
-          whether to answer their calls to arms.
+          <b>Peace and alliances take two.</b> During your turn you may seek peace or an alliance with a court. When the turn ends, every
+          pair of courts that sought the same of each other gets it. Peace can be sought after {C.peaceAfter} turns of war and brings a{' '}
+          {C.truceTurns}-turn truce; a court holds at most {C.maxAllies} alliances.
         </li>
         <li>
-          <b>Peace</b> can be made after 4 turns of war and brings a {C.truceTurns}-turn truce. You can ask each court once a turn. A court
-          that lost land to you in the last 10 turns only makes peace if it is badly outmatched.
+          <b>What was sought of you</b> and not returned shows in the Diplomacy tab the next turn. Seek it back that turn and it is made if
+          they still seek it.
         </li>
         <li>
-          <b>Offers</b>: a court asks you for peace at most once every {C.proposalGap} turns, and for an alliance at most once every{' '}
-          {C.proposalGap} turns. It proposes an alliance only when you share a border, are at war with the same power, or both face Europe’s
-          leader, and the offer says which.
+          <b>Allies</b> never fight each other, and orders against a court you make peace or ally with are cancelled. An ally does not join
+          your wars unless it declares war itself.
         </li>
         <li>
-          <b>Broken promises</b>: breaking a truce or an alliance costs relations with everyone and makes your neighbours fear you for{' '}
-          {C.oathTurns} turns.
-        </li>
-        <li>
-          <b>Fighting back</b>: a court that has lost land in the last few turns puts its money into its army before building (it wants{' '}
-          {C.mobilise}× the usual army) and makes the provinces of whoever took it its first targets. That includes provinces you have left
-          lightly guarded.
-        </li>
-        <li>
-          <b>Coalitions</b>: fast or large empires alarm their neighbours, who grow hostile, ally against them and go to war against them
-          together. A court is said to join a coalition only when another power is already at war with the same enemy; the first to go to
-          war simply declares war. The Standings tab shows who is feared.
-        </li>
-        <li>
-          <b>Balance of power</b> (every level above Easy): the courts unite against whichever power leads Europe, you or a computer power.
-          It needs two things: the leader must hold at least {pct(C.balanceLow)}% of Europe’s income and{' '}
-          {gateWords(C, 'be its biggest earner, however close the next power is', 'earn N× as much as the next biggest earner')}.
-          <ul>
-            <li>
-              <b>Pressure</b> grows with the leader’s share, from nothing at {pct(C.balanceLow)}% to full force at {pct(C.balanceHigh)}%.
-              The Command tab shows it.
-            </li>
-            <li>
-              <b>Under pressure</b> the other courts sour on the leader a little each turn, arm along its border and target its provinces
-              first, are slower to ally with it (its allies may walk away), side with its victims when it starts a war, and join the war
-              against it once the coalition has {pct(C.balanceJoin)}% of its strength.
-            </li>
-            <li>
-              <b>From {pct(C.balanceShare)}%</b> the leader is Europe’s <b>hegemon</b>: the others also settle their own wars to face it and
-              refuse it peace while the coalition is strong.
-            </li>
-            <li>
-              <b>Among neighbours</b> each computer court also weighs the powers on its own borders. Its <b>rival</b> is a neighbour that
-              earns {C.balRatio}× its income, holds {pct(C.balShare)}% of the income of the court and all its neighbours together, and has
-              grown by {C.balGrow} or more provinces in the last {C.nbWindow} turns; the hegemon on its border is its rival too. The court
-              then seeks peace with the other courts that border that rival or fight it, grants them peace after 2 turns of war, starts no
-              war on them, allies with them readily and never with the rival. Each turn it warms to them and sours on the rival. It guards
-              its border with the rival, starts no other war while fighting it, may join in when the rival declares war on anyone, and
-              strikes at the rival while it fights another neighbour if the rival’s land next door is thinly held. It refuses the rival
-              peace while the courts at war with it have {pct(C.balHold)}% of its strength, unless it has just lost land to it. You can be a
-              court’s rival.
-            </li>
-          </ul>
+          <b>Breaking a truce</b> or an alliance is recorded in the Chronicle for everyone to see.
         </li>
       </ul>
     </>
   );
 }
 
-function Difficulty() {
+function Courts() {
   return (
     <>
-      <h3>Difficulty</h3>
-      <ul>
-        <li>
-          On every level up to Very Hard you are treated exactly like any other power: the same rules, the same suspicion, the same targets.
-        </li>
-        <li>
-          <b>Easy</b>: every court looks after itself.
-        </li>
-        <li>
-          <b>Medium</b>: adds the <b>balance of power</b> above. Whoever pulls far ahead, you or a computer power, becomes the hegemon and
-          faces a coalition. Allies also share their plans, so an allied court may join an attack you have ordered.
-        </li>
-        <li>
-          <b>Hard</b>: Medium with a steeper tax on large realms, as the Money section shows. It applies to the computer powers too.
-        </li>
-        <li>
-          <b>Very Hard</b>: Hard with a steeper tax still, which applies to the computer powers too.
-        </li>
-        <li>
-          <b>Extremely Hard</b>: Very Hard, and every computer court collects {pct(C.courtBonus)}% more gold each turn than its income. The
-          extra gold buys men, better troops and development, but it is not income: shares of Europe’s income, the victory lines and the
-          balance of power leave it out. It is the only advantage the computer ever gets. From this level the courts also count you as their
-          most dangerous neighbour: courts of any style but Feudal guard their borders with you as if you might strike at any time. And they
-          trust each other more than they trust you: a court at peace with another computer court fears that court’s armies{' '}
-          {C.peaceAI === 0.25 ? 'a quarter' : `${pct(C.peaceAI)}%`} as much as it otherwise would, so it keeps fewer men on that border and
-          more on its fronts.
-        </li>
-        <li>
-          <b>Outrageous</b>: as Extremely Hard, but every computer court collects {pct(C.courtBonusOutrageous)}% more gold than its income.
-        </li>
-        <li>
-          <b>Absurd</b>: the same at {pct(C.courtBonusAbsurd)}%.
-        </li>
-        <li>
-          The computer never sees your orders (except as your ally above Easy). Any power, you or the computer, can attack a neighbour it is
-          at peace with: the attack declares war as it lands, so every court keeps an eye on the armies next to it. A computer court of any
-          style but Feudal that means war gathers its army on the border while still at peace and opens the war with its first attack, with
-          no declaration beforehand; it joins a coalition the same way. Before moving, each computer power tries several plans on copies of
-          the game, two turns ahead, assuming everyone (you included) makes the standard move. A power under attack never picks the plans
-          that hold back or play safe.
-        </li>
-      </ul>
-    </>
-  );
-}
-
-function PlayStyle() {
-  return (
-    <>
-      <h3>Play style</h3>
-      <p>How the computer courts play, on any difficulty.</p>
-      <ul>
-        <li>
-          <b>Feudal</b>: the classic computer. A large standing army, wars of choice once the rebel land runs out, and alliances of
-          convenience.
-        </li>
-        <li>
-          <b>Cunning</b>: every court plays the strategy it worked out for itself over thousands of practice games against the others, cards
-          and all. It builds up its land for the long run, keeps a lean army in peace and raises men fast for war, attacks only at good
-          odds, keeps its ruler out of danger, and strikes back hard at anyone who attacks it.
-        </li>
-        <li>
-          <b>Vigilant</b>: Cunning retrained in practice games against a player who grabs good land early and picks off the neighbours one
-          by one. Every court watches for a rising power. It treats Europe’s top earner as a hegemon once that power has {pct(C.riseLow)}%
-          of the map’s income{gateWords(C, '', ' and N times the next power’s')}, fully from {pct(C.riseHigh)}%, and does the same with a
-          neighbour that has grown by {C.nbGrow} or more provinces in the last {C.nbWindow} turns and earns from {C.nbLow} times its own
-          income (fully from {C.nbHigh} times), and with a neighbour that dominates its own region: one whose income is {pct(C.locLow)}% of
-          its region’s, counting itself and every power bordering it (fully from {pct(C.locHigh)}%). It joins wars on that power, takes the
-          side of its victims, settles its own quarrels, arms on its border and refuses it alliances (not on Easy, which has no balance of
-          power). It hunts enemy rulers: a province with one in it is worth part of his whole realm, and it sends everything it can at him.
-          Its own ruler rides into battle far more often, at odds a careful court would not risk, and holds his ground longer. It keeps
-          lighter garrisons and a smaller army in war, ends bad wars sooner and joins its allies’ attacks. Vigilant is never dealt in
-          Varied.
-        </li>
-        <li>
-          <b>Varied</b>: every court is dealt a style of its own at the start, and every style below is in play. Diplomacy shows who plays
-          which. Varied has no Feudal courts.
-        </li>
-      </ul>
-      <p>The styles a court can be dealt in a Varied game:</p>
-      <ul>
-        <li>
-          <b>Charlemagne</b>: the Feudal way of war, with a large standing army, wars of choice once the rebel land runs out and alliances
-          of convenience, but planned like the styles below.
-        </li>
-        <li>
-          <b>Cunning</b>, as above.
-        </li>
-        <li>
-          <b>Turtle</b>: develops every province and garrisons it heavily, seldom starts a war, and fights mainly to defend or take back its
-          own land.
-        </li>
-        <li>
-          <b>Napoleon</b>: very aggressive. Declares war early and often, on several fronts at once, and goes after rich prizes. Dangerous
-          to its neighbours, but it often burns itself out.
-        </li>
-        <li>
-          <b>Frederick</b>: saves for the best troops before anything else, then keeps a large, well-drilled army.
-        </li>
-        <li>
-          <b>Machiavelli</b>: an opportunist. Seeks alliances everywhere, joins the wars its allies are fighting, strikes courts that are
-          busy elsewhere, and will turn on a court it is friendly with.
-        </li>
-      </ul>
+      <h3>The computer courts</h3>
       <p>
-        Turtle, Napoleon, Frederick and Machiavelli build their economy the Cunning way and differ in how they make war. Every style but
-        Charlemagne spends gold it has no other use for on more men. All of them, Charlemagne included, also plan their wars in peace and
-        strike without warning, keep bigger garrisons in their most valuable provinces and move men in from next door when one is
-        threatened, and send only the men an attack needs, so that the main army stays together.
+        Every court you do not play is played by the computer, and each plays only to win. It treats you exactly as it treats every other
+        court: nobody gangs up on the player, and nobody gets extra gold or sees more than you do. A court sees the map, every garrison and
+        every court’s income, as you do, but not anyone else’s treasury or hand of cards.
+      </p>
+      <p>
+        The courts learned the game by playing it against each other many thousands of times. Each turn they weigh what every court might
+        do, you included, and choose their plans to do best against all of it; they start thinking as your turn begins, and never see your
+        orders. They make up their minds at random among good plans, so they cannot be read like a script.
       </p>
     </>
   );
@@ -798,7 +648,7 @@ function Factions() {
   return (
     <>
       <h3>Factions</h3>
-      <p>How hard each faction is to play on Medium, easiest first.</p>
+      <p>How hard each faction is to play, easiest first.</p>
       <HeadStarts />
       <table>
         <tbody>
@@ -843,8 +693,7 @@ export function Rules() {
       <Battles />
       <Money />
       <Diplomacy />
-      <Difficulty />
-      <PlayStyle />
+      <Courts />
       <Factions />
     </>
   );

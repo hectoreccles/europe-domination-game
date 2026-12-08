@@ -1,16 +1,10 @@
-// The Diplomacy tab and the proposals waiting for an answer.
+// The Diplomacy tab: war, peace and alliances with each court, and what the courts seek of you.
 import type { FactionId, GameState } from '../../engine/types.ts';
 import { Painted, Sw } from '../components/common.tsx';
 import { E, S } from '../core.ts';
 import { alliesWarn } from '../format.ts';
-import { STYLE_NAME, STYLE_TAG } from '../saves.ts';
 import { RelChip } from './Standings.tsx';
 
-/** Red for hostile, blue for friendly, stronger the further from 0. */
-export function relColor(v: number) {
-  const a = Math.min(1, Math.abs(v) / 100) * 0.85;
-  return v < 0 ? `rgba(200,62,50,${a})` : `rgba(52,112,196,${a})`;
-}
 const names = (G: GameState, list: FactionId[]) => list.map((f) => G.factions[f]!.name).join(', ');
 
 /** Who f is at war and allied with. */
@@ -29,49 +23,32 @@ export function WarLine({ G, f }: { G: GameState; f: FactionId }) {
     </div>
   );
 }
-/** Under Varied, the style a court was dealt. */
-export function StyleLine({ G, f }: { G: GameState; f: FactionId }) {
-  const st = G.factions[f]!.style;
-  return G.style === 'varied' && st ? (
-    <div class="warwith">
-      Plays as {STYLE_NAME[st]}, {STYLE_TAG[st]}.
-    </div>
-  ) : null;
-}
-
-/** Offers from the computer courts: alliances, peace, and calls to join a war. */
+/** What the courts sought of you last turn and you did not seek back: return it to make it this turn. */
 export function Proposals() {
-  const G = S.G;
+  const G = S.G,
+    me = G.player!;
   return (
     <>
       {G.proposals.map((p, i) => {
         const from = G.factions[p.from];
-        if (!from || !from.alive) return null;
-        const g = p.type === 'alliance' ? (p.why ? p : E.allianceGround(G, p.from, G.player!)) : null;
-        const why = !g
-          ? ''
-          : g.why === 'enemy'
-            ? ` You are both at war with ${G.factions[g.against!]!.name}.`
-            : g.why === 'leader'
-              ? ` You both face Europe’s leader, ${G.factions[g.against!]!.name}.`
-              : ' You share a border.';
+        if (p.to !== me || !from || !from.alive || (p.type !== 'peace' && p.type !== 'alliance')) return null;
+        if (!E.canSeek(G, me, p.from, p.type)) return null;
+        const mine = E.seeking(G, me, p.from) === p.type;
         const text =
           p.type === 'alliance'
-            ? `${from.name} propose an alliance.${why}`
-            : p.type === 'peace'
-              ? `${from.name} offer peace.`
-              : `${from.name} call on you to join their war against ${G.factions[p.against!]!.name}.`;
+            ? `${from.name} seek an alliance with you.${mine ? ' You seek it too: it is made when the turn ends, if they still want it.' : ''}`
+            : `${from.name} seek peace.${mine ? ' You seek it too: it is made when the turn ends, if they still want it.' : ''}`;
         return (
           <div class="notice">
             <span>
               <Painted text={text} />
             </span>
             <div class="acts">
-              <button class="primary" data-act="accept" data-i={i}>
-                Accept
+              <button class={mine ? '' : 'primary'} data-act="accept" data-i={i} aria-pressed={mine}>
+                {mine ? 'Take back' : p.type === 'alliance' ? 'Seek it too' : 'Seek peace too'}
               </button>
               <button data-act="decline" data-i={i}>
-                Decline
+                Dismiss
               </button>
             </div>
           </div>
@@ -95,28 +72,33 @@ const ABBR: Record<FactionId, string> = {
   almohads: 'ALM',
 };
 
-/** How the player stands with one court, on two lines: name and feeling with the buttons to change it, then its wars. */
+/** How the player stands with one court, on two lines: its name with the buttons to change it, then its wars. */
 function CourtRow({ G, me, f }: { G: GameState; me: FactionId; f: FactionId }) {
-  const r = Math.round(G.rel[f]![me]!),
-    war = E.atWar(G, me, f),
+  const war = E.atWar(G, me, f),
     al = E.allied(G, me, f),
-    name = G.factions[f]!.name;
+    name = G.factions[f]!.name,
+    sought = E.seeking(G, me, f);
   const k = me < f ? `${me}|${f}` : `${f}|${me}`;
   let acts;
-  // A court answers one offer of peace a turn.
-  if (war)
-    acts =
-      G.peaceAsked && G.peaceAsked[f] === G.turn ? (
-        <button disabled title="They refused this turn. Ask again next turn.">
-          Refused
-        </button>
-      ) : (
-        <button data-act="peace" data-f={f} title={`Offer peace to ${name}`}>
-          Peace
-        </button>
-      );
-  else {
-    const wt = ((G.truces[k] ? `Truce until turn ${G.truces[k]}; breaking it angers everyone. ` : '') + alliesWarn(G, me, f)).trim();
+  if (war) {
+    const can = E.canSeek(G, me, f, 'peace');
+    acts = (
+      <button
+        data-act="peace"
+        data-f={f}
+        disabled={!can && sought !== 'peace'}
+        aria-pressed={sought === 'peace'}
+        title={
+          can || sought === 'peace'
+            ? `Seek peace with ${name}: made when the turn ends if they seek it too`
+            : `Peace can be sought after ${E.CFG.peaceAfter} turns of war`
+        }
+      >
+        {sought === 'peace' ? 'Seeking peace' : 'Seek peace'}
+      </button>
+    );
+  } else {
+    const wt = ((G.truces[k] ? `Truce until turn ${G.truces[k]}. ` : '') + alliesWarn(G, me, f)).trim();
     acts = (
       <>
         {al ? (
@@ -124,8 +106,14 @@ function CourtRow({ G, me, f }: { G: GameState; me: FactionId; f: FactionId }) {
             Break
           </button>
         ) : (
-          <button data-act="ally" data-f={f} title={`Propose an alliance to ${name}`}>
-            Ally
+          <button
+            data-act="ally"
+            data-f={f}
+            disabled={!E.canSeek(G, me, f, 'alliance') && sought !== 'alliance'}
+            aria-pressed={sought === 'alliance'}
+            title={`Seek an alliance with ${name}: made when the turn ends if they seek it too`}
+          >
+            {sought === 'alliance' ? 'Seeking alliance' : 'Seek alliance'}
           </button>
         )}
         <button class="danger" data-act="war" data-f={f} title={`Declare war on ${name}${wt ? `. ${wt}` : ''}`}>
@@ -141,34 +129,28 @@ function CourtRow({ G, me, f }: { G: GameState; me: FactionId; f: FactionId }) {
         <span class="dip-who">{name}</span>
         <RelChip G={G} me={me} f={f} />
       </div>
-      <span class="dip-feel" data-tip={`How ${name} feel about you, from −100 to +100`} tabIndex={0}>
-        <span class="num">
-          {r > 0 ? '+' : ''}
-          {r}
-        </span>
-        <span class="dip-relbar">
-          <i
-            style={{
-              left: `${r < 0 ? 50 + r / 2 : 50}%`,
-              width: `${Math.abs(r) / 2}%`,
-              background: r < 0 ? 'var(--war)' : 'var(--ally)',
-            }}
-          />
-        </span>
-      </span>
       <div class="dip-acts">{acts}</div>
       <WarLine G={G} f={f} />
-      <StyleLine G={G} f={f} />
     </div>
   );
 }
 
-/** How each living court feels about each other one. */
+/** Every pair of living courts: at war, allied or at truce. */
 function Matrix({ G }: { G: GameState }) {
   const alive = G.order.filter((f) => G.factions[f]!.alive);
+  const look = (a: FactionId, b: FactionId) => {
+    const k = a < b ? `${a}|${b}` : `${b}|${a}`;
+    return E.atWar(G, a, b)
+      ? { mark: '⚔', bg: 'rgba(200,62,50,0.75)', tip: 'at war' }
+      : E.allied(G, a, b)
+        ? { mark: '◆', bg: 'rgba(52,112,196,0.7)', tip: 'allied' }
+        : G.truces[k]
+          ? { mark: '·', bg: 'rgba(120,120,120,0.35)', tip: `truce until turn ${G.truces[k]}` }
+          : { mark: '', bg: 'transparent', tip: 'at peace' };
+  };
   return (
     <>
-      <div class="eyebrow">How each row feels about each column</div>
+      <div class="eyebrow">Wars, alliances and truces</div>
       <div style={{ overflowX: 'auto' }}>
         <table class="matrix">
           <tbody>
@@ -185,14 +167,13 @@ function Matrix({ G }: { G: GameState }) {
                 <th style={{ textAlign: 'right' }}>{ABBR[a]}</th>
                 {alive.map((b) => {
                   if (a === b) return <td style={{ background: 'var(--line)' }} />;
-                  const v = Math.round(G.rel[a]![b]!),
-                    mark = E.atWar(G, a, b) ? '⚔' : E.allied(G, a, b) ? '◆' : '';
+                  const l = look(a, b);
                   return (
                     <td
-                      data-tip={`${G.factions[a]!.name} → ${G.factions[b]!.name}: ${v}`}
-                      style={{ background: relColor(v), color: Math.abs(v) > 55 ? '#fff' : 'inherit' }}
+                      data-tip={`${G.factions[a]!.name} and ${G.factions[b]!.name}: ${l.tip}`}
+                      style={{ background: l.bg, color: l.mark ? '#fff' : 'inherit' }}
                     >
-                      {mark || ''}
+                      {l.mark}
                     </td>
                   );
                 })}
@@ -202,20 +183,15 @@ function Matrix({ G }: { G: GameState }) {
         </table>
       </div>
       <div class="legend">
-        <span>
-          <span class="sw" style={{ display: 'inline-block', verticalAlign: '-1px', background: relColor(-90) }} /> hostile
-        </span>
-        <span>
-          <span class="sw" style={{ display: 'inline-block', verticalAlign: '-1px', background: relColor(80) }} /> friendly
-        </span>
         <span>⚔ at war</span>
         <span>◆ allied</span>
+        <span>· truce</span>
       </div>
     </>
   );
 }
 
-/** The two views of the tab: the courts one by one, or the table of how every court feels about every other. */
+/** The two views of the tab: the courts one by one, or the table of every court's wars and alliances. */
 function ViewToggle({ first }: { first: string }) {
   const v = S.dipView || 'courts',
     opt = (value: string, label: string) => (
@@ -226,7 +202,7 @@ function ViewToggle({ first }: { first: string }) {
   return (
     <div class="filters">
       {opt('courts', first)}
-      {opt('matrix', 'All relations')}
+      {opt('matrix', 'All courts')}
     </div>
   );
 }
@@ -282,7 +258,6 @@ export function Diplomacy() {
                     <span class="dip-who">{G.factions[f]!.name}</span>
                   </div>
                   <WarLine G={G} f={f} />
-                  <StyleLine G={G} f={f} />
                 </div>
               ))}
           </div>

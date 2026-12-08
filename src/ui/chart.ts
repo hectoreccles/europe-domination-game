@@ -1,4 +1,4 @@
-// The Provinces held chart (drawn by components/Chart.tsx) and its hover.
+// The Provinces held chart in the Standings tab (drawn by components/Chart.tsx) and its hover.
 import { h, render } from 'preact';
 import { type ChartData, ChartLines, ChartTip, chartData } from './components/Chart.tsx';
 import { $, S } from './core.ts';
@@ -13,19 +13,26 @@ let drawn: ChartData | null = null,
   cross: number | null = null;
 const draw = (show: boolean) => render(h(ChartLines, { d: drawn!, cross, show }), $('chart'));
 
+/** Draws the chart into the Standings tab's svg, to the size it is laid out at; nothing while another tab is open. */
 export function renderChart() {
-  const svg = $('chart'),
-    W = svg.clientWidth || 800;
-  drawn = chartData(S.G, W, S.hoverF);
+  const svg = $('chart');
+  if (!svg) {
+    drawn = null;
+    return;
+  }
+  const W = svg.clientWidth || 300,
+    H = svg.clientHeight || 160;
+  drawn = chartData(S.G, W, S.hoverF, H);
   svg.setAttribute('viewBox', `0 0 ${W} ${drawn.H}`);
   cross = null;
   draw(false);
+  $('ctip').hidden = true;
 }
 
 export function onChartMove(e: PointerEvent) {
   const G = S.G,
     svg = $('chart');
-  if (!drawn) return;
+  if (!drawn || !svg) return;
   const { m, W, maxT } = drawn,
     px = e.clientX - svg.getBoundingClientRect().left;
   const t = Math.round(((px - m.l) / (W - m.l - m.r)) * maxT);
@@ -40,11 +47,13 @@ export function onChartMove(e: PointerEvent) {
   let left = e.clientX - pbox.left + 14;
   if (left + 190 > pbox.width) left -= 210;
   tip.style.left = `${left}px`;
-  tip.style.top = '10px';
+  // The chart sits low in the pane: a tip taller than it rises over the table rather than running off the bottom.
+  tip.style.top = `${Math.min(10, pbox.height - tip.offsetHeight)}px`;
 }
 
 /** The pointer has left the chart: the tip and the cross-hair go. */
 export function onChartLeave() {
+  if (!$('chart')) return;
   $('ctip').hidden = true;
   if (drawn) draw(false);
 }

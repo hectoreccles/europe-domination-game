@@ -1,12 +1,8 @@
-// The news under the map, and new wars flashed over it.
+// New wars flashed over the map. (The news of the last turn is at the top of the Chronicle.)
 import { h, render } from 'preact';
 import type { GameState } from '../engine/types.ts';
-import { News, POPS, WarPop } from './components/News.tsx';
-import { $, R, S } from './core.ts';
-
-export function renderNews() {
-  render(h(News, { G: S.G }), $('news'));
-}
+import { POPS, WarPop } from './components/News.tsx';
+import { $, R } from './core.ts';
 
 // New wars flash up over the map for a few seconds, so they are not missed in the Chronicle.
 export function popWars(G: GameState, fromTurn: number) {

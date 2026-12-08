@@ -1,22 +1,34 @@
 // Driving the game: watching the computer, new games and ending turns.
-import type { Difficulty, FactionId, GameStyle } from '../engine/types.ts';
+import type { FactionId } from '../engine/types.ts';
 import { $, D, E, S } from './core.ts';
+import { courtsFor, ponder } from './courts.ts';
 import { showEvents } from './events.ts';
 import { renderAll } from './frame.ts';
 import { renderOrders } from './map/orders.ts';
-import { focusOn, fullW, setView } from './map/zoom.ts';
 import { popWars } from './news.ts';
+import { afterTurn, endOfTurn, startOfTurn } from './recorder.ts';
 import { finishReplay, replayItems, replaySpeed, startReplay, stepReplay } from './replay.ts';
 import { gameLabel, writeSave } from './saves.ts';
 import { SFX } from './sound.ts';
 
 const speed = () => +($('speed') as HTMLInputElement).value;
 
-export function tick() {
+/** Whether the computer courts are still deciding the turn being ended (the End turn button says so). */
+export let thinking = false;
+
+let ticking = false;
+export async function tick() {
+  if (ticking) return; // the courts are still deciding the last tick's turn
+  ticking = true;
   const G = S.G,
     n = speed() >= 200 ? 5 : 1,
     t0 = G.turn;
-  for (let i = 0; i < n && !G.winner; i++) E.endTurn(G);
+  try {
+    for (let i = 0; i < n && !G.winner && G === S.G; i++) E.endTurn(G, await courtsFor(G, true));
+  } finally {
+    ticking = false;
+  }
+  if (G !== S.G) return; // a new game began meanwhile
   renderAll();
   popWars(G, t0);
 }
@@ -86,28 +98,22 @@ export function resetUi(who: FactionId | '') {
   )
     E.decide(S.G, B0!.where, null);
   if (S.G.pending && !E.pendingBattle(S.G)) E.endTurn(S.G); // nothing left to answer: finish the turn
-  if (who) focusOn(who);
-  else setView(0, 0, fullW());
-  $('zoomHome').hidden = !who;
+  startOfTurn(S.G);
+  if (who) ponder(S.G);
   renderAll();
 }
 export function newGame() {
   stop();
   const who = ($('who') as HTMLSelectElement).value || null;
-  const diff = ($('diff') as HTMLSelectElement).value as Difficulty,
-    style = ($('style') as HTMLSelectElement).value as GameStyle;
-  try {
-    localStorage.setItem('edf-level', diff);
-    localStorage.setItem('edf-style', style);
-  } catch (_e) {}
-  S.G = E.newGame(D, { player: who, difficulty: diff, style: style, manual: !!who, cards: true, cardsAll: true });
+  S.G = E.newGame(D, { player: who, manual: !!who, cards: true, cardsAll: true });
   resetUi(who || '');
   if (!who) start();
 }
 
-export function endTurn() {
+export async function endTurn() {
   const G = S.G,
     me = G.player;
+  if (thinking) return;
   if (S.replay) {
     finishReplay();
     return;
@@ -117,7 +123,6 @@ export function endTurn() {
     renderOrders();
     return;
   }
-  G.proposals = [];
   S.msg = '';
   S.moveFrom = S.moveTo = null;
   S.dialog = null;
@@ -125,7 +130,17 @@ export function endTurn() {
   S.before = E.size(G, me);
   S.t0 = G.turn;
   S.logMark = G.log.length ? G.log[G.log.length - 1] : 'start'; // everything logged after this belongs to the turn
-  E.endTurn(G);
+  endOfTurn(G);
+  thinking = true;
+  renderAll();
+  let courts: Awaited<ReturnType<typeof courtsFor>>;
+  try {
+    courts = await courtsFor(G);
+  } finally {
+    thinking = false;
+  }
+  if (G !== S.G) return; // a new game or a loaded one replaced this meanwhile
+  E.endTurn(G, courts);
   S.retreatTo = null;
   playTurn();
 }
@@ -171,6 +186,7 @@ export function turnDone(replayed: boolean) {
     return l.type === 'card' && l.turn === t0 && l.who[0] === me;
   });
   if (!S.report.length) S.report = null;
+  if (S.tab !== 'chronicle') S.unseenNews = true;
   if (S.report) S.sel = null;
   if (S.sel != null && G.provinces[S.sel]!.owner !== me) S.sel = null;
   const after = E.size(G, me);
@@ -184,10 +200,10 @@ export function turnDone(replayed: boolean) {
       }))
   )
     SFX.defeat();
-  if (!G.victoryDeclined && G.factions[me]!.alive && E.dominance(G, me).met) {
-    S.dialog = 'victory';
-    SFX.victory();
-  }
+  if (G.winner === me) SFX.victory();
+  afterTurn(G);
+  startOfTurn(G);
+  ponder(G);
   renderAll();
   if (!replayed) popWars(G, t0);
   if (G.offer && !G.winner) SFX.victory(); // a choice of cards waits in the map card

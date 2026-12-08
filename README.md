@@ -34,21 +34,22 @@ See [docs/architecture.md](docs/architecture.md) for how the code fits together,
 ## Layout
 
 ```
-src/engine/    the rules and the computer opponents: pure TypeScript, no DOM
-src/engine/ai/ the computer courts (diplomacy, spending, military, trained brains)
-src/data/      provinces, factions, relations and the map geometry
+src/engine/    the rules: pure TypeScript, no DOM
+src/ai/        the computer courts: plans, the network's runtime, the equilibrium search
+src/data/      provinces, factions and the map geometry
 src/ui/        the page: Preact components plus the code that drives them
 src/styles/    the stylesheet
-tests/         the golden master and the geometry check
-tools/         Node command-line tools (AI A/B test, map geometry)
-old-ai/        the original AI test and training scripts and the copy of the original engine they load,
-               kept until the AI is rewritten (see old-ai/README.md)
+public/ai/     the trained networks the page loads
+tests/         the golden master, the AI tests and the geometry check
+tools/         Node command-line tools: arena, self-play, training data, simulator bench, map geometry
+ai-train/      training the networks (Python, uv): see ai-train/README.md
 ```
 
 ## AI tools
 
 ```sh
-npm run ab -- --seeds 20 --up worthEdict --cfg upkeep=0.3   # paired A/B test of an AI change
+npm run arena -- --hero search:public/ai --field scripted --games 110   # one agent against a field of another
+npm run bench                                                          # simulator speed
 ```
 
-`tools/stages.ts` is an unfinished port of `old-ai/stages.js` and does not yet give the same numbers. The original scripts are in [old-ai/](old-ai/README.md).
+The computer courts and how they are trained are described in [docs/architecture.md](docs/architecture.md#the-ai) and [ai-train/README.md](ai-train/README.md).

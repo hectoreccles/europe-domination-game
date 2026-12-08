@@ -54,12 +54,8 @@ export function leaderFalls(
     outs.length &&
     (CFG.guardFull && (F.guard || 0) > 0
       ? true
-      : G.rand() <
-        1 -
-          (1 - p) *
-            (CFG.leaderFall != null ? (CFG.leaderFall as number) : 1) *
-            (1 - CFG.cardGuard) ** (F.guard || 0)); // a bodyguard turns some falls into escapes
-  if (HOOK.leader && !G.clone)
+      : G.rand() < 1 - (1 - p) * (CFG.leaderFall != null ? (CFG.leaderFall as number) : 1) * (1 - CFG.cardGuard) ** (F.guard || 0)); // a bodyguard turns some falls into escapes
+  if (HOOK.leader && !G.sim)
     HOOK.leader(G, f, p, outs.length, exclude == null ? 'field' : G.provinces[around].owner === f ? 'defence' : 'attack', got, by);
   if (got) {
     const d = G.provinces[outs[0]];

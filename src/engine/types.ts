@@ -14,12 +14,9 @@ export type Mix = Record<Kind, number>;
 /** Province index into G.provinces. */
 export type ProvIndex = number;
 
-export type Difficulty = 'easy' | 'medium' | 'hard' | 'veryhard' | 'extreme' | 'outrageous' | 'absurd';
-export type GameStyle = 'feudal' | 'cunning' | 'varied' | 'vigilant';
-
 /** [id, name, longitude, latitude, wealth] */
 export type ProvinceRow = [string, string, number, number, number];
-/** [id, name, colour, personality] */
+/** [id, name, colour, traits] */
 export type FactionRow = [FactionId, string, string, Personality];
 /** [rating, description, strong bot's win %, decent bot's win %] */
 export type Rating = [string, string, number, number];
@@ -34,18 +31,12 @@ export interface GameData {
   factions: FactionRow[];
   /** Each court's starting provinces; the first holds its ruler. */
   start: Record<FactionId, string[]>;
-  /** [a, b, starting relation] */
-  relations: [FactionId, FactionId, number][];
   ratings?: Record<FactionId, Rating>;
   leaders?: Record<FactionId, string>;
 }
 
+/** A court's fixed traits: its head start and the troops it raises. */
 export interface Personality {
-  aggression: number;
-  growth: number;
-  tech: number;
-  caution: number;
-  loyalty: number;
   startMen?: number;
   startTech?: number;
   mix?: Mix;
@@ -133,12 +124,6 @@ export interface Faction {
   /** The ruler's name, when leaders are on. */
   leader?: string;
   capital?: ProvIndex;
-  /** Computer play style for this court. */
-  style?: string | null;
-  /** Trained weights read by gene(); never saved. */
-  brain?: Record<string, number>;
-  /** Computer upgrades switched on for this court (see aiv). */
-  aiv?: Record<string, number>;
   /** Fortune cards waiting to be played. */
   held?: Card[];
   /** Cards at work. */
@@ -151,13 +136,14 @@ export interface Faction {
   guard?: number;
   charter?: number;
   waste?: number;
-  intent?: { o: FactionId; since: number; coalition?: boolean } | null;
-  asked?: Record<string, number>;
   fell?: { turn: number; at: ProvIndex; by: FactionId; left: number; here?: boolean };
   escapes?: number;
-  lastPlan?: number;
-  focus?: number | null;
-  stage?: number;
+  /** The attackers' chance of winning at which this court's garrisons fall back (set by its plan each turn). */
+  retreatAt?: number;
+  /** Card choices waiting for this court (every court but the player's; the player's are G.offer). */
+  offers?: { cards: Card[]; where: ProvIndex | null }[];
+  /** The turn this court last broke an alliance or a truce. */
+  oath?: number;
   [k: string]: unknown;
 }
 
@@ -270,8 +256,8 @@ export interface EventWarning {
   lose?: Record<FactionId, ProvIndex[]>;
   /** Schism: each court's pope. */
   sides?: Record<FactionId, string>;
-  /** Schism: the player has chosen a side. */
-  chosen?: boolean;
+  /** Schism: the courts that have chosen a side. */
+  chosen?: boolean | Record<FactionId, boolean>;
 }
 
 export interface Events {
@@ -305,8 +291,6 @@ export interface Proposal {
 export interface GameOptions {
   seed?: number;
   player?: FactionId | null;
-  difficulty?: Difficulty | 'cunning';
-  style?: GameStyle;
   manual?: boolean;
   cards?: boolean;
   cardsAll?: boolean;
@@ -331,10 +315,6 @@ export interface GameState {
   factions: Record<FactionId, Faction>;
   /** Court ids in turn order. */
   order: FactionId[];
-  /** Current relations, -100..100, by [a][b]. */
-  rel: Record<FactionId, Record<FactionId, number>>;
-  /** Starting relations. */
-  base: Record<FactionId, Record<FactionId, number>>;
   /** Keyed by pairKey(a, b). */
   wars: Record<string, { since: number; aggressor: FactionId }>;
   alliances: Record<string, { since: number }>;
@@ -344,10 +324,12 @@ export interface GameState {
   history: HistoryEntry[];
   winner: FactionId | null;
   player: FactionId | null;
-  difficulty: Difficulty;
-  levels: number;
-  style: GameStyle;
+  /** Save format version (see save.ts). */
+  version?: number;
+  /** Peace and alliances sought last turn and not returned: each the asking court (from) and the asked (to). */
   proposals: Proposal[];
+  /** Peace and alliances sought this turn, by asking court then asked court (see diplomacy.ts). */
+  seek?: Record<FactionId, Record<FactionId, 'peace' | 'alliance'>>;
   marches: March[];
   marchSeq: number;
   manual: boolean;
@@ -364,29 +346,15 @@ export interface GameState {
   leaders?: boolean;
   alarm?: number;
   hegemon?: FactionId | null;
-  threat?: Record<FactionId, number>;
   /** The map as it stood when orders were given, and mid-turn. */
   was?: { men: number[]; owner: FactionId[] };
   mid?: { men: number[]; owner: FactionId[] };
-  /** The computer player the lookahead is planning for. */
-  planner?: FactionId;
-  /** True on the lookahead's copies of the state (see cloneState). */
-  clone?: boolean;
   /** Sim mode (see sim.ts): a copy for the AI's search, which keeps no log or battle reports. */
   sim?: boolean;
-  /** Per-turn caches of the balance of power (see power.ts and victory.ts). */
-  _rise?: { turn: number; h: FactionId | null; a: number };
-  _nbr?: { turn: number } & Record<FactionId, { h: FactionId | null; a: number }>;
-  _loc?: { turn: number; rs: Record<FactionId, number> };
-  _bal?: { turn: number } & Record<FactionId, FactionId | null>;
-  /** Set by the page: the turn each court last refused the player's offer of peace (one answer a turn). */
-  peaceAsked?: Record<FactionId, number>;
-  /** Won by claiming an early victory rather than by conquering everything. */
+  /** Won by dominance rather than by conquering everything. */
   earlyWin?: boolean;
   /** Set by the page: the turn the player surrendered. */
   surrendered?: number;
-  /** Set by the page: the player chose to play on past an early victory. */
-  victoryDeclined?: boolean;
   /** Set by the page: the game is in Past games. */
   recorded?: boolean;
   [k: string]: unknown;

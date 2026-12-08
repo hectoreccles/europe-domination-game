@@ -7,7 +7,7 @@ import type { FactionId, GameState, ProvIndex } from '../../engine/types.ts';
 import { offerLand } from '../cards.ts';
 import { D, E, R, type ReplayView, S } from '../core.ts';
 import { color, farRoad, lum } from '../format.ts';
-import { MH, MW } from './zoom.ts';
+import { MARKS, MH, MW } from './view.ts';
 
 const pos = EGEO.pos as [number, number][];
 
@@ -80,22 +80,23 @@ function ProvMarks({ G, i, V, dim }: { G: GameState; i: ProvIndex; V: ReplayView
     [x, y] = pos[i]!;
   const pips = [];
   for (let k = 0; k < E.CFG.levelMax; k++) pips.push(<rect x={k * 6} width="4.5" height="4.5" rx="1" class={k < p.level ? 'on' : ''} />);
+  // Each province's marks are drawn around its seat and scaled up together, so they read with the whole map in view.
   return (
-    <>
-      <text class={`plabel${dark ? ' dark' : ''}${dim ? ' dim' : ''}`} id={`lbl${i}`} x={x} y={y - 18}>
+    <g transform={`translate(${x},${y}) scale(${MARKS})`}>
+      <text class={`plabel${dark ? ' dark' : ''}${dim ? ' dim' : ''}`} id={`lbl${i}`} y={-18}>
         {D.provinces[i]![1]}
       </text>
-      <g class={`badge${dim ? ' dim' : ''}${!V && p.u.lead ? ' lead' : ''}`} id={`bdg${i}`} transform={`translate(${x},${y + 3})`}>
+      <g class={`badge${dim ? ' dim' : ''}${!V && p.u.lead ? ' lead' : ''}`} id={`bdg${i}`} transform="translate(0,3)">
         <circle r={men >= 100 ? 17.5 : 14} fill={owner === R ? '#8d8676' : c} />
         <text fill={owner === R || dark ? '#fff' : '#1c2329'}>{men}</text>
         <text class="crownmk" x="13" y="-12" aria-hidden="true">
           ♛
         </text>
       </g>
-      <g class={`pips${dim ? ' dim' : ''}`} id={`pip${i}`} transform={`translate(${x - 14},${y + 21})`}>
+      <g class={`pips${dim ? ' dim' : ''}`} id={`pip${i}`} transform="translate(-14,21)">
         {pips}
       </g>
-    </>
+    </g>
   );
 }
 

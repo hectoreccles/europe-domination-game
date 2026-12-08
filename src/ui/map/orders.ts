@@ -8,7 +8,7 @@ import { HOLD, leaderOf } from '../recruit.ts';
 import { SFX } from '../sound.ts';
 import { renderArrows } from './map.ts';
 import { cardKind, OrdersCard } from './OrdersCard.tsx';
-import { PZ } from './zoom.ts';
+import { toScreen } from './view.ts';
 
 // The card is drawn by OrdersCard (OrdersCard.tsx); this decides whether it shows, and where.
 export function renderOrders() {
@@ -54,13 +54,10 @@ export function placeOrders(box: HTMLElement) {
       )
     : G.provinces[anchor]!.adj
   ).forEach(add);
-  var m = $('map').getBoundingClientRect(),
-    c = $('mapcard').getBoundingClientRect(),
-    v = PZ.v,
-    k = m.width / v.w;
+  var c = $('mapcard').getBoundingClientRect();
   var pts = keep.map(function (i) {
     var p = EGEO.pos[i] as [number, number];
-    return { x: m.left - c.left + (p[0] - v.x) * k, y: m.top - c.top + (p[1] - v.y) * k };
+    return toScreen(p[0], p[1]);
   });
   var w = box.offsetWidth + 24,
     h = box.offsetHeight + 24,

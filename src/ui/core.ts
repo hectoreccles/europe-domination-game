@@ -79,7 +79,7 @@ export interface UiState {
   msg: string;
   /** The battle reports of the turn just played, shown one by one. */
   report: Report[] | null;
-  /** An open card on the map: 'saves', 'surrender', 'victory'… */
+  /** An open card on the map: 'saves', 'surrender'… */
   dialog: string | null;
   /** How much of G.log the player has seen. */
   logSeen: number;

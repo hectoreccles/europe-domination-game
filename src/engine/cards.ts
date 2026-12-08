@@ -1,34 +1,12 @@
 // Fortune cards: drawing, holding, playing and their effects.
 
-import { aiv } from './ai/brains.ts';
-import { addArmy, canRaise, copyArmy, describe, drawArmy, KINDS, mixArmy, presetMix, subArmy, syncMen, total, UNITS } from './army.ts';
+import { addArmy, canRaise, describe, drawArmy, KINDS, mixArmy, presetMix, subArmy, syncMen, total, UNITS } from './army.ts';
 import { merge } from './combat.ts';
 import { CFG, REBELS } from './config.ts';
 import { formAlliance, makePeace } from './diplomacy.ts';
 import { leaderAt } from './leaders.ts';
-import {
-  allied,
-  allies,
-  armyCost,
-  atWar,
-  borders,
-  enemies,
-  factionStrength,
-  fname,
-  grossIncome,
-  hostile,
-  income,
-  keepShare,
-  log,
-  owned,
-  size,
-  taxBase,
-  taxFreeOf,
-  taxRate,
-  unitCost,
-} from './queries.ts';
+import { allied, allies, atWar, factionStrength, fname, income, log, owned, taxFreeOf, unitCost } from './queries.ts';
 import type { Army, Card, FactionId, GameState, Kind, ProvIndex, Province } from './types.ts';
-import { clamp } from './util.ts';
 
 // Each court that plays cards picks one of CFG.cardOffer at the start. Afterwards every battle its leader
 // fights and wins, against a court or the rebels, offers another choice of CFG.cardOffer, and so does a province
@@ -189,7 +167,7 @@ export function cardsOn(G: GameState, f: FactionId) {
   const F = G.factions[f];
   return !!(G.cards && F && F.alive && (F.isPlayer || G.cards.all));
 }
-// Whether f chooses its own cards: the player does; the computer courts choose at once.
+// Whether f's choices of cards go to the player (G.offer); every other court's wait in F.offers for its plan.
 export function choosesCards(G: GameState, f: FactionId) {
   return f === G.player && G.factions[f].isPlayer;
 }
@@ -211,15 +189,7 @@ export function cardPool(G: GameState, f: FactionId, start: boolean) {
   pool.ally = full
     ? []
     : G.order
-        .filter(
-          (o) =>
-            o !== f &&
-            G.factions[o].alive &&
-            !(G.factions[o].isPlayer && !G.factions[f].isPlayer) &&
-            !allied(G, f, o) &&
-            !atWar(G, f, o) &&
-            allies(G, o).length < CFG.maxAllies,
-        )
+        .filter((o) => o !== f && G.factions[o].alive && !allied(G, f, o) && !atWar(G, f, o) && allies(G, o).length < CFG.maxAllies)
         .map((o) => ({ type: 'ally', f: o }) as Card);
   pool.troops = KINDS.filter((k) => canRaise(F, k)).map((k) => ({ type: 'troops', k: k }) as Card);
   pool.charter = [{ type: 'charter' } as Card];
@@ -629,13 +599,41 @@ export function nextOffer(G: GameState) {
   G.offer = n ? n.cards : null;
   G.offerWhere = n ? n.where : null;
 }
-// The start: the player is offered cards to pick from; a computer court picks at once.
+// A choice of cards for f: the player's goes to G.offer, every other court's to its own queue.
+export function deliverOffer(G: GameState, f: FactionId, cards: Card[], where: ProvIndex | null) {
+  if (!cards.length) return;
+  if (choosesCards(G, f)) queueOffer(G, cards, where);
+  else (G.factions[f].offers = G.factions[f].offers || []).push({ cards: cards, where: where });
+}
+// The start: every court is offered cards to pick from.
 export function startCards(G: GameState) {
   G.order.forEach((f) => {
-    if (!cardsOn(G, f)) return;
-    const offer = drawCards(G, f, CFG.cardOffer, true);
-    if (choosesCards(G, f)) queueOffer(G, offer, null);
-    else aiTakeCard(G, f, offer, null);
+    if (cardsOn(G, f)) deliverOffer(G, f, drawCards(G, f, CFG.cardOffer, true), null);
+  });
+}
+// Court f (not the player) takes card k of its first choice waiting. drop: a held card to throw away when
+// the hand is full. Returns 'full' when the hand is full and nothing was dropped.
+export function takeOffer(G: GameState, f: FactionId, k: number, drop?: number | null) {
+  const F = G.factions[f],
+    o = F.offers?.[0];
+  if (!o || !o.cards[k]) return false;
+  if ((F.held || []).length >= CFG.handMax && mergeTarget(G, f, o.cards[k]) == null && (drop == null || !F.held![drop])) return 'full';
+  F.offers!.shift();
+  return takeCard(G, f, o.cards[k], o.where, drop);
+}
+// Court f turns its first choice waiting down for a little gold.
+export function skipCourtOffer(G: GameState, f: FactionId) {
+  const F = G.factions[f];
+  if (!F.offers?.length) return false;
+  F.offers.shift();
+  F.gold += CFG.cardSkipGold;
+  log(G, 'card', `${fname(G, f)} turned down a card for ${CFG.cardSkipGold} gold.`, [f]);
+  return true;
+}
+// The end of a court's turn: choices it left waiting are turned down for the gold.
+export function expireOffers(G: GameState) {
+  G.order.forEach((f) => {
+    while (G.factions[f].offers?.length) skipCourtOffer(G, f);
   });
 }
 // The player picks card k of the choice now. drop: a held card to throw away when the hand is full.
@@ -669,184 +667,8 @@ export function dealEarned(G: GameState) {
   G.cardDue = [];
   due.forEach((d) => {
     if (!cardsOn(G, d.f)) return;
-    const offer = drawCards(G, d.f, CFG.cardOffer, false);
-    if (choosesCards(G, d.f)) queueOffer(G, offer, d.where);
-    else aiTakeCard(G, d.f, offer, d.where);
+    deliverOffer(G, d.f, drawCards(G, d.f, CFG.cardOffer, false), d.where);
   });
-}
-// A card's rough worth in gold, for the computer's choice (see old-ai/stages.js cardvalue).
-export const CARD_WORTH: Record<string, number> = {
-  charter: 150,
-  guild: 110,
-  guard: 90,
-  pilgrim: 160,
-  merc: 90,
-  tithe: 70,
-  masons: 90,
-  drill: 110,
-  crusade: 75,
-  fortify: 55,
-  harvest: 60,
-  plague: 35,
-  truce: 45,
-};
-export function cardWorth(G: GameState, f: FactionId, c: Card) {
-  const F = G.factions[f];
-  if (c.type === 'land') return 25 + G.provinces[c.p].wealth * 8;
-  const wu = !aiv(G, f, 'edictTurn'),
-    wm = aiv(G, f, 'worth') || aiv(G, f, 'worthMen');
-  if (c.type === 'garrison') return armyCost(F, garrisonCard(G, f, c)) * (wm ? CFG.aiMenWorth : 1);
-  if (c.type === 'troops') return cardSize(G, f, c) * (wm ? CFG.aiMenWorth : 1);
-  if (c.type === 'gold') return cardSize(G, f, c);
-  // With the worth upgrade, gold a turn and tax relief are valued over aiEdictTurns turns.
-  if (wu && c.type === 'tithe') return cardSize(G, f, c) * CFG.aiEdictTurns;
-  if (wu && c.type === 'charter') {
-    const fr = taxFreeOf(G, f),
-      tb = taxBase(G, f),
-      rt = taxRate(G),
-      n0 = size(G, f);
-    return Math.max(20, grossIncome(G, f) * (keepShare(tb, n0, rt, fr + cardSize(G, f, c)) - keepShare(tb, n0, rt, fr)) * CFG.aiEdictTurns);
-  }
-  if (c.type === 'boost') {
-    let n = 0;
-    G.provinces.forEach((p) => {
-      if (p.owner === f) n += p.u[c.k] || 0;
-    });
-    return 20 + n * unitCost(F, c.k) * cardSize(G, f, c) * 1.5;
-  }
-  if (c.type === 'ally') return borders(G, f, c.f) ? 45 : 30;
-  if (c.type === 'truce') return truceWorth(G, f);
-  if (aiv(G, f, 'cardv2')) {
-    if (c.type === 'drill' || c.type === 'masons') return 20 + armyWorth(G, f) * cardSize(G, f, c) * 1.5;
-    if (c.type === 'crusade') return enemies(G, f).some((e) => borders(G, f, e)) ? 20 + armyWorth(G, f) * cardSize(G, f, c) * 0.6 : 25;
-    if (c.type === 'fortify') return aiWants(G, f, c) ? 20 + armyWorth(G, f) * cardSize(G, f, c) * 0.5 : 20;
-    if (c.type === 'guard') return 60 + 15 * Math.min(size(G, f), 14) * cardLv(c);
-  }
-  if (CARD_WORTH[c.type])
-    return CARD_WORTH[c.type] * cardLv(c) * (c.type === 'pilgrim' || c.type === 'merc' || c.type === 'tithe' ? cardScale(G, f) : 1);
-  return 0;
-}
-export function armyWorth(G: GameState, f: FactionId) {
-  let F = G.factions[f],
-    v = 0;
-  G.provinces.forEach((p) => {
-    if (p.owner === f) {
-      const u = copyArmy(p.u);
-      delete u.lead;
-      v += armyCost(F, u);
-    }
-  });
-  return v;
-}
-// A papal truce for the computer: worth little in an easy war, a great deal when the strongest foe is taking its land.
-export function truceWorth(G: GameState, f: FactionId) {
-  const o = truceTarget(G, f),
-    F = G.factions[f];
-  if (o == null) return CARD_WORTH.truce; // at peace: kept for a war to come
-  const r = factionStrength(G, o) / (factionStrength(G, f) + 1),
-    lost = (F.lastLoss[o] || -99) > G.turn - 6;
-  return Math.round(30 + 150 * clamp(r - 0.6, 0, 1.4) + (lost ? 80 : 0));
-}
-// Whether the computer wants its truce now: its strongest foe is taking its land, or it is outmatched on two fronts.
-export function truceWanted(G: GameState, f: FactionId) {
-  const o = truceTarget(G, f),
-    F = G.factions[f];
-  if (o == null) return false;
-  const r = factionStrength(G, o) / (factionStrength(G, f) + 1),
-    lost = (F.lastLoss[o] || -99) > G.turn - 4;
-  const fronts = enemies(G, f).filter((e) => borders(G, f, e)).length;
-  return (lost && (r > 0.7 || fronts >= 2)) || (r > 1.3 && fronts >= 2);
-}
-// The computer's choice from a set of cards: the most valuable it can use, played at once unless it is an edict,
-// which it keeps while it has room, or in place of a weaker edict. With nothing worth taking, the gold.
-export function aiPickCard(G: GameState, f: FactionId, offer: Card[]): Card | null {
-  let best: Card | null = null;
-  const room = (G.factions[f].held || []).length < CFG.handMax;
-  offer.forEach((c) => {
-    if (sortOf(c) !== 'edict' && cannotPlay(G, f, c) && !(c.type === 'truce' && room)) return;
-    if (!best || cardWorth(G, f, c) > cardWorth(G, f, best)) best = c;
-  });
-  return best;
-}
-export function aiTakeCard(G: GameState, f: FactionId, offer: Card[], where: ProvIndex | null) {
-  const F = G.factions[f],
-    left = offer.slice();
-  if (aiv(G, f, 'nocards')) {
-    F.gold += CFG.cardSkipGold;
-    return;
-  } // a test court that turns every card down
-  F.held = F.held || [];
-  while (left.length) {
-    const c = aiPickCard(G, f, left);
-    if (!c) break;
-    left.splice(left.indexOf(c), 1);
-    if (sortOf(c) === 'edict') {
-      let drop: number | null = null;
-      if (mergeTarget(G, f, c) == null && F.held.length >= CFG.handMax) {
-        let w = Infinity;
-        F.held.forEach((h, i) => {
-          const x = cardWorth(G, f, h);
-          if (x < w) {
-            w = x;
-            drop = i;
-          }
-        });
-        if (w >= cardWorth(G, f, c)) continue;
-        if (sortOf(F.held[drop!]) !== 'edict' && !cannotPlay(G, f, F.held[drop!]) && playCard(G, f, drop!)) drop = null; // a held card is played, not thrown away
-      }
-      takeCard(G, f, c, where, drop);
-      return;
-    }
-    // Tactics and timed cards: the computer plays them at once, without holding them; with the hold upgrade,
-    // a card for battle waits in the hand until there is fighting.
-    if (aiv(G, f, 'hold') && HOLD_FOR_WAR[c.type] && !aiWants(G, f, c) && F.held.length < CFG.handMax) {
-      takeCard(G, f, c, where, null);
-      return;
-    }
-    if (c.type === 'truce' && !truceWanted(G, f) && F.held.length < CFG.handMax) {
-      takeCard(G, f, c, where, null);
-      return;
-    }
-    const h = heldCard(G, c, where),
-      r = cardEffect(G, f, h);
-    if (!r) continue;
-    h.text = r.text;
-    h.played = G.turn;
-    if (sortOf(c) === 'timed') h.left = cardTurns(c.type);
-    (F.hand = F.hand || []).push(h);
-    F.cards = (F.cards || 0) + 1;
-    recalcCards(G, f);
-    log(
-      G,
-      'card',
-      `${(wonPrefix(G, f, where) ? `${wonPrefix(G, f, where)}they ` : `${fname(G, f)} `) + r.text}.`,
-      c.type === 'ally' ? [f, c.f] : r.other != null ? [f, r.other] : [f],
-      r.at != null ? r.at : where,
-    );
-    return;
-  }
-  F.gold += CFG.cardSkipGold;
-}
-// Cards the computer may hold for a war: whether it wants to play c now.
-export const HOLD_FOR_WAR: Record<string, number> = { crusade: 1, fortify: 1 };
-export function aiWants(G: GameState, f: FactionId, c: Card) {
-  if (c.type === 'crusade')
-    return (
-      G.orders.filter((o) => o.f === f && G.provinces[o.to].owner !== f && hostile(G, f, G.provinces[o.to].owner)).length >=
-      CFG.aiCrusadeAttacks
-    );
-  if (c.type === 'truce') return truceWanted(G, f);
-  if (c.type === 'fortify')
-    return enemies(G, f).some((e) => borders(G, f, e) && factionStrength(G, e) >= CFG.aiFortifyRatio * factionStrength(G, f));
-  return true;
-}
-// After its orders, the computer plays the held cards it now wants.
-export function aiPlayHeld(G: GameState, f: FactionId) {
-  const F = G.factions[f];
-  for (let i = (F.held || []).length - 1; i >= 0; i--) {
-    const c = F.held![i];
-    if (sortOf(c) !== 'edict' && !cannotPlay(G, f, c) && aiWants(G, f, c)) playCard(G, f, i);
-  }
 }
 // Saves from before the hand: lasting cards played then become edicts held now.
 export function migrateCards(G: GameState) {

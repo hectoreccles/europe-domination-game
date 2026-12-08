@@ -1,4 +1,4 @@
-// The Provinces held chart under the map, and the tip that reads one turn of it.
+// The Provinces held chart in the Standings tab, and the tip that reads one turn of it.
 import type { FactionId, GameState, HistoryEntry } from '../../engine/types.ts';
 import { E, R } from '../core.ts';
 import { year } from '../format.ts';
@@ -14,9 +14,8 @@ export interface ChartData {
 }
 
 /** Works out the chart for the history so far, `W` wide, with `hoverF`'s line picked out. */
-export function chartData(G: GameState, W: number, hoverF: FactionId | null): ChartData {
-  const H = 180,
-    m = { l: 30, r: 10, t: 8, b: 22 };
+export function chartData(G: GameState, W: number, hoverF: FactionId | null, H = 180): ChartData {
+  const m = { l: 30, r: 10, t: 8, b: 22 };
   const hist = G.history,
     maxT = Math.max(20, hist[hist.length - 1]!.turn);
   let maxY = 10;
@@ -81,24 +80,16 @@ export function gateWords(C: { balanceRatio: number }, top: string, lead: string
   return C.balanceRatio > 1 ? lead.replace('N', String(C.balanceRatio)) : top;
 }
 
-/** How close the top earner was to becoming hegemon at a point in the history. */
+/** How close the top earner was to dominating Europe at a point in the history. */
 function HegTip({ G, h }: { G: GameState; h: HistoryEntry }) {
-  if (G.difficulty === 'easy' || !h.topEarner || !G.factions[h.topEarner]) return null;
-  const C = E.CFG;
+  if (!h.topEarner || !G.factions[h.topEarner]) return null;
+  const V = E.victoryBar(G);
   return (
-    <>
-      <div class="hgt hint" style="display:block;max-width:190px">
-        Top earner {G.factions[h.topEarner]!.name}: {Math.round(h.topShare * 100)}% of income
-        {h.topRatio != null ? `, ${Math.min(h.topRatio, 9.99).toFixed(2)}× the next` : ''}. Pressure builds from{' '}
-        {Math.round(C.balanceLow * 100)}% to {Math.round(C.balanceHigh * 100)}%{gateWords(C, ' on the top earner.', ', at N× or more.')}
-        {h.alarm ? ` It stood at ${Math.round(h.alarm * 50)}% of full force.` : ''}
-      </div>
-      {h.hegemon ? (
-        <div>
-          <b>Hegemon: {G.factions[h.hegemon]!.name}</b>
-        </div>
-      ) : null}
-    </>
+    <div class="hgt hint" style="display:block;max-width:190px">
+      Top earner {G.factions[h.topEarner]!.name}: {Math.round(h.topShare * 100)}% of income
+      {h.topRatio != null ? `, ${Math.min(h.topRatio, 9.99).toFixed(2)}× the next` : ''}. A court wins at {Math.round(V.share * 100)}% and{' '}
+      {V.ratio}×.
+    </div>
   );
 }
 

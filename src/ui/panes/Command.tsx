@@ -2,12 +2,10 @@
 import type { ComponentChildren } from 'preact';
 import type { EventWarning, FactionId, GameState, Order, ProvIndex } from '../../engine/types.ts';
 import { atWork, pilgrimGold } from '../cards.ts';
-import { gateWords } from '../chart.ts';
 import { Painted, Qm, Tipq } from '../components/common.tsx';
 import { E, R, S } from '../core.ts';
 import { eventLabel } from '../events.ts';
 import { menText, oddsPct, turnsText } from '../format.ts';
-import { diffName } from '../saves.ts';
 import { Proposals } from './Diplomacy.tsx';
 
 /** Orders grouped by destination, with the total of every army sent there. */
@@ -178,76 +176,20 @@ const pc = (v: number) => Math.round(v * 100);
 /** The two bars to an early victory: share of Europe's income, and the lead over the next earner. */
 export function VictoryMeter({ G, me }: { G: GameState; me: FactionId }) {
   const d = E.dominance(G, me),
-    C = E.CFG,
-    V = E.victoryBar(G),
-    hard = G.difficulty !== 'easy';
+    V = E.victoryBar(G);
   const at = (v: number, max: number) => `${Math.min(100, (v / max) * 100)}%`;
-  const tick = (v: number, max: number, text: string) => (
-    <>
-      <b class="cmd-tick" style={{ left: at(v, max) }} />
-      <span class="cmd-tick-label" style={{ left: at(v, max) }}>
-        {text}
-      </span>
-    </>
-  );
   const bar = (value: number, max: number, met: boolean, marks: ComponentChildren) => (
     <div class={`cmd-gauge${met ? ' met' : ''}${marks ? ' marked' : ''}`}>
       <i class="cmd-fill" style={{ width: at(value, max) }} />
       {marks}
     </div>
   );
-  let line: ComponentChildren = null;
-  if (hard) {
-    // Pressure on the leader in plain words.
-    const pr = E.alarm(G),
-      heg = G.hegemon;
-    const n = `${Math.round(pr * 50)}%${pr >= 2 ? ', full force' : ''}`;
-    if (heg === me)
-      line = (
-        <>
-          <b>Pressure on you: {n}.</b>
-          <Qm
-            tip={
-              pr >= 1
-                ? 'You are Europe’s hegemon: expect coalition wars and no easy peace.'
-                : 'The other courts are growing wary and arming.'
-            }
-          />
-        </>
-      );
-    else if (heg)
-      line = (
-        <>
-          <b>
-            Pressure on {G.factions[heg]!.name}: {n}.
-          </b>
-          <Qm tip={pr >= 1 ? 'They are Europe’s hegemon and the courts are turning on them.' : 'The courts are growing wary of them.'} />
-        </>
-      );
-    else
-      line = (
-        <>
-          No pressure on you.
-          <Qm
-            tip={`It starts once you hold ${pc(C.balanceLow)}% of Europe’s income${gateWords(C, ' and earn more than any other court.', ' and lead the next earner by N×.')}`}
-          />
-        </>
-      );
-  }
-  const shareMarks = hard ? (
-    <>
-      <span class="cmd-band" style={{ left: at(C.balanceLow, V.share), width: at(C.balanceHigh - C.balanceLow, V.share) }} />
-      {tick(C.balanceShare, V.share, `hegemon ${pc(C.balanceShare)}%`)}
-    </>
-  ) : null;
-  const ratioMarks = hard ? tick(C.balanceRatio, V.ratio, gateWords(C, 'pressure', `pressure ${C.balanceRatio}×`)) : null;
   return (
     <section class="cmd-section">
       <div class="eyebrow cmd-eyebrow">
-        Road to victory · {diffName(G)}
-        <Qm tip={`${hard ? 'Pressure on the leader builds across the shaded band. ' : ''}Fill both bars to claim an early victory.`} />
+        Road to victory
+        <Qm tip="Fill both bars and Europe is yours: the game is won at the end of that turn, whoever gets there first." />
       </div>
-      {line ? <p class="hint cmd-pressure">{line}</p> : null}
       <div class="cmd-meter">
         <div class="cmd-meter-head">
           <span>Share of Europe’s income</span>
@@ -255,7 +197,7 @@ export function VictoryMeter({ G, me }: { G: GameState; me: FactionId }) {
             <b>{pc(d.share)}%</b> <span class="hint">of {pc(V.share)}%</span>
           </span>
         </div>
-        {bar(d.share, V.share, d.share >= V.share, shareMarks)}
+        {bar(d.share, V.share, d.share >= V.share, null)}
       </div>
       <div class="cmd-meter">
         <div class="cmd-meter-head">
@@ -264,15 +206,8 @@ export function VictoryMeter({ G, me }: { G: GameState; me: FactionId }) {
             <b>{Math.min(d.ratio, 9.99).toFixed(2)}×</b> <span class="hint">of {V.ratio}×</span>
           </span>
         </div>
-        {bar(d.ratio, V.ratio, d.ratio >= V.ratio, ratioMarks)}
+        {bar(d.ratio, V.ratio, d.ratio >= V.ratio, null)}
       </div>
-      {d.met ? (
-        <div class="action">
-          <button class="primary" data-act="claim">
-            Claim victory
-          </button>
-        </div>
-      ) : null}
     </section>
   );
 }
@@ -284,8 +219,10 @@ export function PopeChoice({ G, me, w, onPick }: { G: GameState; me: FactionId; 
   return (
     <>
       <small>
-        {w.chosen ? `You back the pope in ${E.POPES[sides[me]!]}.` : `Choose a pope, or your court backs ${E.POPES[sides[me]!]}.`}
-        <Qm tip="Courts on the other side will like you less, and some may go to war with you over it." />
+        {E.hasChosenSide(G, me)
+          ? `You back the pope in ${E.POPES[sides[me]!]}.`
+          : `Choose a pope, or your court backs ${E.POPES[sides[me]!]}.`}
+        <Qm tip="When the schism comes, some neighbouring courts on rival sides go to war over it." />
       </small>
       <div class="action" style={{ marginTop: '6px' }}>
         {Object.keys(E.POPES).map((k) => (

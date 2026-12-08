@@ -1,6 +1,8 @@
 // Saved games in localStorage (edf-saves, edf-save-*), and picking a live game up again.
+
 import type { GameState } from '../engine/types.ts';
 import { $, E, S } from './core.ts';
+import { COURTS_NAME } from './courts.ts';
 import { year } from './format.ts';
 import { renderAll } from './frame.ts';
 import { resetUi, stop } from './turn.ts';
@@ -50,46 +52,10 @@ export function writeSave(id: string, label: string) {
     return false;
   }
 }
-export const DIFF_NAME: Record<string, string> = {
-  easy: 'Easy',
-  medium: 'Medium',
-  hard: 'Hard',
-  veryhard: 'Very Hard',
-  extreme: 'Extremely Hard',
-  outrageous: 'Outrageous',
-  absurd: 'Absurd',
-};
-export function diffName(G: GameState) {
-  return DIFF_NAME[G.difficulty] || 'Medium';
-}
-// How the computer courts play: one style for all, or Varied, a style dealt to each court.
-export const STYLE_NAME: Record<string, string> = {
-  feudal: 'Feudal',
-  charlemagne: 'Charlemagne',
-  cunning: 'Cunning',
-  vigilant: 'Vigilant',
-  varied: 'Varied',
-  turtle: 'Turtle',
-  napoleon: 'Napoleon',
-  frederick: 'Frederick',
-  machiavelli: 'Machiavelli',
-};
-export const STYLE_TAG: Record<string, string> = {
-  feudal: 'the classic court',
-  charlemagne: 'a great standing army',
-  cunning: 'a patient builder',
-  vigilant: 'a watchful hunter',
-  turtle: 'a stay-at-home',
-  napoleon: 'a warmonger',
-  frederick: 'a drilled army',
-  machiavelli: 'an opportunist',
-};
-export function styleName(G: GameState) {
-  return STYLE_NAME[G.style] || 'Feudal';
-}
-// The level as Past games and the saves name it: the difficulty, and the play style unless it is Feudal.
-export function modeName(G: GameState) {
-  return diffName(G) + (G.style && G.style !== 'feudal' ? ' · ' + styleName(G) : '');
+// What Past games groups a game under: the computer courts it was played against (games from before the AI
+// was rebuilt carry the difficulty and play style of the time).
+export function modeName(_G: GameState) {
+  return COURTS_NAME;
 }
 // Saves and records from before version 40 (no lv: 2) carry the level names of the time: Fair, Hard and Very hard.
 export const OLD_ID: Record<string, string> = { fair: 'easy', hard: 'medium', veryhard: 'hard' },
@@ -104,9 +70,7 @@ export function renamed<T extends { lv?: number }>(x: T, key: keyof T & string):
   return x;
 }
 export function gameLabel(G: GameState) {
-  return (
-    (G.player ? G.factions[G.player]!.name + ' (' + modeName(G) + ')' : 'Computer game') + ' · turn ' + G.turn + ' · AD ' + year(G.turn)
-  );
+  return (G.player ? G.factions[G.player]!.name : 'Computer game') + ' · turn ' + G.turn + ' · AD ' + year(G.turn);
 }
 export function loadSave(id: string) {
   try {
@@ -119,8 +83,6 @@ export function loadSave(id: string) {
   }
   const who = S.G.player || '';
   ($('who') as HTMLSelectElement).value = who;
-  ($('diff') as HTMLSelectElement).value = S.G.difficulty || 'medium';
-  ($('style') as HTMLSelectElement).value = S.G.style || 'feudal';
   resetUi(who);
   return true;
 }

@@ -866,27 +866,7 @@ function SurrenderCard({ F }: { F: Faction }) {
   );
 }
 
-function VictoryCard({ G, me, F }: { G: GameState; me: FactionId; F: Faction }) {
-  const d = E.dominance(G, me);
-  return (
-    <div class="victory">
-      <div class="eyebrow">Europe lies at your feet</div>
-      <h2>Claim victory?</h2>
-      <p>
-        {F.name} hold {Math.round(d.share * 100)}% of Europe’s wealth and earn {d.ratio.toFixed(1)}× as much as any rival. No power can stop
-        you now.
-      </p>
-      <div class="action">
-        <button class="primary" data-act="claim">
-          Claim victory
-        </button>
-        <button data-act="fighton">Fight on for every province</button>
-      </div>
-    </div>
-  );
-}
-
-export type CardKind = 'picker' | 'battle' | 'saves' | 'surrender' | 'victory' | 'move' | 'pick' | 'province' | 'report' | 'watch' | null;
+export type CardKind = 'picker' | 'battle' | 'saves' | 'surrender' | 'move' | 'pick' | 'province' | 'report' | 'watch' | null;
 
 /** Which card the map shows now, if any. */
 export function cardKind(G: GameState): CardKind {
@@ -897,7 +877,6 @@ export function cardKind(G: GameState): CardKind {
   if (G.pending && me) return E.pendingBattle(G) ? 'battle' : null;
   if (S.dialog === 'saves') return 'saves';
   if (S.dialog === 'surrender') return 'surrender';
-  if (S.dialog === 'victory') return 'victory';
   if (canAct && S.moveFrom != null && S.moveTo != null) return 'move';
   if (canAct && S.moveFrom != null) return 'pick';
   if (S.sel != null) return 'province';
@@ -917,7 +896,6 @@ export function OrdersCard({ kind, showMsg }: { kind: CardKind; showMsg: boolean
   else if (kind === 'battle') card = <BattleCard G={G} me={me!} />;
   else if (kind === 'saves') card = <SavesCard />;
   else if (kind === 'surrender') card = <SurrenderCard F={F!} />;
-  else if (kind === 'victory') card = <VictoryCard G={G} me={me!} F={F!} />;
   else if (kind === 'move') card = <MoveCard G={G} me={me!} />;
   else if (kind === 'pick') card = <PickTarget G={G} />;
   else if (kind === 'province') card = <ProvinceCard G={G} me={me} F={F} canAct={canAct} />;

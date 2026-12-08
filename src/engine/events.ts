@@ -5,20 +5,7 @@ import { fight, merge, takeLosses, wall } from './combat.ts';
 import { CFG, REBELS } from './config.ts';
 import { declareWar, makePeace } from './diplomacy.ts';
 import { leaderAt } from './leaders.ts';
-import {
-  allied,
-  attackStrength,
-  atWar,
-  boostOf,
-  borders,
-  changeRel,
-  defendStrength,
-  factionStrength,
-  fname,
-  log,
-  owned,
-  size,
-} from './queries.ts';
+import { allied, attackStrength, atWar, boostOf, borders, defendStrength, factionStrength, fname, log, owned, size } from './queries.ts';
 import type { Events, EventWarning, FactionId, GameEvent, GameState, Mix, ProvIndex, Province } from './types.ts';
 import { pairKey, shuffle } from './util.ts';
 
@@ -146,10 +133,7 @@ export function unrestLose(G: GameState, f: FactionId) {
   const n = Math.max(1, Math.floor(mine.length / ((CFG.unrestPer as number) || 1e9)));
   return mine
     .filter((p) => p.i !== home && !p.u.lead)
-    .sort(
-      (a, b) =>
-        (dist[b.i] == null ? 99 : dist[b.i]!) - (dist[a.i] == null ? 99 : dist[a.i]!) || a.wealth - b.wealth,
-    )
+    .sort((a, b) => (dist[b.i] == null ? 99 : dist[b.i]!) - (dist[a.i] == null ? 99 : dist[a.i]!) || a.wealth - b.wealth)
     .slice(0, n)
     .map((p) => p.i);
 }
@@ -331,8 +315,8 @@ export function plagueTurn(G: GameState) {
     p.plague!--;
   });
 }
-// Which pope each Catholic court backs: the French Avignon and the Italians Rome; the others whichever of the
-// two they like better, or by where they lie. The player chooses for themselves (chooseSide).
+// Which pope each Catholic court backs unless it chooses otherwise (chooseSide, before the schism begins):
+// the French Avignon, the Italians Rome, the others by where they lie.
 export function schismSides(G: GameState) {
   const sides: Record<FactionId, string> = {};
   CATHOLIC.forEach((f) => {
@@ -341,42 +325,36 @@ export function schismSides(G: GameState) {
     if (f === 'french') sides[f] = 'avignon';
     else if (f === 'italians') sides[f] = 'rome';
     else {
-      const a = G.factions.french && G.factions.french.alive ? G.rel[f].french : null,
-        r = G.factions.italians && G.factions.italians.alive ? G.rel[f].italians : null;
-      if (a != null && r != null && a !== r) sides[f] = a > r ? 'avignon' : 'rome';
-      else {
-        let x = 0,
-          n = 0;
-        owned(G, f).forEach((p) => {
-          x += p.x;
-          n++;
-        });
-        sides[f] = n && x / n < 5 ? 'avignon' : 'rome';
-      }
+      let x = 0,
+        n = 0;
+      owned(G, f).forEach((p) => {
+        x += p.x;
+        n++;
+      });
+      sides[f] = n && x / n < 5 ? 'avignon' : 'rome';
     }
   });
   return sides;
 }
-export function chooseSide(G: GameState, side: string) {
+/** Court f (the player's by default) backs `side` in the schism to come. */
+export function chooseSide(G: GameState, side: string, f: FactionId = G.player!) {
   const w = G.events && G.events.warn;
-  if (!w || w.type !== 'schism' || !POPES[side] || !w.sides || w.sides[G.player!] == null) return false;
-  w.sides[G.player!] = side;
-  w.chosen = true;
+  if (!w || w.type !== 'schism' || !POPES[side] || !w.sides || w.sides[f] == null) return false;
+  w.sides[f] = side;
+  if (typeof w.chosen !== 'object' || !w.chosen) w.chosen = {};
+  w.chosen[f] = true;
   return true;
+}
+/** Whether court f has chosen its side in the schism announced. */
+export function hasChosenSide(G: GameState, f: FactionId) {
+  const w = G.events?.warn;
+  return !!w && (w.chosen === true ? f === G.player : typeof w.chosen === 'object' && !!w.chosen[f]);
 }
 export function startSchism(G: GameState, ev: EventWarning) {
   const E = G.events!,
     sides = ev.sides || schismSides(G),
     wars: [FactionId, FactionId][] = [];
   const fs = Object.keys(sides).filter((f) => G.factions[f].alive);
-  fs.forEach((a) => {
-    fs.forEach((b) => {
-      if (a < b && sides[a] !== sides[b]) {
-        changeRel(G, a, b, -CFG.schismRel);
-        changeRel(G, b, a, -CFG.schismRel);
-      }
-    });
-  });
   log(
     G,
     'event',
@@ -390,13 +368,12 @@ export function startSchism(G: GameState, ev: EventWarning) {
     fs,
     null,
   );
-  // Some neighbours on rival sides go to war over it: never allies, nor courts under a truce. A computer court
-  // may declare war on the player, never the other way round.
+  // Some neighbours on rival sides go to war over it, the stronger declaring on the weaker: never allies, nor
+  // courts under a truce, and at most one schism war for any court.
   const pairs: [FactionId, FactionId][] = [];
   fs.forEach((a) => {
     fs.forEach((b) => {
-      if (a === b || sides[a] === sides[b] || G.factions[a].isPlayer) return;
-      if (G.factions[b].isPlayer ? false : a > b) return;
+      if (a >= b || sides[a] === sides[b]) return;
       if (!borders(G, a, b) || allied(G, a, b) || atWar(G, a, b) || G.truces[pairKey(a, b)]) return;
       pairs.push([a, b]);
     });
@@ -405,12 +382,12 @@ export function startSchism(G: GameState, ev: EventWarning) {
     if (wars.length >= CFG.schismWars || G.rand() >= CFG.schismWarChance) return;
     let a = pr[0],
       b = pr[1];
-    if (!G.factions[b].isPlayer && factionStrength(G, b) > factionStrength(G, a)) {
+    if (factionStrength(G, b) > factionStrength(G, a)) {
       a = pr[1];
       b = pr[0];
     }
-    if (wars.some((w) => G.factions[w[1]].isPlayer && G.factions[b].isPlayer)) return; // at most one schism war on the player
-    if (declareWar(G, a, b, { schism: true, noCall: true })) wars.push([a, b]);
+    if (wars.some((w) => w.includes(a) || w.includes(b))) return;
+    if (declareWar(G, a, b, { schism: true })) wars.push([a, b]);
   });
   E.active.push({ type: 'schism', start: G.turn, end: G.turn + CFG.schismTurns, sides: sides, wars: wars });
 }
