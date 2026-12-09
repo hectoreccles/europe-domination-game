@@ -22,7 +22,7 @@ import { cloneState } from '../src/engine/sim.ts';
 import type { FactionId } from '../src/engine/types.ts';
 import { agentOf, model, searchOptions } from './lib/agents.ts';
 import { E, EDATA } from './lib/engine.ts';
-import { defaultWorkers, isMainThread, runJobs, serveJobs, workerSettings } from './lib/pool.ts';
+import { defaultWorkers, isMainThread, runJobs, serveJobs, workerSettings, writeProgress } from './lib/pool.ts';
 import { writeGame } from './lib/write.ts';
 
 interface Settings {
@@ -78,6 +78,7 @@ if (isMainThread) {
       turns: { type: 'string', default: '200' },
       base: { type: 'string', default: '1000000' },
       workers: { type: 'string', default: String(defaultWorkers()) },
+      progress: { type: 'string', default: '' },
       league: { type: 'string', default: '' },
       'league-share': { type: 'string', default: '0.25' },
     },
@@ -94,7 +95,9 @@ if (isMainThread) {
   mkdirSync(settings.out, { recursive: true });
   const seeds = Array.from({ length: +values.games! }, (_, i) => +values.base! + i);
   const t0 = Date.now();
-  const res = await runJobs(import.meta.url, seeds, play, +values.workers!, settings);
+  const progress = values.progress ? (done: number) => writeProgress(values.progress!, done, seeds.length, t0) : undefined;
+  progress?.(0);
+  const res = await runJobs(import.meta.url, seeds, play, +values.workers!, settings, (_i, _r, done) => progress?.(done));
   const samples = res.reduce((n, r) => n + r.samples, 0),
     won = res.filter((r) => r.winner).length,
     turns = res.reduce((n, r) => n + r.turns, 0);

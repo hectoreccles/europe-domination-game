@@ -1,8 +1,8 @@
 """Expert iteration: the search teaches the network, and the better network makes the search stronger.
 
     uv run python -m aitrain.loop --policy runs/bc/model.pt --value runs/bc-value/model.pt [--iters 10]
-        [--games 200] [--search k=6,iters=16,refine=6] [--steps 3000] [--window 3] [--gate-games 110]
-        [--league blueprint:runs/exploit/export:1]
+        [--games 200] [--search k=6,iters=16,refine=6] [--steps 3000] [--window 3] [--gate-games 220] [--margin 0.01]
+        [--league blueprint:runs/exploit/export:1] [--check legacy --check-games 110 --until 0.25]
 
 Each iteration:
   1. Self-play: every court plays by search with the champion (tools/selfplay.ts); its plans and the games'
@@ -12,6 +12,10 @@ Each iteration:
      last iteration's networks and train on the last --window iterations of self-play.
   3. The gate (G3): the new networks search against a field of the champion in the arena. They become the
      champion (copied into --champion, the files the game ships) only if they score above the fair share.
+
+With --check, each iteration also plays the new networks' search as one court against a field of that agent
+(e.g. the old AI, `legacy`) and records its score; with --until the loop stops once the lower end of that
+score's 95% interval is above the given value.
 
 Progress is kept in runs/loop/state.json, so a stopped loop carries on where it was.
 """
@@ -41,10 +45,13 @@ def main(argv: list[str] | None = None):
     ap.add_argument("--steps", type=int, default=3000)
     ap.add_argument("--lr", type=float, default=1e-4)
     ap.add_argument("--window", type=int, default=3)
-    ap.add_argument("--gate-games", type=int, default=110)
-    ap.add_argument("--margin", type=float, default=0.0, help="score above the fair share needed to promote")
+    ap.add_argument("--gate-games", type=int, default=220)
+    ap.add_argument("--margin", type=float, default=0.01, help="score above the fair share needed to promote")
     ap.add_argument("--league", default="", help="an arena agent to play one court in some self-play games")
     ap.add_argument("--workers", type=int, default=None)
+    ap.add_argument("--check", default="", help="an arena agent to measure each iteration's networks against")
+    ap.add_argument("--check-games", type=int, default=110)
+    ap.add_argument("--until", type=float, default=None, help="stop once the check's score is surely above this")
     a = ap.parse_args(argv)
 
     runs, data, champion = Path(a.runs), Path(a.data), Path(a.champion)
@@ -81,8 +88,16 @@ def main(argv: list[str] | None = None):
             promote(cand, champion)
         # Training carries on from the new networks either way: the gate only guards what the game ships.
         state.update(iter=i, policy=str(policy), value=str(value))
-        state["history"].append({"iter": i, "gate": res, "promoted": promoted})
+        entry = {"iter": i, "gate": res, "promoted": promoted}
+        if a.check:
+            chk = arena(f"search:{cand}:{a.search}", a.check, a.check_games, a.turns, base=600_000 + i * 1000)
+            entry["check"] = chk
+            print(f"check: score {chk['score']:.3f} ± {chk['scoreCI']:.3f} against {a.check} (fair {fair:.3f})", flush=True)
+        state["history"].append(entry)
         state_file.write_text(json.dumps(state, indent=1))
+        if a.check and a.until is not None and entry["check"]["score"] - entry["check"]["scoreCI"] > a.until:
+            print(f"the check is passed: stopping after iteration {i}", flush=True)
+            break
 
 
 if __name__ == "__main__":

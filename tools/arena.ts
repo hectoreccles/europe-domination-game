@@ -15,9 +15,12 @@
 // fell) is printed too: noisier games are settled by who wins, but the share shows how well it held up. Prints the hero's mean score and win rate, with 95%
 // confidence intervals, and the scores by seat.
 //
+// With --out <file>, every game's result is written as JSON, for comparing two agents on the same games
+// (tools/compare.ts): the same --base and --games give the same seeds and seats.
+//
 // With --record <dir>, every turn the hero played is written down as a training shard per game (what it saw,
 // and its plan): the exploiter (ai-train exploit.py) learns from its own games this way.
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { type Agent, applying, planAll } from '../src/ai/agents.ts';
@@ -27,7 +30,7 @@ import { GameRecorder, hiddenOf, outcomeOf } from '../src/ai/shards.ts';
 import type { FactionId } from '../src/engine/types.ts';
 import { agentOf } from './lib/agents.ts';
 import { E, EDATA } from './lib/engine.ts';
-import { defaultWorkers, isMainThread, runJobs, serveJobs, workerSettings } from './lib/pool.ts';
+import { defaultWorkers, isMainThread, runJobs, serveJobs, workerSettings, writeProgress } from './lib/pool.ts';
 import { writeGame } from './lib/write.ts';
 
 interface Settings {
@@ -94,15 +97,21 @@ if (isMainThread) {
       turns: { type: 'string', default: '200' },
       base: { type: 'string', default: '100000' },
       workers: { type: 'string', default: String(defaultWorkers()) },
+      progress: { type: 'string', default: '' },
       json: { type: 'boolean', default: false },
       record: { type: 'string', default: '' },
+      out: { type: 'string', default: '' },
     },
   });
   settings = { hero: values.hero!, field: values.field!, turns: +values.turns!, base: +values.base!, record: values.record! };
   if (settings.record) mkdirSync(settings.record, { recursive: true });
   const t0 = Date.now();
   const games = Array.from({ length: +values.games! }, (_, i) => i);
-  const res = await runJobs(import.meta.url, games, play, +values.workers!, settings);
+  const progress = values.progress ? (done: number) => writeProgress(values.progress!, done, games.length, t0) : undefined;
+  progress?.(0);
+  const res = await runJobs(import.meta.url, games, play, +values.workers!, settings, (_i, _r, done) => progress?.(done));
+  if (values.out)
+    writeFileSync(values.out, JSON.stringify({ hero: settings.hero, field: settings.field, base: settings.base, games: res }));
   const sc = stat(res.map((r) => r.score)),
     wr = stat(res.map((r) => (r.won ? 1 : 0))),
     sh = stat(res.map((r) => r.share)),

@@ -19,7 +19,8 @@
     "export-spec": "tsx tools/export-spec.ts",
     "record-bc": "tsx tools/record-bc.ts",
     "arena": "tsx tools/arena.ts",
-    "selfplay": "tsx tools/selfplay.ts"
+    "selfplay": "tsx tools/selfplay.ts",
+    "compare": "tsx tools/compare.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",

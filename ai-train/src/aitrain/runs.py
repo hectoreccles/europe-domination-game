@@ -33,12 +33,13 @@ def arena(hero: str, field: str, games: int, turns: int = 200, base: int = 10000
 
 
 def train(data: list[Path], out: Path, init: Path | None, steps: int, lr: float, extra: list[str] = ()) -> Path:
-    """Trains a network (train_bc.main) and returns its model.pt."""
+    """Trains a network (train_bc.main) and returns its best held-out checkpoint (best.pt), else model.pt."""
     argv = ["--data", *map(str, data), "--out", str(out), "--steps", str(steps), "--lr", str(lr), "--warmup", "100", *extra]
     if init:
         argv += ["--init", str(init)]
     train_bc.main(argv)
-    return out / "model.pt"
+    best = out / "best.pt"
+    return best if best.exists() else out / "model.pt"
 
 
 def export_dir(policy: Path, value: Path | None, out: Path, data: Path) -> Path:

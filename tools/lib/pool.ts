@@ -2,6 +2,7 @@
 // it calls runJobs() from the main thread, and serveJobs() runs its game function in each worker thread.
 // Results come back in the order of the jobs, so a tool that folds them in order prints the same numbers
 // whatever the number of workers.
+import { renameSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 
@@ -20,7 +21,8 @@ export function defaultWorkers() {
 /**
  * Plays every job with `play` (which may be async) and returns the results in job order. With one worker the jobs run on this
  * thread; otherwise `script` (the tool's own module, import.meta.url) is started `workers` times with
- * `settings` as its workerData, and must call serveJobs(play) at the top level.
+ * `settings` as its workerData, and must call serveJobs(play) at the top level. `onResult` hears of each game
+ * as it finishes (for progress reports).
  */
 export async function runJobs<J, R>(
   script: string,
@@ -28,12 +30,17 @@ export async function runJobs<J, R>(
   play: (job: J) => R | Promise<R>,
   workers: number,
   settings: unknown,
+  onResult?: (i: number, result: R, done: number) => void,
 ): Promise<R[]> {
   if (workers <= 1 || jobs.length <= 1) {
     const out: R[] = [];
-    for (const j of jobs) out.push(await play(j));
+    for (const j of jobs) {
+      out.push(await play(j));
+      onResult?.(out.length - 1, out[out.length - 1], out.length);
+    }
     return out;
   }
+  let done = 0;
   const out: R[] = new Array(jobs.length);
   let next = 0;
   const start = (w: Worker) => {
@@ -47,6 +54,7 @@ export async function runJobs<J, R>(
       return new Promise<void>((resolve, reject) => {
         w.on('message', ({ i, result }: { i: number; result: R }) => {
           out[i] = result;
+          onResult?.(i, result, ++done);
           start(w);
         });
         w.on('error', reject);
@@ -63,4 +71,11 @@ export function serveJobs<J, R>(play: (job: J) => R | Promise<R>) {
   parentPort!.on('message', async ({ i, job }: { i: number; job: J }) => {
     parentPort!.postMessage({ i, result: await play(job) });
   });
+}
+
+/** Writes a tool's progress for watchers (the training dashboard): games done of total, and since when. */
+export function writeProgress(path: string, done: number, total: number, started: number) {
+  const tmp = `${path}.tmp`;
+  writeFileSync(tmp, JSON.stringify({ done, total, started, updated: Date.now() }));
+  renameSync(tmp, path);
 }

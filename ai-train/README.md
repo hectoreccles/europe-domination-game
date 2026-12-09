@@ -45,6 +45,9 @@ uv run python -m aitrain.export runs/bc/model.pt --out ../public/ai
 uv run python -m aitrain.export runs/bc-value/model.pt --out ../public/ai/value
 ```
 
+Each run also keeps `best.pt`, the checkpoint with the lowest held-out loss (policy, or value with
+`--value-only`). Export that rather than `model.pt` if the held-out loss rose late in the run.
+
 `export` writes the two ONNX graphs (`encoder.onnx`, `step.onnx`) and checks that they give what PyTorch gives.
 With `--fixture` it also writes the fixture `tests/ai/model.test.ts` checks the game's runtime against.
 
@@ -57,7 +60,8 @@ uv run python -m aitrain.loop --policy runs/bc/model.pt --value runs/bc-value/mo
 Each iteration plays `--games` games with every court searching (`tools/selfplay.ts`), trains both networks on
 what the search chose and how the games ended (the last `--window` iterations), and plays the new networks
 against the champion in the arena. They replace the champion in `public/ai/` only if they score above the
-fair share (gate G3). Progress is in `runs/loop/state.json`; a stopped loop carries on where it was.
+fair share by `--margin` (default 0.01) over `--gate-games` (default 220) games (gate G3). Each iteration trains on
+from the previous one's best held-out checkpoints. Progress is in `runs/loop/state.json`; a stopped loop carries on where it was.
 
 ## 3. Exploitability
 
