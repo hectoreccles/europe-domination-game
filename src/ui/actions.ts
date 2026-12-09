@@ -56,13 +56,7 @@ export function onPane(e: Event) {
     if (r && mh) {
       S.msg = E.CARD_NAMES[c!.type] + ' merged into yours: now level ' + E.cardLv(mh) + '.';
       SFX.coin();
-    } else if (r) {
-      S.msg =
-        'Card taken: ' +
-        E.CARD_NAMES[c!.type] +
-        (E.sortOf(c!) === 'edict' ? ', at work while you hold it.' : '. Play it from the Cards tab when you choose.');
-      SFX.coin();
-    }
+    } else if (r) SFX.coin();
     writeSave('auto', gameLabel(G));
     renderAll();
     return;
@@ -77,7 +71,7 @@ export function onPane(e: Event) {
       var did = G.log[G.log.length - 1]!.text;
       S.pickK = null;
       E.pickCard(G, rk, null);
-      S.msg = did + ' Card taken: ' + E.CARD_NAMES[rc.type] + '.';
+      S.msg = did;
       SFX.coin();
       if (pc.type === 'land') S.sel = pc.p;
     }
