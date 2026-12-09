@@ -391,7 +391,10 @@ function FortuneCards() {
           ),
         )}
       </ul>
-      <p>New men from a card join your leader. The Realm tab shows your hand and the cards at work for you; the Courts tab shows those of every other court.</p>
+      <p>
+        New men from a card join your leader. The Realm tab shows your hand and the cards at work for you; the Courts tab shows those of
+        every other court.
+      </p>
       <p>
         The computer courts play by the same rules: each picks a start card and a card for every battle its leader wins, and decides like
         you which to keep, which to play and when. A Papal truce or an alliance card binds the other court, you included, whoever plays it.
