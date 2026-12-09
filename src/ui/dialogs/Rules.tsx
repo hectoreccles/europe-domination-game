@@ -352,7 +352,7 @@ function FortuneCards() {
       </p>
       <ul>
         <li>
-          <b>Tactics</b> are played from the Cards tab whenever you choose, while you give your orders, and are then gone.
+          <b>Tactics</b> are played from the Realm tab whenever you choose, while you give your orders, and are then gone.
         </li>
         <li>
           <b>Timed</b> cards are played the same way, then work for a number of turns. Once played they free their place in the hand.
@@ -391,7 +391,7 @@ function FortuneCards() {
           ),
         )}
       </ul>
-      <p>New men from a card join your leader. The Cards tab shows your hand and the cards at work for you and every other court.</p>
+      <p>New men from a card join your leader. The Realm tab shows your hand and the cards at work for you; the Courts tab shows those of every other court.</p>
       <p>
         The computer courts play by the same rules: each picks a start card and a card for every battle its leader wins, and decides like
         you which to keep, which to play and when. A Papal truce or an alliance card binds the other court, you included, whoever plays it.
@@ -610,7 +610,7 @@ function Diplomacy() {
           {C.truceTurns}-turn truce; a court holds at most {C.maxAllies} alliances.
         </li>
         <li>
-          <b>What was sought of you</b> and not returned shows in the Diplomacy tab the next turn. Seek it back that turn and it is made if
+          <b>What was sought of you</b> and not returned shows in the Courts tab the next turn. Seek it back that turn and it is made if
           they still seek it.
         </li>
         <li>
@@ -630,15 +630,45 @@ function Courts() {
     <>
       <h3>The computer courts</h3>
       <p>
-        Every court you do not play is played by the computer, and each plays only to win. It treats you exactly as it treats every other
-        court: nobody gangs up on the player, and nobody gets extra gold or sees more than you do. A court sees the map, every garrison and
-        every court’s income, as you do, but not anyone else’s treasury or hand of cards.
+        Every court you do not play is played by the computer, and each plays only to win. A court sees the map, every garrison and every
+        court’s income, as you do, but not anyone else’s treasury or hand of cards, and never your orders. You choose who plays them on the
+        start screen.
       </p>
       <p>
-        The courts learned the game by playing it against each other many thousands of times. Each turn they weigh what every court might
-        do, you included, and choose their plans to do best against all of it; they start thinking as your turn begins, and never see your
-        orders. They make up their minds at random among good plans, so they cannot be read like a script.
+        <b>Trained AI</b>: the courts learned the game by playing it against each other many thousands of times. Each turn they weigh what
+        every court might do, you included, and choose their plans to do best against all of it; they start thinking as your turn begins.
+        They make up their minds at random among good plans, so they cannot be read like a script. They treat you exactly as they treat
+        every other court: nobody gangs up on the player, and nobody gets extra gold.
       </p>
+      <p>
+        <b>Classic AI</b>: the original rule-based courts, each with a personality of its own. Before moving, each tries several plans on
+        copies of the game, two turns ahead. They come with the original difficulty levels:
+      </p>
+      <ul>
+        <li>
+          <b>Easy</b>: every court looks after itself, and large realms are taxed at {+(C.taxLow * 100).toFixed(2)}% of income per point of
+          land wealth beyond {C.taxFree}.
+        </li>
+        <li>
+          <b>Medium</b>: adds the <b>balance of power</b>: whoever pulls far ahead, you or a computer court, becomes the hegemon and the
+          courts gang up on it.
+        </li>
+        <li>
+          <b>Hard</b>: Medium with a steeper tax on large realms ({+(C.tax * 100).toFixed(2)}%), the computer courts’ as well as yours.
+          These are the rules of a game against the trained AI.
+        </li>
+        <li>
+          <b>Very Hard</b>: a steeper tax still ({+(C.taxVeryHard * 100).toFixed(2)}%).
+        </li>
+        <li>
+          <b>Extremely Hard</b>: Very Hard, and every computer court collects {pct(C.courtBonus)}% more gold each turn than its income. The
+          extra gold is not income: shares of Europe’s income, the victory lines and the balance of power leave it out. From this level the
+          courts count you as their most dangerous neighbour, and fear each other’s armies less than yours.
+        </li>
+        <li>
+          <b>Outrageous</b> and <b>Absurd</b>: the same, with {pct(C.courtBonusOutrageous)}% and {pct(C.courtBonusAbsurd)}% more gold.
+        </li>
+      </ul>
     </>
   );
 }

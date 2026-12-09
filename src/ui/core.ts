@@ -73,8 +73,6 @@ export interface UiState {
   moveTo: ProvIndex | null;
   moveMen: number;
   moveU?: Army;
-  moveMode?: string;
-  moveHelp?: boolean;
   /** A one-line message in the card or pane, such as why an order failed. */
   msg: string;
   /** The battle reports of the turn just played, shown one by one. */
@@ -87,7 +85,7 @@ export interface UiState {
   hoverF: FactionId | null;
   /** A turn has been played since the Chronicle was last open: its tab shows a dot. */
   unseenNews?: boolean;
-  /** The Diplomacy tab's view: your standing with each court, or how every court feels about every other. */
+  /** The Courts tab's diplomacy view: your standing with each court, or how every court feels about every other. */
   dipView?: 'courts' | 'matrix';
   /** The Chronicle's filter. */
   chron: string;
@@ -118,7 +116,7 @@ export const S: UiState = {
   G: null as unknown as GameState, // set by newGame() or a save before anything is drawn
   running: false,
   timer: null,
-  tab: 'standings',
+  tab: 'courts',
   sel: null,
   moveFrom: null,
   moveTo: null,

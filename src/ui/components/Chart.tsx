@@ -1,4 +1,4 @@
-// The Provinces held chart in the Standings tab, and the tip that reads one turn of it.
+// The Provinces held chart in the Courts tab, and the tip that reads one turn of it.
 import type { FactionId, GameState, HistoryEntry } from '../../engine/types.ts';
 import { E, R } from '../core.ts';
 import { shade, year } from '../format.ts';

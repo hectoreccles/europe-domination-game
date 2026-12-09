@@ -1,6 +1,5 @@
 // Drawing the whole page: the tabs, the pane, the map and the header.
 import { type ComponentType, h, render } from 'preact';
-import type { FactionId, GameState } from '../engine/types.ts';
 import { renderChart } from './chart.ts';
 import { Treasury } from './components/News.tsx';
 import { StartPanel } from './components/StartPanel.tsx';
@@ -8,26 +7,22 @@ import { $, E, S } from './core.ts';
 import { year } from './format.ts';
 import { renderMap } from './map/map.ts';
 import { renderOrders } from './map/orders.ts';
-import { Cards } from './panes/Cards.tsx';
 import { Chronicle } from './panes/Chronicle.tsx';
 import { Command } from './panes/Command.tsx';
-import { Diplomacy } from './panes/Diplomacy.tsx';
-import { Provinces } from './panes/Provinces.tsx';
-import { Standings } from './panes/Standings.tsx';
+import { Courts } from './panes/Diplomacy.tsx';
+import { Realm } from './panes/Realm.tsx';
 import { recordResult } from './past.ts';
 import { gameLabel, writeSave } from './saves.ts';
 import { SFX } from './sound.ts';
 import { stop, thinking } from './turn.ts';
 
-export const TABS = ['command', 'provinces', 'cards', 'standings', 'chronicle', 'diplomacy'];
+export const TABS = ['command', 'realm', 'courts', 'chronicle'];
 export function renderPane() {
   const G = S.G;
-  let Tab: ComponentType = Standings;
+  let Tab: ComponentType = Courts;
   if (S.tab === 'command' && G.player) Tab = Command;
-  else if (S.tab === 'provinces' && G.player) Tab = Provinces;
+  else if (S.tab === 'realm' && G.player) Tab = Realm;
   else if (S.tab === 'chronicle') Tab = Chronicle;
-  else if (S.tab === 'cards' && G.cards) Tab = Cards;
-  else if (S.tab === 'diplomacy') Tab = Diplomacy;
   const pane = $('pane'),
     st = pane.scrollTop;
   if (Tab === Chronicle) S.unseenNews = false;
@@ -36,16 +31,9 @@ export function renderPane() {
   // The newest line of the replay stays in view; the Chronicle's log scrolls in a box of its own.
   const log = $('chronlog');
   if (S.replay && log) log.scrollTop = log.scrollHeight;
-  if (Tab === Standings) renderChart();
+  if (Tab === Courts) renderChart();
   for (const t of TABS) $(`tab-${t}`).setAttribute('aria-selected', String(S.tab === t));
   $('tab-chronicle').classList.toggle('dot', !!S.unseenNews);
-}
-/** The header's gold, explained: where the turn's net comes from. */
-function treasuryTip(G: GameState, me: FactionId) {
-  const inc = E.income(G, me),
-    up = E.upkeep(G, me),
-    waste = E.hoardLoss(G.factions[me]!.gold);
-  return `Income after tax +${inc.toFixed(0)}, army upkeep −${up.toFixed(0)}${waste > 0 ? `, waste on hoarded gold −${waste.toFixed(0)}` : ''}. The Command tab has the rest.`;
 }
 export function renderAll() {
   const G = S.G,
@@ -66,10 +54,7 @@ export function renderAll() {
   render(null, $('start'));
   $('turnNo').textContent = String(shown);
   $('year').textContent = `· AD ${year(shown)}`;
-  if (me && !rp) {
-    render(h(Treasury, { G, me }), $('treasury'));
-    $('treasury').setAttribute('data-tip', treasuryTip(G, me));
-  }
+  if (me && !rp) render(h(Treasury, { G, me }), $('treasury'));
   $('endTurnBtn').textContent = thinking ? 'The courts deliberate…' : rp && !rp.wait ? 'Skip' : G.pending ? 'To the battle' : 'End turn';
   ($('endTurnBtn') as HTMLButtonElement).disabled = thinking;
   renderMap();

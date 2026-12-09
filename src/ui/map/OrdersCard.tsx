@@ -10,14 +10,14 @@ import { E, R, S } from '../core.ts';
 import { alliesWarn, farRoad, goldText, marchNote, menText, nameList, oddsPct, paybackTip, qualText, turnsText } from '../format.ts';
 import { OrdersSummary } from '../panes/Command.tsx';
 import { RelChip } from '../panes/Standings.tsx';
-import { armyText, beats, leaderOf } from '../recruit.ts';
+import { beats, leaderOf } from '../recruit.ts';
 import { conquestRule, settlingText } from '../rules.ts';
 import { saveIndex } from '../saves.ts';
 import { QT } from '../tips.ts';
-import { cameFrom, clampMove, MOVE_BLURB, MOVE_MODES, MOVE_NAME, stayText } from './orders.ts';
+import { cameFrom, clampMove, stayText } from './orders.ts';
 import { Crown, ProvSummary } from './ProvInfo.tsx';
 
-/** One of your provinces: its army, orders out and in, and what you can build or raise there. */
+/** One of your provinces: its army, then Move, Develop and Raise side by side, then the orders out and in. */
 function OwnProvince({ G, me, F, p }: { G: GameState; me: FactionId; F: Faction; p: Province }) {
   const C = E.CFG;
   const evw = E.eventStatus(G).warn;
@@ -27,9 +27,21 @@ function OwnProvince({ G, me, F, p }: { G: GameState; me: FactionId; F: Faction;
   const outs = E.ordersOf(G, me).filter((o) => o.from === p.i),
     ins = E.ordersOf(G, me).filter((o) => o.to === p.i);
   const cost = E.improveCost(p),
-    gain = p.wealth * 0.5 * E.marginalKeep(G, me);
+    gain = p.wealth * 0.5 * E.marginalKeep(G, me),
+    maxed = p.level >= C.levelMax,
+    raise = E.unitCost(F, 'peas');
+  const note = [
+    p.men ? `${free} of ${p.men} free to move` : 'No garrison',
+    out ? `${out} ordered out` : '',
+    fresh > 0 ? `${fresh} new recruit${fresh > 1 ? 's' : ''} march next turn` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
   return (
     <>
+      {/* On a touch screen the summary below already draws the troops. */}
+      {QT.touch ? null : <TroopRow u={p.u} lead={leaderOf(G, me)} />}
+      <p class="hint pnote">{note}</p>
       {(p.unrest || 0) > 0 ? <p class="hint">{settlingText(p)}</p> : null}
       {evw &&
       evw.type === 'unrest' &&
@@ -39,17 +51,24 @@ function OwnProvince({ G, me, F, p }: { G: GameState; me: FactionId; F: Faction;
           <Qm tip="When it rises, its garrison falls back to a neighbouring province." />
         </p>
       ) : null}
-      <button class="armybtn" data-act="army" disabled={!free}>
-        <span class="big num">{free}</span>
-        <span>
-          <b>{free ? 'Move this army' : 'No men free to move'}</b>
-          <small>
-            {[out ? `${out} already ordered out` : '', fresh > 0 ? `${fresh} new recruit${fresh > 1 ? 's' : ''} can march next turn` : '']
-              .filter(Boolean)
-              .join(' · ')}
-          </small>
-        </span>
-      </button>
+      <div class="pact">
+        <button data-act="army" disabled={!free}>
+          <b>Move</b>
+          <small>{free ? menText(free) : 'none free'}</small>
+        </button>
+        <button
+          data-act="improve"
+          disabled={maxed || F.gold < cost}
+          title={maxed ? 'At the highest level' : `To level ${p.level + 1}: +${goldText(gain)} income a turn. ${paybackTip(cost, gain)}`}
+        >
+          <b>Develop</b>
+          <small>{maxed ? 'max level' : `${cost} gold`}</small>
+        </button>
+        <button data-act="recruitdlg" disabled={F.gold < raise}>
+          <b>Raise</b>
+          <small>from {raise} gold</small>
+        </button>
+      </div>
       {outs.length ? (
         <ul class="olist">
           {outs.map((o) => (
@@ -71,18 +90,6 @@ function OwnProvince({ G, me, F, p }: { G: GameState; me: FactionId; F: Faction;
         </ul>
       ) : null}
       {ins.length ? <p class="hint">Arriving: {ins.map((o) => `${o.men} from ${G.provinces[o.from]!.name}`).join(', ')}.</p> : null}
-      {p.level < C.levelMax ? (
-        <div class="action" title={paybackTip(cost, gain)}>
-          <button data-act="improve" disabled={F.gold < cost} title={paybackTip(cost, gain)}>
-            Develop to level {p.level + 1} · {cost}g · +{goldText(gain)} income
-          </button>
-        </div>
-      ) : null}
-      <div class="action">
-        <button data-act="recruitdlg" disabled={F.gold < E.unitCost(F, 'peas')}>
-          Raise troops
-        </button>
-      </div>
     </>
   );
 }
@@ -143,6 +150,23 @@ const kindLabel = (G: GameState, me: FactionId, k: Kind) =>
     </>
   );
 
+/** The odds of an attack on t by army u from a, together with every army already ordered against it. */
+function attackOdds(G: GameState, me: FactionId, a: Province, t: Province, u: Army) {
+  const pool = E.copyArmy(u);
+  let men = E.total(u),
+    qm = men * a.q;
+  for (const o of E.ordersOf(G, me)) {
+    if (o.to !== t.i) continue;
+    men += o.men;
+    E.addArmy(pool, o.u);
+    qm += o.men * G.provinces[o.from]!.q;
+  }
+  // The page has always asked for these odds without naming the attacker, so card boosts are not in them.
+  const noF = undefined as unknown as FactionId;
+  const od = E.assaultOdds(G, pool, men ? qm / men : 0, t, noF);
+  return { men, pool, strength: od.strength, defence: od.defence, chance: men ? od.chance : 0 };
+}
+
 /** The summary, the odds of an attack and the order button. */
 function MoveAfter({ G, me, a, t, free }: { G: GameState; me: FactionId; a: Province; t: Province; free: Army }) {
   const mine = t.owner === me,
@@ -150,31 +174,15 @@ function MoveAfter({ G, me, a, t, free }: { G: GameState; me: FactionId; a: Prov
   const moveU = S.moveU!;
   let attack: ComponentChildren = null;
   if (!mine) {
-    // Everything already ordered against this province, plus this army.
     const others = E.ordersOf(G, me).filter((o) => o.to === t.i);
-    let men = S.moveMen,
-      qm = S.moveMen * a.q;
-    const pool = E.copyArmy(moveU);
-    for (const o of others) {
-      men += o.men;
-      E.addArmy(pool, o.u);
-      qm += o.men * G.provinces[o.from]!.q;
-    }
-    // The page has always asked for these odds without naming the attacker, so card boosts are not in them.
-    const noF = undefined as unknown as FactionId;
-    const od = E.assaultOdds(G, pool, men ? qm / men : 0, t, noF),
-      wp = men ? od.chance : 0;
+    const { men, chance: wp, strength, defence, pool } = attackOdds(G, me, a, t, moveU);
     let lp: number | null = null;
     const lfree = free.lead && !E.reservedArmy(G, a.i).lead;
     if (pool.lead) {
-      const p0 = E.copyArmy(pool);
-      delete p0.lead;
-      lp = men > 1 ? E.assaultOdds(G, p0, (qm - a.q) / (men - 1), t, noF).chance : 0;
-    } else if (lfree) {
-      const p1 = E.copyArmy(pool);
-      p1.lead = 1;
-      lp = E.assaultOdds(G, p1, (qm + a.q) / (men + 1), t, noF).chance;
-    }
+      const u0 = E.copyArmy(moveU);
+      delete u0.lead;
+      lp = attackOdds(G, me, a, t, u0).chance;
+    } else if (lfree) lp = attackOdds(G, me, a, t, { ...moveU, lead: 1 }).chance;
     attack = (
       <>
         {others.length ? (
@@ -207,7 +215,7 @@ function MoveAfter({ G, me, a, t, free }: { G: GameState; me: FactionId; a: Prov
             <b style={{ color: 'var(--ink)' }}>against {menText(t.men)}</b>
             <br />
             <FChip f={t.owner} />
-            {E.fname(G, t.owner)} · defence {Math.round(od.defence)} · you {Math.round(od.strength)}
+            {E.fname(G, t.owner)} · defence {Math.round(defence)} · you {Math.round(strength)}
           </span>
         </div>
         {pool.lead ? (
@@ -255,177 +263,85 @@ function MoveAfter({ G, me, a, t, free }: { G: GameState; me: FactionId; a: Prov
         <button class="primary" data-act="give" disabled={!(S.moveMen > 0)}>
           Give order
         </button>
-        <button data-mclear="1" disabled={!S.moveMen}>
-          Clear
-        </button>
         <button data-act="back">Back</button>
       </div>
     </>
   );
 }
 
-/** The ? view: the presets, the kinds that can go, and what happens to them. */
-function MoveHelp({ G, me, a, t, free }: { G: GameState; me: FactionId; a: Province; t: Province; free: Army }) {
+/** What the move card's ? says: how the order works, and for an attack how the odds are reckoned. */
+function moveTip(G: GameState, me: FactionId, a: Province, t: Province, free: Army) {
   const mine = t.owner === me,
     far = mine ? farRoad(G, a.i, t.i) : null;
-  return (
-    <>
-      <p style={{ margin: '6px 0' }}>
-        Pick who goes with a preset, or set each kind with − and +. Hold a button to count fast. Max sends every free man of that kind. Men
-        who stay defend {a.name} and can take another order.
-      </p>
-      <ul style={{ margin: '0 0 8px', paddingLeft: '18px' }}>
-        {MOVE_MODES.map((m) => (
-          <li>
-            <b>{MOVE_NAME[m]}.</b> {MOVE_BLURB[m]}
-          </li>
-        ))}
-      </ul>
-      <table class="kinds">
-        <thead>
-          <tr>
-            <th>Kind</th>
-            <th>Free</th>
-            <th>Attack</th>
-            <th>Defence</th>
-          </tr>
-        </thead>
-        <tbody>
-          {E.ALL_KINDS.filter((k) => free[k]).map((k) => {
-            const U = E.UNITS[k]!;
-            return (
-              <tr class={k === 'lead' ? 'leadrow' : undefined}>
-                <td>
-                  {kindLabel(G, me, k)}
-                  <small>
-                    {U.blurb}
-                    {k === 'lead' ? '' : ` ${beats(k)}`}
-                  </small>
-                </td>
-                <td>{free[k]}</td>
-                <td>{U.att}</td>
-                <td>{U.def}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-      {far ? (
-        <p>
-          The march goes one province a turn. On the way the men defend wherever they stand. It ends if the road is cut, and you can cancel
-          it on any turn.
-        </p>
-      ) : mine ? (
-        <p>They arrive at the end of the turn, before any battles there.</p>
-      ) : (
-        <>
-          {t.men ? (
-            <p>
-              {t.name} is held by {armyText(G, t.owner, t.u)}.
-            </p>
-          ) : null}
-          <p>
-            The odds assume the garrison stays as it is. Your strength counts how your kinds fight theirs: spearmen stop horse, and horse
-            rides down archers and peasants.{' '}
-            {t.owner === R
-              ? 'Other powers may attack it at the same time.'
-              : `${E.fname(G, t.owner)} may recruit or march in more men before you arrive, and recruits defend at once.`}{' '}
-            If several armies attack at once, the defenders split up and the winners then fight for the province. {conquestRule()}
-          </p>
-          {free.lead ? (
-            <p>
-              <Crown /> If {leaderOf(G, me)} rides with a beaten army, he gets away with the same chance the attack had; if not, he falls
-              and your realm with him.
-            </p>
-          ) : null}
-        </>
-      )}
-      <div class="action">
-        <button class="primary" data-mhelp="0">
-          Back
-        </button>
-      </div>
-    </>
-  );
+  const parts = [`Set how many of each kind go; hold − or + to count fast. Men who stay defend ${a.name} and can take another order.`];
+  if (far) parts.push('The march goes one province a turn, ends if the road is cut, and can be cancelled on any turn.');
+  else if (mine) parts.push('They arrive at the end of the turn, before any battles there.');
+  else {
+    parts.push(
+      'The odds assume the garrison stays as it is. Spearmen stop horse, and horse rides down archers and peasants.',
+      t.owner === R
+        ? 'Other powers may attack it at the same time.'
+        : `${E.fname(G, t.owner)} may recruit or march in more men before you arrive.`,
+      'If several armies attack at once, the defenders split up and the winners then fight for the province.',
+      conquestRule(),
+    );
+    if (free.lead)
+      parts.push(`If ${leaderOf(G, me)} rides with a beaten army, he gets away with the chance the attack had; if not, your realm falls.`);
+  }
+  return parts.join(' ');
 }
 
-/** The army being drawn up to move, by kind: a preset (All, Half, Strike) or By kind with − and +. */
+/** The army being drawn up to move: every free man to begin with, then − and + for each kind. */
 function MoveCard({ G, me }: { G: GameState; me: FactionId }) {
   const a = G.provinces[S.moveFrom!]!,
     t = G.provinces[S.moveTo!]!,
     mine = t.owner === me,
     free = E.orderableArmy(G, a.i);
   clampMove(G);
-  if (!S.moveMode) S.moveMode = 'all';
   const moveU = S.moveU!;
-  const head = (
-    <div class="mvhead">
+  const lead = leaderOf(G, me);
+  return (
+    <>
       <div class="eyebrow">
         {mine ? 'March to ' : 'Attack '}
         {t.name}
+        <Qm tip={moveTip(G, me, a, t, free)} />
       </div>
-      <button class="help" data-mhelp="1" aria-pressed={!!S.moveHelp} aria-label="How moving troops works" title="How moving troops works">
-        ?
-      </button>
-    </div>
-  );
-  if (S.moveHelp)
-    return (
-      <>
-        {head}
-        <MoveHelp G={G} me={me} a={a} t={t} free={free} />
-      </>
-    );
-  return (
-    <>
-      {head}
       <p class="hint" style={{ margin: '2px 0 0' }}>
         From {a.name} · {E.total(free)} free
       </p>
-      <div class="mixes" role="radiogroup" aria-label="Who goes">
-        {MOVE_MODES.map((m) => (
-          <button
-            role="radio"
-            id={`mm-${m}`}
-            title={MOVE_BLURB[m]}
-            aria-checked={S.moveMode === m}
-            data-mmode={m}
-            class={S.moveMode === m ? 'on' : ''}
-          >
-            {MOVE_NAME[m]}
-          </button>
-        ))}
-      </div>
-      <ul class="rkinds">
-        {E.ALL_KINDS.filter((k) => free[k]).map((k) => {
-          const nm = k === 'lead' ? leaderOf(G, me) : E.UNITS[k]!.name;
+      <ul class="rkinds mvkinds">
+        {E.KINDS.filter((k) => free[k]).map((k) => {
+          const U = E.UNITS[k]!;
           return (
-            <li id={`mr-${k}`} class={moveU[k] ? 'on' : ''} title={E.UNITS[k]!.blurb}>
+            <li id={`mr-${k}`} class={moveU[k] ? 'on' : ''} title={`${U.blurb} ${beats(k)} Attack ${U.att}, defence ${U.def}.`}>
               <div class="rk">
                 <b>{kindLabel(G, me, k)}</b>
-                <small>{k === 'lead' ? 'your leader' : `${free[k]} free`}</small>
+                <small>of {free[k]}</small>
               </div>
               <div class="stepper">
-                <button data-mstep="-1" data-k={k} data-hold="1" aria-label={`One ${nm} fewer`}>
+                <button data-mstep="-1" data-k={k} data-hold="1" aria-label={`One ${U.name} fewer`}>
                   −
                 </button>
                 <b id={`mk-${k}`}>{moveU[k] || 0}</b>
-                <button data-mstep="1" data-k={k} data-hold="1" aria-label={`One ${nm} more`}>
+                <button data-mstep="1" data-k={k} data-hold="1" aria-label={`One ${U.name} more`}>
                   +
                 </button>
               </div>
-              {k === 'lead' ? (
-                <button class="kmax" tabIndex={-1} aria-hidden="true" style={{ visibility: 'hidden' }}>
-                  Max
-                </button>
-              ) : (
-                <button class="kmax" data-mmax={k} title={`Send every free ${nm.toLowerCase()}`}>
-                  Max
-                </button>
-              )}
             </li>
           );
         })}
+        {free.lead ? (
+          <li id="mr-lead" class={`leadrow${moveU.lead ? ' on' : ''}`}>
+            <div class="rk">
+              <b>{kindLabel(G, me, 'lead')}</b>
+              <small>your leader</small>
+            </div>
+            <button class="mvlead" data-mlead="1" aria-pressed={!!moveU.lead}>
+              {moveU.lead ? 'Rides with them' : 'Stays behind'}
+            </button>
+          </li>
+        ) : null}
       </ul>
       <div id="mvafter">
         <MoveAfter G={G} me={me} a={a} t={t} free={free} />
@@ -434,17 +350,54 @@ function MoveCard({ G, me }: { G: GameState; me: FactionId }) {
   );
 }
 
-/** While an army is picked up and has nowhere to go yet. */
-function PickTarget({ G }: { G: GameState }) {
-  const src = G.provinces[S.moveFrom!]!;
+/** While an army is picked up: where it can go, as buttons, or on the map. */
+function PickTarget({ G, me }: { G: GameState; me: FactionId }) {
+  const src = G.provinces[S.moveFrom!]!,
+    u = E.orderableArmy(G, src.i);
+  const foes = src.adj
+      .map((j) => G.provinces[j]!)
+      .filter((q) => q.owner !== me)
+      .map((q) => ({ q, chance: attackOdds(G, me, src, q, u).chance }))
+      .sort((x, y) => y.chance - x.chance),
+    own = src.adj.map((j) => G.provinces[j]!).filter((q) => q.owner === me);
   return (
     <>
-      <div class="eyebrow">Move the army in {src.name}</div>
-      <p style={{ margin: '0' }}>
-        Pick where it goes on the map
-        <Qm tip="A neighbouring province, or any province of yours that your own land reaches. Solid outlines are targets to attack; dotted blue are your own provinces to march into. A distant province is a march of several turns." />
+      <div class="eyebrow">
+        Move the army in {src.name}
+        <Qm tip="Pick a target here or on the map. On the map you can also pick any province of yours that your own land reaches: a distant one is a march of several turns. The odds are for every free man going." />
+      </div>
+      <p class="hint" style={{ margin: '0' }}>
+        {menText(E.total(u))} can move.
       </p>
-      <p class="hint">{E.orderable(G, S.moveFrom!)} men can move.</p>
+      {foes.length ? (
+        <>
+          <div class="pick-head">Attack</div>
+          <div class="tgts">
+            {foes.map(({ q, chance }) => (
+              <button data-act="to" data-p={q.i} class={q.owner !== R && !E.atWar(G, me, q.owner) ? 'peace' : undefined}>
+                <Sw f={q.owner} />
+                <span class="tgt-name">{q.name}</span>
+                <span class="hint num">{q.men}</span>
+                <span class={`num tgt-odds${chance >= 0.5 ? ' good' : ''}`}>{oddsPct(chance)}</span>
+              </button>
+            ))}
+          </div>
+        </>
+      ) : null}
+      {own.length ? (
+        <>
+          <div class="pick-head">March to</div>
+          <div class="tgts">
+            {own.map((q) => (
+              <button data-act="to" data-p={q.i}>
+                <Sw f={q.owner} />
+                <span class="tgt-name">{q.name}</span>
+                <span class="hint num">{q.men}</span>
+              </button>
+            ))}
+          </div>
+        </>
+      ) : null}
       <div class="action">
         <button data-act="back">Cancel</button>
       </div>
@@ -785,7 +738,7 @@ export function OrdersCard({ kind, showMsg }: { kind: CardKind; showMsg: boolean
   else if (kind === 'battle') card = <BattleCard G={G} me={me!} />;
   else if (kind === 'saves') card = <SavesCard />;
   else if (kind === 'move') card = <MoveCard G={G} me={me!} />;
-  else if (kind === 'pick') card = <PickTarget G={G} />;
+  else if (kind === 'pick') card = <PickTarget G={G} me={me!} />;
   else if (kind === 'province') card = <ProvinceCard G={G} me={me} canAct={canAct} />;
   else if (kind === 'report') card = <ReportCard G={G} me={me} />;
   return (

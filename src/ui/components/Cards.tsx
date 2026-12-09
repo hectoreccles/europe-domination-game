@@ -1,7 +1,7 @@
 // Fortune cards as the page shows them: the badge, and a card as a line of a list.
 import type { ComponentChildren } from 'preact';
 import type { Card, FactionId, GameState } from '../../engine/types.ts';
-import { CARD_ICONS, heldText, RARITY_NAME, SORT_NAME, sortHint } from '../cards.ts';
+import { atWork, CARD_ICONS, heldText, RARITY_NAME, SORT_NAME, sortHint } from '../cards.ts';
 import { E } from '../core.ts';
 import { Tipq } from './common.tsx';
 
@@ -47,5 +47,19 @@ export function CardLine({ G, f, c, children }: { G: GameState; f: FactionId; c:
         {children}
       </div>
     </li>
+  );
+}
+
+/** The cards at work for court f, as small badges that explain themselves; nothing when it has none. */
+export function CourtCards({ G, f }: { G: GameState; f: FactionId }) {
+  if (!G.cards) return null;
+  const on = atWork(G, f);
+  if (!on.length) return null;
+  return (
+    <span class="mini court-cards">
+      {on.map((c) => (
+        <CardBadge type={c.type} rarity={c.rarity} sm title={`${RARITY_NAME[c.rarity]} ${E.CARD_NAMES[c.type]}: ${heldText(G, f, c)}`} />
+      ))}
+    </span>
   );
 }

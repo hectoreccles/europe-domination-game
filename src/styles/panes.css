@@ -1,4 +1,4 @@
-/* Side-panel tabs: Command, Chronicle, News, Diplomacy, Standings, Provinces. */
+/* Side-panel tabs: Command, Realm, Courts (standings and diplomacy), Chronicle. */
 
 /* Shared: fill the pane and scroll a log or chart in the leftover height. */
 .pane-fill {
@@ -742,18 +742,108 @@
   font-variant-numeric: oldstyle-nums;
   padding-top: 0;
 }
-.chron:not(.rp) li.newyear {
-  margin-top: 6px;
-  padding-top: 7px;
-  border-top: 1px solid var(--line);
-}
-.chron:not(.rp) li.newyear:first-child {
-  margin-top: 0;
-  padding-top: 0;
-  border-top: 0;
-}
 .chron.rp .grp {
   font-family: var(--display);
   font-weight: 400;
   font-size: 15px;
+}
+
+/* ---------------------------------------------------------------------------------------------------------------
+   Command: a warning when gold is hoarded past what is kept, and the armies with no order, each with its Move. */
+.cmd-hoard {
+  margin: 0 0 12px;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.cmd-idle {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+.cmd-idle li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 10px;
+  padding: 5px 0;
+}
+.cmd-idle li + li {
+  border-top: 1px solid var(--line);
+}
+.cmd-idle-name {
+  justify-self: start;
+  min-height: 0;
+  border: 0;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 3px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+/* Frontier armies first: a small accent mark before the name. */
+.cmd-idle li.front .cmd-idle-name::before {
+  content: "◆ ";
+  color: var(--accent);
+  font-size: 10px;
+  vertical-align: 1px;
+}
+.cmd-idle .troops {
+  grid-column: 1;
+  margin-top: 1px;
+}
+.cmd-idle-move {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  padding: 4px 14px;
+}
+
+/* Courts: the standings with a chart of fixed height, then the diplomacy below. */
+.stand-chart-box {
+  flex: none;
+  height: 140px;
+}
+.courts-dip {
+  margin-top: 18px;
+}
+.dip-name .court-cards {
+  display: inline-flex;
+  gap: 2px;
+  margin-left: 2px;
+}
+
+/* Chronicle filters stay on one line; the year is a rule across the pane, and entries run the full width. */
+.filters {
+  flex-wrap: nowrap;
+  gap: 4px 12px;
+  white-space: nowrap;
+}
+.chron:not(.rp) li {
+  display: block;
+  font-size: 13.5px;
+  line-height: 1.35;
+}
+.chron:not(.rp) li.chron-year {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  font-family: var(--display);
+  font-size: 13.5px;
+  font-variant-numeric: oldstyle-nums;
+  color: var(--muted);
+}
+.chron:not(.rp) li.chron-year::after {
+  content: "";
+  flex: 1 1 auto;
+  border-top: 1px solid var(--line);
+}
+.chron:not(.rp) li.chron-year:first-child {
+  margin-top: 0;
 }

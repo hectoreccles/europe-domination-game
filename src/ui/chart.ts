@@ -1,4 +1,4 @@
-// The Provinces held chart in the Standings tab (drawn by components/Chart.tsx) and its hover.
+// The Provinces held chart in the Courts tab (drawn by components/Chart.tsx) and its hover.
 import { h, render } from 'preact';
 import { type ChartData, ChartLines, ChartTip, chartData } from './components/Chart.tsx';
 import { $, S } from './core.ts';
@@ -13,7 +13,7 @@ let drawn: ChartData | null = null,
   cross: number | null = null;
 const draw = (show: boolean) => render(h(ChartLines, { d: drawn!, cross, show }), $('chart'));
 
-/** Draws the chart into the Standings tab's svg, to the size it is laid out at; nothing while another tab is open. */
+/** Draws the chart into the Courts tab's svg, to the size it is laid out at; nothing while another tab is open. */
 export function renderChart() {
   const svg = $('chart');
   if (!svg) {

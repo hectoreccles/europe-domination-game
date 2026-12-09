@@ -1940,7 +1940,7 @@ table.provs {
   background: color-mix(in srgb, var(--accent) 14%, transparent);
 }
 
-/* The Provinces held chart (in the Standings tab) */
+/* The Provinces held chart (in the Courts tab) */
 #chart text {
   fill: var(--muted);
   font-size: 11px;

@@ -169,6 +169,18 @@ export function onPane(e: Event) {
     S.moveFrom = S.sel;
     S.moveTo = null;
     SFX.select();
+  } else if (act === 'moveout') {
+    // From the Command tab's idle armies: pick the army up, as Move does on its province's card.
+    S.sel = S.moveFrom = +b.getAttribute('data-i')!;
+    S.moveTo = null;
+    S.report = null;
+    S.dialog = null;
+    SFX.select();
+  } else if (act === 'to') {
+    // A destination picked from the card instead of the map.
+    S.moveTo = +b.getAttribute('data-p')!;
+    moveAll(G);
+    SFX.select();
   } else if (act === 'from') {
     S.moveFrom = +b.getAttribute('data-p')!;
     S.moveTo = S.sel;

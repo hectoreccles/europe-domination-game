@@ -77,9 +77,8 @@ export function resetUi(who: FactionId | '', screen: 'start' | 'game' = 'game') 
   $('watchControls').hidden = !!who;
   $('playControls').hidden = !who;
   $('tab-command').hidden = !who;
-  $('tab-provinces').hidden = !who;
-  $('tab-cards').hidden = !S.G.cards;
-  S.tab = who ? 'command' : 'standings';
+  $('tab-realm').hidden = !who;
+  S.tab = who ? 'command' : 'courts';
   $('pops').replaceChildren();
   if (S.G.pending) {
     S.before = E.size(S.G, who as FactionId);

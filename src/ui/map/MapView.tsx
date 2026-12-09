@@ -7,6 +7,7 @@ import type { FactionId, GameState, ProvIndex } from '../../engine/types.ts';
 import { offerLand } from '../cards.ts';
 import { D, E, R, type ReplayView, S } from '../core.ts';
 import { color, darkMode, farRoad, lum, shade } from '../format.ts';
+import { isIdle } from '../idle.ts';
 import { MARKS, MH, MW } from './view.ts';
 
 const pos = EGEO.pos as [number, number][];
@@ -152,7 +153,8 @@ function ProvMarks({ G, i, V, dim }: { G: GameState; i: ProvIndex; V: ReplayView
     c = color(owner),
     // White names on dark land: a faction colour by its lightness; unowned land is light on the light theme and dark on the dark one.
     dark = owner === R ? darkMode() : lum(c) < 0.55,
-    [x, y] = pos[i]!;
+    [x, y] = pos[i]!,
+    idle = !V && !G.winner && !G.surrendered && !!G.player && isIdle(G, G.player, i);
   const pips = [];
   for (let k = 0; k < E.CFG.levelMax; k++) pips.push(<rect x={k * 6} width="4.5" height="4.5" rx="1" class={k < p.level ? 'on' : ''} />);
   // Each province's marks are drawn around its seat and scaled up together, so they read with the whole map in view.
@@ -162,6 +164,8 @@ function ProvMarks({ G, i, V, dim }: { G: GameState; i: ProvIndex; V: ReplayView
         {D.provinces[i]![1]}
       </text>
       <g class={`badge${dim ? ' dim' : ''}${!V && p.u.lead ? ' lead' : ''}`} id={`bdg${i}`} transform="translate(0,3)">
+        {/* A dashed outline round the player's armies that could march and have no order yet. */}
+        {idle ? <path class="idlemk" d={shield((men >= 100 ? 1.25 : 1) * 1.32)} /> : null}
         <path class="shield" d={shield(men >= 100 ? 1.25 : 1)} fill={owner === R ? '#8d8676' : c} />
         <text fill={owner === R || dark ? '#fff' : '#2b2118'}>{men}</text>
         <text class="crownmk" x="13" y="-12" aria-hidden="true">

@@ -1,9 +1,10 @@
-// The Diplomacy tab: war, peace and alliances with each court, and what the courts seek of you.
+// The Courts tab: the standings, then war, peace and alliances with each court, and what the courts seek of you.
 import type { FactionId, GameState } from '../../engine/types.ts';
+import { CourtCards } from '../components/Cards.tsx';
 import { Painted, Sw } from '../components/common.tsx';
 import { E, S } from '../core.ts';
 import { alliesWarn, shade } from '../format.ts';
-import { RelChip } from './Standings.tsx';
+import { RelChip, Standings } from './Standings.tsx';
 
 const names = (G: GameState, list: FactionId[]) => list.map((f) => G.factions[f]!.name).join(', ');
 
@@ -128,6 +129,7 @@ function CourtRow({ G, me, f }: { G: GameState; me: FactionId; f: FactionId }) {
         <span class="sw" style={{ background: shade(G.factions[f]!.color) }} />
         <span class="dip-who">{name}</span>
         <RelChip G={G} me={me} f={f} />
+        <CourtCards G={G} f={f} />
       </div>
       <div class="dip-acts">{acts}</div>
       <WarLine G={G} f={f} />
@@ -207,7 +209,7 @@ function ViewToggle({ first }: { first: string }) {
   );
 }
 
-export function Diplomacy() {
+function Diplomacy() {
   const G = S.G,
     me = G.player,
     player = !!me && G.factions[me]!.alive;
@@ -239,7 +241,7 @@ export function Diplomacy() {
                 <CourtRow G={G} me={me!} f={f} />
               ))}
           </div>
-          {S.msg && S.tab === 'diplomacy' ? (
+          {S.msg && S.tab === 'courts' ? (
             <div class="flashmsg">
               <Painted text={S.msg} />
             </div>
@@ -256,6 +258,7 @@ export function Diplomacy() {
                   <div class="fname dip-name">
                     <Sw f={f} />
                     <span class="dip-who">{G.factions[f]!.name}</span>
+                    <CourtCards G={G} f={f} />
                   </div>
                   <WarLine G={G} f={f} />
                 </div>
@@ -263,6 +266,17 @@ export function Diplomacy() {
           </div>
         </>
       )}
+    </>
+  );
+}
+
+/** The Courts tab: how the courts stand, then where you stand with each. */
+export function Courts() {
+  return (
+    <>
+      <Standings />
+      <div class="eyebrow courts-dip">Diplomacy</div>
+      <Diplomacy />
     </>
   );
 }

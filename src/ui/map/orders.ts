@@ -19,7 +19,7 @@ export function renderOrders() {
     return;
   } // nothing covers the map while the turn is played back, until a battle needs your answer
   var kind = cardKind(G),
-    showMsg = !!(S.msg && S.tab !== 'diplomacy' && S.tab !== 'provinces');
+    showMsg = !!(S.msg && S.tab !== 'courts' && S.tab !== 'realm');
   if (!kind && !showMsg) {
     box.hidden = true;
     return;
@@ -84,42 +84,11 @@ export function placeOrders(box: HTMLElement) {
   });
 }
 
-// The army being drawn up to move, by kind. Like Raise troops: a preset (All, Half, Strike) or
-// By kind, with − and + for each kind; stepping a kind from a preset keeps its numbers.
-export const MOVE_MODES = ['all', 'half', 'strike', 'custom'];
-export const MOVE_NAME: Record<string, string> = { all: 'All', half: 'Half', strike: 'Strike', custom: 'By kind' };
-export const MOVE_BLURB: Record<string, string> = {
-  all: 'Every free man goes.',
-  half: 'Half of each kind goes; the rest stay.',
-  strike: 'Knights, men-at-arms and horsemen go; spearmen, archers and peasants stay to hold the walls.',
-  custom: 'Set each kind yourself.',
-};
-export const STRIKE: Kind[] = ['cav', 'maa', 'lcav', 'harch'];
-// A preset leaves the leader as he was set; All on opening takes him if he is free.
-export function setMoveMode(G: GameState, m: string, lead?: boolean) {
-  var kl = lead != null ? lead : !!(S.moveU && S.moveU.lead),
-    fh = E.orderableArmy(G, S.moveFrom!),
-    can = fh.lead;
-  delete fh.lead;
-  S.moveMode = m;
-  if (m === 'all') S.moveU = fh;
-  else if (m === 'half') S.moveU = E.total(fh) ? E.drawArmy(fh, Math.max(1, Math.ceil(E.total(fh) / 2))) : {};
-  else if (m === 'strike') {
-    S.moveU = {};
-    STRIKE.forEach(function (k) {
-      if (fh[k]) S.moveU![k] = fh[k];
-    });
-  } else {
-    S.moveU = {};
-    kl = false;
-  }
-  if (kl && can) S.moveU.lead = 1;
-  S.moveMen = E.total(S.moveU);
-}
-// Every move opens on All, the leader with them if he is free.
+// The army being drawn up to move, by kind, with − and + for each. Every move opens with all the free men,
+// the leader with them if he is free.
 export function moveAll(G: GameState) {
-  S.moveHelp = false;
-  setMoveMode(G, 'all', true);
+  S.moveU = E.orderableArmy(G, S.moveFrom!);
+  S.moveMen = E.total(S.moveU);
 }
 export function clampMove(G: GameState) {
   var free = E.orderableArmy(G, S.moveFrom!),
@@ -138,13 +107,12 @@ export function stayText(G: GameState, a: Province & { i: ProvIndex }) {
   if (lead && n <= 1) return 'Only ' + leaderOf(G, a.owner) + ' stays';
   return n ? n + ' stay' + (lead ? ', with ' + leaderOf(G, a.owner) : '') : 'Nobody stays';
 }
-// One step of a − or + button; from a preset it turns the order into By kind, keeping its numbers.
+// One step of a − or + button.
 export function moveStep(b: Element) {
   var G = S.G,
     k = b.getAttribute('data-k') as Kind,
     d = +b.getAttribute('data-mstep')!,
     free = E.orderableArmy(G, S.moveFrom!);
-  S.moveMode = 'custom';
   var n = Math.max(0, Math.min(free[k] || 0, (S.moveU![k] || 0) + d));
   if (n) S.moveU![k] = n;
   else delete S.moveU![k];
@@ -163,26 +131,13 @@ export function moveClick(b: Element) {
     HOLD.skip = false;
     return true;
   }
-  if (b.getAttribute('data-mhelp')) {
-    S.moveHelp = b.getAttribute('data-mhelp') === '1' && !S.moveHelp;
-    SFX.tick();
-    renderOrders();
-    return true;
-  }
-  if (b.getAttribute('data-mmode')) {
-    setMoveMode(G, b.getAttribute('data-mmode')!);
-    SFX.tick();
-  } else if (b.getAttribute('data-mstep')) moveStep(b);
-  else if (b.getAttribute('data-mmax')) {
-    var k = b.getAttribute('data-mmax') as Kind,
-      free = E.orderableArmy(G, S.moveFrom!);
-    if (S.moveMode !== 'custom') setMoveMode(G, 'custom');
-    S.moveU![k] = free[k];
+  if (b.getAttribute('data-mstep')) moveStep(b);
+  else if (b.getAttribute('data-mlead')) {
+    // The leader rides with the army or stays: a toggle, not a count.
+    if (S.moveU!.lead) delete S.moveU!.lead;
+    else if (E.orderableArmy(G, S.moveFrom!).lead) S.moveU!.lead = 1;
     S.moveMen = E.total(S.moveU!);
     SFX.tick();
-  } else if (b.getAttribute('data-mclear')) {
-    setMoveMode(G, 'custom');
-    SFX.cancel();
   } else return false;
   refreshMove();
   return true;

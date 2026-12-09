@@ -1,4 +1,4 @@
-// Fortune cards: the Cards tab, the card picker and the cards won this turn.
+// Fortune cards: the hand in the Realm tab, the card picker and the cards won this turn.
 import type { Card, FactionId, GameState } from '../engine/types.ts';
 import { E, S } from './core.ts';
 

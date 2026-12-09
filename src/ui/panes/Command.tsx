@@ -1,11 +1,13 @@
-// The Command tab: your orders, the victory meter, fortune, events, treasury and unit quality.
+// The Command tab: your orders, the armies still without one, the victory meter, events and unit quality.
 import type { ComponentChildren } from 'preact';
 import type { EventWarning, FactionId, GameState, Order, ProvIndex } from '../../engine/types.ts';
-import { atWork, pilgrimGold } from '../cards.ts';
-import { Painted, Qm, Tipq } from '../components/common.tsx';
+import { Painted, Qm } from '../components/common.tsx';
+import { TroopRow } from '../components/TroopGlyph.tsx';
 import { E, R, S } from '../core.ts';
 import { eventLabel } from '../events.ts';
 import { menText, oddsPct, turnsText } from '../format.ts';
+import { idleProvinces } from '../idle.ts';
+import { leaderOf } from '../recruit.ts';
 import { Proposals } from './Diplomacy.tsx';
 
 /** Orders grouped by destination, with the total of every army sent there. */
@@ -339,7 +341,7 @@ export function EventsBlock({ G, me }: { G: GameState; me: FactionId }) {
     );
   }
   return rows.length ? (
-    <section class="cmd-tile ${'wide'}">
+    <section class="cmd-tile wide">
       <div class="cmd-tile-title">Events</div>
       <ul class="evlist cmd-events">{rows}</ul>
     </section>
@@ -374,7 +376,36 @@ const Stat = ({ v, label, cls }: { v: ComponentChildren; label: ComponentChildre
     <span>{label}</span>
   </div>
 );
-const signed = (n: number) => `${n >= 0 ? '+' : '−'}${Math.abs(n).toFixed(0)}`;
+
+/** Armies with men free to move and no order out, the frontier first, each with its Move button. */
+function IdleArmies({ G, me }: { G: GameState; me: FactionId }) {
+  const idle = idleProvinces(G, me);
+  return (
+    <section class="cmd-section">
+      <div class="eyebrow cmd-eyebrow">
+        Idle armies{idle.length ? <span class="cmd-count">{idle.length}</span> : null}
+        <Qm tip="Your provinces with men free to move and no order this turn. Those bordering other lands come first. They are marked on the map too." />
+      </div>
+      {idle.length ? (
+        <ul class="cmd-idle">
+          {idle.map(({ p, front }) => (
+            <li class={front ? 'front' : undefined}>
+              <button class="link cmd-idle-name" data-act="selp" data-i={p.i}>
+                {p.name}
+              </button>
+              <TroopRow u={E.orderableArmy(G, p.i)} lead={leaderOf(G, me)} />
+              <button class="cmd-idle-move" data-act="moveout" data-i={p.i} aria-label={`Move the army in ${p.name}`}>
+                Move
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p class="hint cmd-none">Every army has its orders.</p>
+      )}
+    </section>
+  );
+}
 
 export function Command() {
   const G = S.G,
@@ -382,51 +413,23 @@ export function Command() {
     F = G.factions[me]!;
   if (!F.alive) return <Fallen G={G} me={me} />;
   const C = E.CFG;
-  const inc = E.income(G, me),
-    up = E.upkeep(G, me);
   const orders = E.ordersOf(G, me).length;
-  const act = atWork(G, me),
-    pil = pilgrimGold(G, me) + (F.held || []).filter((c) => c.type === 'tithe').reduce((n, c) => n + E.cardSize(G, me, c), 0);
-  const eff = E.efficiency(G, me),
-    waste = E.hoardLoss(F.gold),
-    net = inc - up - waste + pil;
-  const extras: ComponentChildren[] = [];
-  if (eff < 0.995) extras.push(<Tipq tip="Already taken off the income.">{Math.round((1 - eff) * 100)}% tax on a large realm</Tipq>);
-  if (pil) extras.push(<span>+{pil} from pilgrim roads and tithes</span>);
-  if (waste > 0)
-    extras.push(
-      <span class="cmd-warn">
-        −{waste.toFixed(0)} wasted: spend the gold beyond {C.hoardFree}
-      </span>,
-    );
+  const waste = E.hoardLoss(F.gold);
   return (
     <>
       <Proposals />
+      {waste > 0 ? (
+        <p class="cmd-warn cmd-hoard">
+          {Math.floor(F.gold)} gold is too much to keep: {waste.toFixed(0)} is wasted each turn. Spend what is beyond {C.hoardFree}.
+        </p>
+      ) : null}
       <section class="cmd-section">
         <div class="eyebrow cmd-eyebrow">Orders this turn{orders ? <span class="cmd-count">{orders}</span> : null}</div>
         {orders ? <OrderLines G={G} me={me} /> : <p class="hint cmd-none">None yet.</p>}
       </section>
+      <IdleArmies G={G} me={me} />
       <VictoryMeter G={G} me={me} />
       <div class="cmd-tiles">
-        <section class={`cmd-tile wide${waste > 0 ? ' alert' : ''}`}>
-          <div class="cmd-tile-title">Treasury</div>
-          <div class="cmd-stats">
-            <Stat v={Math.floor(F.gold)} label="gold" />
-            <Stat v={`+${inc.toFixed(0)}`} label="income" />
-            <Stat v={`−${up.toFixed(0)}`} label="upkeep" />
-            <Stat v={signed(net)} label="net a turn" cls={net >= 0 ? 'cmd-pos' : 'cmd-neg'} />
-          </div>
-          {extras.length ? (
-            <div class="cmd-extras">
-              {extras.map((x, i) => (
-                <>
-                  {i ? ' · ' : ''}
-                  {x}
-                </>
-              ))}
-            </div>
-          ) : null}
-        </section>
         <section class="cmd-tile">
           <div class="cmd-tile-title">
             Troops
@@ -452,26 +455,6 @@ export function Command() {
             <p class="hint cmd-tile-note">Your troops are the best there are.</p>
           )}
         </section>
-        {G.cards ? (
-          <section class="cmd-tile">
-            <div class="cmd-tile-title">Fortune</div>
-            <div class="cmd-stats">
-              <Stat
-                v={
-                  <>
-                    {(F.held || []).length}
-                    <small>/{C.handMax}</small>
-                  </>
-                }
-                label="in hand"
-              />
-              <Stat v={act.length} label="at work" />
-            </div>
-            <button class="cmd-tile-btn" data-tab="cards">
-              Open cards
-            </button>
-          </section>
-        ) : null}
         <EventsBlock G={G} me={me} />
       </div>
     </>

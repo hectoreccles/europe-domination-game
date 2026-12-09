@@ -210,7 +210,7 @@ export function init() {
       renderChart();
     }
   });
-  // The chart lives in the Standings tab, so its pointer is followed on the pane.
+  // The chart lives in the Courts tab, so its pointer is followed on the pane.
   const onChartPointer = function (e: PointerEvent) {
     if (at(e).closest && at(e).closest('#chart')) onChartMove(e);
     else if ($('ctip') && !$('ctip').hidden) onChartLeave();

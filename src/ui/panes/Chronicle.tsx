@@ -6,7 +6,7 @@ import { type ReplayItem, S } from '../core.ts';
 import { year } from '../format.ts';
 import { itemText, OPENING } from '../replay.ts';
 
-// A card another court drew: shown only as badges in the Cards tab, never in the Chronicle or the news.
+// A card another court drew: shown only as badges in the Courts tab, never in the Chronicle or the news.
 export function otherCard(G: GameState, l: LogEntry) {
   return l.type === 'card' && l.who[0] !== G.player;
 }
@@ -60,9 +60,9 @@ export function Chronicle() {
   );
   const filters = (
     <div class="filters">
-      {filter('major', 'Diplomacy')}
-      {filter('all', 'Everything')}
-      {me ? filter('me', 'Involving you') : null}
+      {filter('major', 'Treaties')}
+      {filter('all', 'All')}
+      {me ? filter('me', 'Yours') : null}
       {LT ? filter('turn', 'Last turn') : null}
     </div>
   );
@@ -93,25 +93,22 @@ export function Chronicle() {
       <News G={G} />
       {filters}
       <ul class="chron pane-scroll" id="chronlog">
-        {items.length ? null : (
-          <li>
-            <span class="t" />
-            <span class="hint">Nothing yet.</span>
-          </li>
-        )}
-        {/* Dated like a journal: the year stands at the first entry of each turn, and the entries under it leave it blank. */}
-        {items.map((l, k) => {
-          const same = k > 0 && items[k - 1]!.turn === l.turn;
-          return (
-            <li class={`k-${l.type}${same ? '' : ' newyear'}`}>
-              <span class="t" title={`Turn ${l.turn}`}>
-                {same ? '' : year(l.turn)}
-              </span>
-              <span>
-                <Painted text={l.text} />
-              </span>
+        {items.length ? null : <li class="hint">Nothing yet.</li>}
+        {/* Dated like a journal: each turn's entries stand under a rule with its year, and run the full width. */}
+        {items.flatMap((l, k) => {
+          const entry = (
+            <li class={`k-${l.type}`}>
+              <Painted text={l.text} />
             </li>
           );
+          return k > 0 && items[k - 1]!.turn === l.turn
+            ? [entry]
+            : [
+                <li class="chron-year" title={`Turn ${l.turn}`}>
+                  {year(l.turn)}
+                </li>,
+                entry,
+              ];
         })}
       </ul>
     </div>
