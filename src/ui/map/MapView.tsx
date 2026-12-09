@@ -22,8 +22,14 @@ const SEA_LINKS: [ProvIndex, ProvIndex][] = (() => {
   return D.sea.filter((e) => !land[e]).map((e) => e.split('-').map((id) => idx[id]!) as [ProvIndex, ProvIndex]);
 })();
 
-/** While an army is picked up: which provinces it cannot go to. Null when nothing is picked up. */
+/** On the start screen, the court lit on the map: the one under the mouse, else the one picked. */
+export const startLit = () => (S.screen === 'start' ? S.startHover || S.startFocus : null);
+
+/** While an army is picked up: which provinces it cannot go to. On the start screen: every province but the lit court's.
+ *  Null when nothing is dimmed. */
 export function dimSet(G: GameState) {
+  const lit = startLit();
+  if (lit) return G.provinces.map((p) => p.owner !== lit);
   if (S.replay || S.moveFrom == null || !G.player) return null;
   const from = S.moveFrom,
     adj = G.provinces[from]!.adj;
@@ -37,7 +43,24 @@ const Ring = ({ cls, i }: { cls: string; i: ProvIndex }) => <path class={cls} d=
 function Rings({ G, dims }: { G: GameState; dims: boolean[] | null }) {
   const out: { cls: string; i: ProvIndex }[] = [],
     add = (cls: string, i: ProvIndex) => out.push({ cls, i });
-  const rp = S.replay;
+  const rp = S.replay,
+    lit = startLit();
+  if (lit) {
+    // The start screen: the other courts' land veiled, and the court's capital ringed.
+    if (dims)
+      dims.forEach((d, i) => {
+        if (d) add('veil startveil', i);
+      });
+    const cap = G.factions[lit]!.capital;
+    if (cap != null) add('selring', cap);
+    return (
+      <>
+        {out.map((r) => (
+          <Ring cls={r.cls} i={r.i} />
+        ))}
+      </>
+    );
+  }
   if (!rp)
     G.provinces.forEach((p, i) => {
       if (p.plague! > 0) add('plaguering', i);

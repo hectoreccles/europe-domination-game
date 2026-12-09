@@ -107,6 +107,11 @@ export interface UiState {
   /** The turn the playback starts from. */
   t0?: number;
   cards?: LogEntry[];
+  /** The start screen (choosing a court over the board) or a game under way. */
+  screen: 'start' | 'game';
+  /** On the start screen: the court picked to play, and the one under the mouse, lit on the map. */
+  startFocus: FactionId | null;
+  startHover: FactionId | null;
 }
 
 export const S: UiState = {
@@ -127,6 +132,9 @@ export const S: UiState = {
   replay: null,
   lastTurn: null,
   logMark: null,
+  screen: 'start',
+  startFocus: null,
+  startHover: null,
 };
 export const NS = 'http://www.w3.org/2000/svg',
   VERSION = 42;

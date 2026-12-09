@@ -8,10 +8,8 @@ import '../styles/game.css';
 import '../styles/shell.css';
 import '../styles/panes.css';
 
-import { h, render } from 'preact';
 import { onPane, onPaneInput } from './actions.ts';
 import { onChartLeave, onChartMove, renderChart } from './chart.ts';
-import { FactionOptions } from './components/FactionOptions.tsx';
 import { $, S } from './core.ts';
 import { renderAll, renderPane, TABS } from './frame.ts';
 import { buildMap } from './map/map.ts';
@@ -21,11 +19,11 @@ import { exportRecorded, recording, setRecording, startOfTurn } from './recorder
 import { holdStop, onMoveDown, onRecruitClick, onRecruitDown } from './recruit.ts';
 import { finishReplay } from './replay.ts';
 import { openRules } from './rules.ts';
-import { resumeAuto, saveOnLeave } from './saves.ts';
+import { saveOnLeave } from './saves.ts';
 import { SFX } from './sound.ts';
 import { applySavedTheme, initTheme } from './theme.ts';
 import { initTips } from './tips.ts';
-import { endTurn, foldMenuOnPhone, newGame, openBoard, setMenu, start, stop, tick } from './turn.ts';
+import { endTurn, foldMenuOnPhone, openBoard, setMenu, showStart, start, stop, tick } from './turn.ts';
 
 /** The element an event happened on. */
 const at = (e: Event) => e.target as Element;
@@ -35,8 +33,6 @@ const bar = () => document.querySelector('.bar')!;
 export function init() {
   applySavedTheme();
   initTips();
-  var sel = $('who');
-  render(h(FactionOptions, {}), sel);
   buildMap();
   $('playBtn').onclick = function () {
     S.running ? stop() : start();
@@ -75,11 +71,12 @@ export function init() {
       },
     );
   };
-  $('newBtn').onclick = newGame;
-  $('bannerBtn').onclick = function () {
-    $('banner').hidden = true;
-    newGame();
+  // A new game goes back to the start screen to choose a court; a game of yours in play is saved for Continue.
+  $('newBtn').onclick = function () {
+    setMenu(false);
+    showStart();
   };
+  $('bannerBtn').onclick = showStart;
   $('endTurnBtn').onclick = endTurn;
   $('rulesBtn').onclick = function () {
     foldMenuOnPhone();
@@ -234,7 +231,7 @@ export function init() {
     if (document.visibilityState === 'hidden') saveOnLeave();
   });
   window.addEventListener('pagehide', saveOnLeave);
-  if (!resumeAuto()) openBoard();
+  openBoard();
 }
 
 init();

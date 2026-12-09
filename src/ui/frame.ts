@@ -3,6 +3,7 @@ import { type ComponentType, h, render } from 'preact';
 import type { FactionId, GameState } from '../engine/types.ts';
 import { renderChart } from './chart.ts';
 import { Treasury } from './components/News.tsx';
+import { StartPanel } from './components/StartPanel.tsx';
 import { $, E, S } from './core.ts';
 import { year } from './format.ts';
 import { renderMap } from './map/map.ts';
@@ -51,6 +52,15 @@ export function renderAll() {
     me = G.player,
     rp = S.replay,
     shown = rp ? rp.t0 : G.turn; // while the turn is played back, the header stays on the turn being shown
+  document.body.dataset.screen = S.screen;
+  if (S.screen === 'start') {
+    // The start screen: the board as a game begins, and the courts to choose from in place of the side panel.
+    render(h(StartPanel, {}), $('start'));
+    renderMap();
+    $('banner').hidden = true;
+    return;
+  }
+  render(null, $('start'));
   $('turnNo').textContent = String(shown);
   $('year').textContent = `· AD ${year(shown)}`;
   if (me && !rp) {

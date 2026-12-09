@@ -21,12 +21,8 @@
       <button class="primary endturn" id="endTurnBtn">End turn</button>
     </div>
     <div class="tools" id="tools">
-      <div class="controls setup">
-        <label for="who">Play as</label>
-        <select id="who"></select>
-        <button id="newBtn" class="primary">New game</button>
-      </div>
       <div class="controls group">
+        <button id="newBtn">New game…</button>
         <button id="rulesBtn">Rules</button>
         <button id="saveBtn">Save / Load</button>
         <button id="pastBtn">Past games</button>
@@ -48,9 +44,11 @@
         <div class="rpline" id="rpline" hidden></div>
         <div class="tip" id="tip" hidden></div>
         <div class="orders" id="orders" hidden></div>
-        <div class="banner" id="banner" hidden><div><h2 id="bannerTitle"></h2><p id="bannerText"></p><button class="primary" id="bannerBtn">New game</button></div></div>
+        <div class="banner" id="banner" hidden><div><h2 id="bannerTitle"></h2><p id="bannerText"></p><button class="primary" id="bannerBtn">Play again</button></div></div>
       </div>
     </div>
+
+    <aside class="start" id="start" aria-label="Start a game"></aside>
 
     <aside class="side">
       <div class="tabs" role="tablist">

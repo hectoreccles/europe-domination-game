@@ -1,7 +1,7 @@
 // Saved games in localStorage (edf-saves, edf-save-*), and picking a live game up again.
 
 import type { GameState } from '../engine/types.ts';
-import { $, E, S } from './core.ts';
+import { E, S } from './core.ts';
 import { COURTS_NAME } from './courts.ts';
 import { year } from './format.ts';
 import { resetUi, stop } from './turn.ts';
@@ -80,24 +80,22 @@ export function loadSave(id: string) {
   } catch (_e) {
     return false;
   }
-  const who = S.G.player || '';
-  ($('who') as HTMLSelectElement).value = who;
-  resetUi(who);
+  resetUi(S.G.player || '');
   return true;
 }
 // A game of yours still in play: the one the page picks up again after a reload.
 export function live(G: GameState | null) {
   return !!(G && G.player && !G.winner && !G.surrendered && G.factions[G.player]!.alive);
 }
-// The browser may reload the page after sleep, or when a new version is published: your game carries on where you left it.
-export function resumeAuto() {
+/** The autosave's label when it is a game of yours still in play, for the start screen's Continue; else null. */
+export function autoLabel() {
   try {
     const str = localStorage.getItem(SAVE_KEY + 'auto');
-    if (!str || !live(E.deserialize(str))) return false;
+    const G = str ? E.deserialize(str) : null;
+    return G && live(G) ? gameLabel(G) : null;
   } catch (_e) {
-    return false;
+    return null;
   }
-  return loadSave('auto');
 }
 export function saveOnLeave() {
   if (live(S.G)) writeSave('auto', gameLabel(S.G));

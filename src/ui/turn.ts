@@ -8,7 +8,8 @@ import { renderOrders } from './map/orders.ts';
 import { popWars } from './news.ts';
 import { afterTurn, endOfTurn, startOfTurn } from './recorder.ts';
 import { finishReplay, replayItems, replaySpeed, startReplay, stepReplay } from './replay.ts';
-import { gameLabel, writeSave } from './saves.ts';
+import { byDifficulty } from './rules.ts';
+import { gameLabel, live, writeSave } from './saves.ts';
 import { SFX } from './sound.ts';
 
 const speed = () => +($('speed') as HTMLInputElement).value;
@@ -57,8 +58,10 @@ export function setMenu(open: boolean) {
 export function foldMenuOnPhone() {
   if (window.innerWidth <= 760) setMenu(false);
 }
-export function resetUi(who: FactionId | '') {
-  setMenu(!who && window.innerWidth > 760); // on a phone the menu stays folded until asked
+export function resetUi(who: FactionId | '', screen: 'start' | 'game' = 'game') {
+  setMenu(false);
+  S.screen = screen;
+  S.startHover = null;
   if (S.replay) clearTimeout(S.replay.timer!);
   S.replay = null;
   S.lastTurn = null;
@@ -101,18 +104,24 @@ export function resetUi(who: FactionId | '') {
   if (who) ponder(S.G);
   renderAll();
 }
-/** The page as it opens with no game to pick up: the board at the start, nothing moving, the menu open to choose a court. */
+/** The start screen: the board as a new game begins, nothing moving, and the courts to choose from beside it. */
 export function openBoard() {
   stop();
-  const sel = $('who') as HTMLSelectElement;
-  if (!sel.value && sel.options.length > 1) sel.selectedIndex = 1; // the easiest court, so New game starts a game to play
+  if (S.startFocus == null) S.startFocus = byDifficulty(D.factions)[0]![0]; // the easiest court
   S.G = E.newGame(D, { player: null, manual: false, cards: true, cardsAll: true });
-  resetUi('');
+  resetUi('', 'start');
 }
-export function newGame() {
+/** Back to the start screen from a game. A game of yours still in play is saved first, so Continue picks it up. */
+export function showStart() {
+  if (S.screen === 'game' && live(S.G)) writeSave('auto', gameLabel(S.G));
+  if (S.screen === 'game' && S.G.player) S.startFocus = S.G.player;
+  $('banner').hidden = true;
+  openBoard();
+}
+/** Starts a game as a court, or with nobody playing to watch the computer courts. */
+export function newGame(who: FactionId | null, opts: { events?: boolean; leaders?: boolean } = {}) {
   stop();
-  const who = ($('who') as HTMLSelectElement).value || null;
-  S.G = E.newGame(D, { player: who, manual: !!who, cards: true, cardsAll: true });
+  S.G = E.newGame(D, { player: who, manual: !!who, cards: true, cardsAll: true, ...opts });
   resetUi(who || '');
   if (!who) start();
 }

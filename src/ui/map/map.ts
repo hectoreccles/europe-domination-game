@@ -1,6 +1,6 @@
 // The map: drawing it (MapView.tsx), hover and clicks.
 import { h, render } from 'preact';
-import type { ProvIndex } from '../../engine/types.ts';
+import type { FactionId, ProvIndex } from '../../engine/types.ts';
 import { $, S } from '../core.ts';
 import { farRoad } from '../format.ts';
 import { renderAll } from '../frame.ts';
@@ -19,7 +19,10 @@ export function buildMap() {
   svg.addEventListener('pointermove', (e) => {
     if (e.pointerType === 'mouse') onMapHover(e);
   });
-  svg.addEventListener('mouseleave', hideTip);
+  svg.addEventListener('mouseleave', () => {
+    hideTip();
+    if (S.screen === 'start') hoverCourt(null);
+  });
   svg.addEventListener('click', onMapClick);
 }
 
@@ -54,8 +57,22 @@ export function provFromEvent(e: Event) {
   return t ? +t.getAttribute('data-i')! : null;
 }
 
+/** On the start screen: the court that holds a province, if it is one to play (not rebels). */
+function courtAt(i: ProvIndex | null) {
+  if (i == null) return null;
+  const f = S.G.provinces[i]!.owner;
+  return S.G.factions[f] ? f : null;
+}
+/** The court under the mouse on the start screen, lit on the map until the mouse moves off it. */
+export function hoverCourt(f: FactionId | null) {
+  if (S.startHover === f) return;
+  S.startHover = f;
+  renderMap();
+}
+
 export function onMapHover(e: PointerEvent) {
   const i = provFromEvent(e);
+  if (S.screen === 'start') hoverCourt(courtAt(i));
   if (i == null || S.replay) {
     if (!$('tip').hidden) hideTip();
   } else moveTip(e, i);
@@ -70,6 +87,16 @@ function canOrder(G: typeof S.G) {
 export function onMapClick(e: MouseEvent) {
   const i = provFromEvent(e),
     G = S.G;
+  if (S.screen === 'start') {
+    // Clicking a court's land picks it to play.
+    const f = courtAt(i);
+    if (f && f !== S.startFocus) {
+      S.startFocus = f;
+      SFX.select();
+      renderAll();
+    }
+    return;
+  }
   if (i == null || G.winner || G.pending || S.replay || G.offer) return;
   // With a mouse the tip already shows a province's facts: a click opens a card only where there are orders to give.
   if (!QT.touch && !canOrder(G)) {

@@ -68,3 +68,41 @@
   border-radius: 50%;
   background: var(--accent);
 }
+
+/* The start screen (body[data-screen="start"]): the start panel stands in for the side panel, and the header
+   keeps only the brand, the Menu and the theme switch. */
+.start {
+  display: none;
+}
+body[data-screen="start"] .start {
+  display: flex;
+}
+body[data-screen="start"] .side,
+body[data-screen="start"] .bar .turn,
+body[data-screen="start"] #watchControls,
+body[data-screen="start"] #playControls,
+body[data-screen="start"] #newBtn,
+body[data-screen="start"] #saveBtn,
+body[data-screen="start"] #surrender2 {
+  display: none !important;
+}
+@media (min-width: 1081px) {
+  .start {
+    min-height: 0;
+  }
+}
+/* One column: the panel follows the map down the page, and Begin stays at the foot of the window. */
+@media (max-width: 1080px) {
+  .start-inner {
+    height: auto;
+  }
+  .court-list {
+    overflow: visible;
+  }
+  .start-foot {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    box-shadow: 0 -8px 18px color-mix(in srgb, var(--ink) 10%, transparent);
+  }
+}
