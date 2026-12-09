@@ -348,7 +348,7 @@ export const factions: FactionRow[] = [
   [
     'hre',
     'H.R.E.',
-    '#2b2b2b',
+    '#6c7a89',
     {
       mix: { spear: 0.35, bow: 0.15, maa: 0.2, cav: 0.25, lcav: 0.05 },
     },

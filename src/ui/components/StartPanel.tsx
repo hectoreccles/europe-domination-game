@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { FactionId, FactionRow, GameState } from '../../engine/types.ts';
 import { D, E, S } from '../core.ts';
-import { ago, shade, year } from '../format.ts';
+import { ago, year } from '../format.ts';
 import { renderAll } from '../frame.ts';
 import { hoverCourt } from '../map/map.ts';
 import { openPast, pastGames } from '../past.ts';
@@ -69,7 +69,7 @@ function Court({ f, G, picked, onPick }: { f: FactionRow; G: GameState; picked: 
       onClick={() => onPick(id)}
       onMouseEnter={() => hoverCourt(id)}
     >
-      <span class="court-sw" style={{ background: shade(f[2]) }} />
+      <span class="court-sw" style={{ background: f[2] }} />
       <div class="court-main">
         <div class="court-head">
           <b class="court-name">{f[1]}</b>

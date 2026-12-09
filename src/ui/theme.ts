@@ -18,7 +18,7 @@ export function applySavedTheme() {
   if (t !== 'system') document.documentElement.dataset.theme = t;
 }
 
-/** Wires the Theme choice in the Menu; onChange redraws whatever is shaded for the theme. */
+/** Wires the Theme choice in the Menu; onChange redraws whatever follows the theme. */
 export function initTheme(onChange: () => void) {
   segment('themeSel', saved(), (t) => {
     const root = document.documentElement;

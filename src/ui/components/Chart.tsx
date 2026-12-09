@@ -1,7 +1,7 @@
 // The Provinces held chart in the Courts tab, and the tip that reads one turn of it.
 import type { FactionId, GameState, HistoryEntry } from '../../engine/types.ts';
 import { E, R } from '../core.ts';
-import { shade, year } from '../format.ts';
+import { year } from '../format.ts';
 
 /** The chart as drawn: its size and scale, and one line per court. Kept so a hover redraws the same chart. */
 export interface ChartData {
@@ -28,7 +28,7 @@ export function chartData(G: GameState, W: number, hoverF: FactionId | null, H =
     const pts: string[] = [];
     for (let i = 0; i < hist.length; i += stride) pts.push(pt(hist[i]!, f));
     pts.push(pt(hist[hist.length - 1]!, f));
-    d.series.push({ f, color: shade(G.factions[f]!.color), points: pts.join(' '), dim: !!hoverF && hoverF !== f, bold: hoverF === f });
+    d.series.push({ f, color: G.factions[f]!.color, points: pts.join(' '), dim: !!hoverF && hoverF !== f, bold: hoverF === f });
   }
   return d;
 }
@@ -105,7 +105,7 @@ export function ChartTip({ G, h }: { G: GameState; h: HistoryEntry }) {
       {rows.map((f) => (
         <div>
           <span class="n">
-            <span class="sw" style={`background:${shade(G.factions[f]!.color)}`} />
+            <span class="sw" style={`background:${G.factions[f]!.color}`} />
             {G.factions[f]!.name}
           </span>
           <span class="num">{h.sizes[f]}</span>

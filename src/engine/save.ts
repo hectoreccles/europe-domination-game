@@ -67,6 +67,7 @@ export function deserialize(str: string): GameState {
   G.marchSeq = G.marchSeq || 0;
   if ((G.version || 1) < 2) migrateV2(G);
   G.version = SAVE_VERSION;
+  if (G.factions.hre?.color === '#2b2b2b') G.factions.hre.color = '#6c7a89'; // the H.R.E.'s old near-black hid the borders
   G.rand = makeRand(G);
   if (!G.events) {
     G.events = initEvents(G);

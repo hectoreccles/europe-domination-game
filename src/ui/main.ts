@@ -224,7 +224,7 @@ export function init() {
   window.addEventListener('resize', function () {
     if (S.G && $('chart')) renderChart();
   });
-  // Faction colours are shaded for the theme (format.ts shade), so a change of system theme redraws them.
+  // Names on unowned land follow the theme (format.ts darkMode), so a change of system theme redraws them.
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () {
     if (S.G) renderAll();
   });

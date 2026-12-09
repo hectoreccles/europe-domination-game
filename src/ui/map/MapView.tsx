@@ -6,7 +6,7 @@ import EGEO from '../../data/geometry.ts';
 import type { FactionId, GameState, ProvIndex } from '../../engine/types.ts';
 import { offerLand } from '../cards.ts';
 import { D, E, R, type ReplayView, S } from '../core.ts';
-import { color, darkMode, farRoad, lum, shade } from '../format.ts';
+import { color, darkMode, farRoad, lum } from '../format.ts';
 import { isIdle } from '../idle.ts';
 import { MARKS, MH, MW } from './view.ts';
 
@@ -383,7 +383,7 @@ export function Arrows({ G }: { G: GameState }) {
             width={w}
             height="18"
             rx="9"
-            stroke={(o.color && shade(o.color)) || (atk ? '#b23a2e' : '#2f6db5')}
+            stroke={o.color || (atk ? '#b23a2e' : '#2f6db5')}
             style={o.color ? 'stroke-width:3px' : undefined}
           />
           <text x={lx.toFixed(1)} y={ly.toFixed(1)}>

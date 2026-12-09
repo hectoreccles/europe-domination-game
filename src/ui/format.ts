@@ -12,13 +12,9 @@ export function darkMode() {
   const t = document.documentElement.dataset.theme;
   return t ? t === 'dark' : typeof matchMedia !== 'undefined' && matchMedia('(prefers-color-scheme: dark)').matches;
 }
-/** A faction colour as the page shows it: one too dark to stand out on the dark theme (the H.R.E.'s near-black) turns pale. */
-export function shade(hex: string) {
-  return darkMode() && lum(hex) < 0.2 ? '#c9ccd2' : hex;
-}
 /** A faction's colour on the map; rebels take the page's rebel colour. */
 export function color(f: FactionId) {
-  return f === R ? 'var(--rebel)' : shade(S.G.factions[f]!.color);
+  return f === R ? 'var(--rebel)' : S.G.factions[f]!.color;
 }
 /** The year of a turn: two years a turn from AD 1087. */
 export function year(t: number) {

@@ -1,5 +1,4 @@
 // The Past games dialog: totals by level, and one row per finished game, newest first.
-import { shade } from '../format.ts';
 import { pastGames } from '../past.ts';
 
 // Hardest first, and within a level Feudal, then the other play styles.
@@ -84,7 +83,7 @@ export function PastGames() {
                 <td>{new Date(r.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</td>
                 <td>{r.mode}</td>
                 <td>
-                  <span class="sw" style={{ background: shade(r.color) }} />
+                  <span class="sw" style={{ background: r.color }} />
                   {r.name}
                 </td>
                 <td>
