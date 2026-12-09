@@ -20,7 +20,7 @@
 /* News of the last turn (top of the Chronicle). */
 .news {
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius);
   padding: 10px 12px;
   margin-bottom: 14px;
   background: color-mix(in srgb, var(--ink) 3%, transparent);
@@ -87,7 +87,7 @@
 }
 .cmd-orders li {
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--radius);
   padding: 6px 8px 6px 10px;
 }
 .cmd-order-head {
@@ -197,7 +197,7 @@
 }
 .cmd-tile {
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius);
   padding: 10px 12px;
   background: color-mix(in srgb, var(--ink) 3%, transparent);
   display: flex;
@@ -419,7 +419,7 @@
   min-width: 0;
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius);
 }
 .start-inner {
   display: flex;
@@ -451,7 +451,7 @@
   margin: 14px 16px 0;
   padding: 12px 14px;
   border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line));
-  border-radius: 8px;
+  border-radius: var(--radius);
   background: color-mix(in srgb, var(--accent) 8%, var(--panel));
 }
 .start-continue .eyebrow {
@@ -509,7 +509,7 @@
   gap: 12px;
   padding: 10px 12px 10px 10px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius);
   background: var(--panel);
   cursor: pointer;
   transition:
@@ -572,7 +572,7 @@
   gap: 10px;
   padding: 12px 16px 14px;
   border-top: 1px solid var(--line);
-  border-radius: 0 0 8px 8px;
+  border-radius: 0 0 var(--radius) var(--radius);
   background: var(--panel);
 }
 .start-opts summary {

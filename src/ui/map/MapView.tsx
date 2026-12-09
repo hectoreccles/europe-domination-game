@@ -6,7 +6,7 @@ import EGEO from '../../data/geometry.ts';
 import type { FactionId, GameState, ProvIndex } from '../../engine/types.ts';
 import { offerLand } from '../cards.ts';
 import { D, E, R, type ReplayView, S } from '../core.ts';
-import { color, farRoad, lum, shade } from '../format.ts';
+import { color, darkMode, farRoad, lum, shade } from '../format.ts';
 import { MARKS, MH, MW } from './view.ts';
 
 const pos = EGEO.pos as [number, number][];
@@ -99,7 +99,8 @@ function ProvMarks({ G, i, V, dim }: { G: GameState; i: ProvIndex; V: ReplayView
     owner: FactionId = V ? V.owner[i]! : p.owner,
     men = V ? V.men[i]! : p.men,
     c = color(owner),
-    dark = owner !== R && lum(c) < 0.55,
+    // White names on dark land: a faction colour by its lightness; unowned land is light on the light theme and dark on the dark one.
+    dark = owner === R ? darkMode() : lum(c) < 0.55,
     [x, y] = pos[i]!;
   const pips = [];
   for (let k = 0; k < E.CFG.levelMax; k++) pips.push(<rect x={k * 6} width="4.5" height="4.5" rx="1" class={k < p.level ? 'on' : ''} />);
@@ -131,11 +132,15 @@ export function MapView({ G }: { G: GameState }) {
     <>
       <defs>
         <marker id="ahAtk" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse">
-          <path d="M0,0 L10,5 L0,10 z" fill="#b23a2e" />
+          <path d="M0,0 L10,5 L0,10 z" fill="#a8321f" />
         </marker>
         <marker id="ahMv" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse">
-          <path d="M0,0 L10,5 L0,10 z" fill="#2f6db5" />
+          <path d="M0,0 L10,5 L0,10 z" fill="#2d5f8f" />
         </marker>
+        {/* Engraved sea: fine horizontal hatching, as on a printed chart. */}
+        <pattern id="seaHatch" width="9" height="7" patternUnits="userSpaceOnUse">
+          <path class="hatch" d="M0,3.5 H9" />
+        </pattern>
         <clipPath id="frameClip">
           <rect width={MW} height={MH} />
         </clipPath>
@@ -147,7 +152,13 @@ export function MapView({ G }: { G: GameState }) {
       <rect class="margin" x="-9000" y="-9000" width="19600" height="19200" />
       <g clip-path="url(#frameClip)">
         <rect width={MW} height={MH} fill="var(--sea)" />
+        <rect width={MW} height={MH} fill="url(#seaHatch)" />
         <g clip-path="url(#strokeClip)">
+          {/* Two ruled lines follow the coast out to sea, inked over the hatching; the calm shallows clear the hatching inside them. */}
+          <path class="ripple" d={EGEO.coast} style={{ strokeWidth: 38 }} />
+          <path class="ripplecut" d={EGEO.coast} style={{ strokeWidth: 35.5 }} />
+          <path class="ripple" d={EGEO.coast} style={{ strokeWidth: 22 }} />
+          <path class="ripplecut" d={EGEO.coast} style={{ strokeWidth: 19.5 }} />
           <path class="shallows" d={EGEO.coast} />
         </g>
         <path class="landbase" d={EGEO.coast} />
@@ -173,6 +184,7 @@ export function MapView({ G }: { G: GameState }) {
         ))}
         <g id="arrows" />
       </g>
+      <Compass x={118} y={430} r={58} />
       <rect class="frame" width={MW} height={MH} />
     </>
   );
@@ -299,5 +311,36 @@ export function Arrows({ G }: { G: GameState }) {
       {lines.bold}
       {labels.bold}
     </>
+  );
+}
+
+/** A compass rose in the open Atlantic, drawn as the engraver would: an eight-point star in two inks inside a ring. */
+function Compass({ x, y, r }: { x: number; y: number; r: number }) {
+  const point = (deg: number, len: number, w: number) => {
+    const a = (deg * Math.PI) / 180,
+      tx = x + Math.sin(a) * len,
+      ty = y - Math.cos(a) * len,
+      lx = x + Math.sin(a - Math.PI / 2) * w,
+      ly = y - Math.cos(a - Math.PI / 2) * w,
+      rx = x + Math.sin(a + Math.PI / 2) * w,
+      ry = y - Math.cos(a + Math.PI / 2) * w;
+    // Each point is two half-blades, one dark and one light, so the star reads as raised.
+    return [`M${x},${y} L${lx},${ly} L${tx},${ty} Z`, `M${x},${y} L${rx},${ry} L${tx},${ty} Z`];
+  };
+  const blades = [45, 135, 225, 315].map((d) => point(d, r * 0.62, r * 0.1)).concat([0, 90, 180, 270].map((d) => point(d, r, r * 0.15)));
+  return (
+    <g class="compass" aria-hidden="true">
+      <circle class="ring" cx={x} cy={y} r={r * 0.78} />
+      <circle class="ring" cx={x} cy={y} r={r * 0.72} />
+      {blades.map(([dark, light]) => (
+        <>
+          <path class="dark" d={dark} />
+          <path class="light" d={light} />
+        </>
+      ))}
+      <text x={x} y={y - r - 8}>
+        N
+      </text>
+    </g>
   );
 }

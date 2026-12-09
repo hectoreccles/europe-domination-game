@@ -106,3 +106,42 @@ body[data-screen="start"] #surrender2 {
     box-shadow: 0 -8px 18px color-mix(in srgb, var(--ink) 10%, transparent);
   }
 }
+
+/* Materials: the page is a printed atlas on a table. Paper grain under every sheet, ruled double frames on the
+   main sheets, and the map's edges darkened like old paper. The tokens live at the top of game.css. */
+html {
+  background: var(--grain), var(--bg);
+}
+body {
+  background: transparent;
+}
+.side,
+.mapcard,
+.tools,
+.orders,
+.tip,
+.ctip,
+.pop,
+.rpline,
+#qtip,
+#recruit,
+#cardwin,
+#rules,
+#past {
+  background-image: var(--grain);
+}
+.side,
+.mapcard,
+#recruit,
+#cardwin,
+#rules,
+#past {
+  border: var(--rule);
+}
+.mapcard::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 62%, var(--vignette) 100%);
+}
