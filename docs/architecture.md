@@ -61,11 +61,13 @@ The AI never draws from `G.rand`: its random numbers come from `aiRand`, seeded 
 
 In the page (`src/ui/courts.ts`), the worker starts thinking as soon as your turn begins and never sees your orders, so it thinks while you do; End turn waits at most three seconds from the start of the turn. If the networks cannot load, the scripted courts play.
 
+A game can instead be played against the **classic courts** (`G.ai = 'classic'`, chosen on the start screen with a difficulty in `G.difficulty`): the original rule-based AI in `src/ai/classic/`, which keeps a frozen copy of the engine it was written for and plays the live game through plans (`src/ai/translate.ts`). It is loaded only for such games and plans on the page at End turn, with its two-turn lookahead. The difficulty also sets rules, as it did in the original game: the tax on large realms, extra gold for the computer courts from Extremely Hard up, and no balance of power on Easy. A game with no difficulty has Hard's rules, which are the ones the trained AI learns on.
+
 ### Training
 
 `ai-train/README.md` has the commands. In short:
 
-1. **Imitation.** `tools/record-bc.ts` plays games with the old rule-based AI (frozen in `tools/legacy/` for this, and as the first yardstick) and writes what each court saw and planned. `train_bc.py` teaches a network to copy it.
+1. **Imitation.** `tools/record-bc.ts` plays games with the old rule-based AI (frozen in `src/ai/classic/` for this, and as the first yardstick) and writes what each court saw and planned. `train_bc.py` teaches a network to copy it.
 2. **Expert iteration.** `loop.py` plays games with every court searching (`tools/selfplay.ts`), trains the network on what the search chose and how the games ended, and promotes it if it beats the current one in the arena.
 3. **Exploiters.** `exploit.py` trains one court by policy gradient to beat ten copies of the champion. If it can, its play joins self-play as an opponent.
 

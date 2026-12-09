@@ -575,6 +575,24 @@
   border-radius: 0 0 var(--radius) var(--radius);
   background: var(--panel);
 }
+.start-opponents {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  font-size: 14px;
+}
+.start-opponents label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.start-opponents .hint {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
 .start-opts summary {
   cursor: pointer;
   color: var(--muted);

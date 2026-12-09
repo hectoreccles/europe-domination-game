@@ -1,23 +1,24 @@
-// The old computer courts as an Agent: the yardstick the new AI must beat, and the teacher its first
-// network copies (tools/record-bc.ts). Temporary: deleted once the new AI has passed its gates.
+// The classic computer courts: the original rule-based AI, as the game had it before the AI rebuild, playing
+// the current rules. Players choose it on the start screen, with the original difficulty levels; it is also
+// the teacher the first network copied (tools/record-bc.ts) and a yardstick for the trained AI (tools/arena.ts).
 //
 // The old AI and the rules it was written for are frozen in ./engine (a copy of src/engine as it stood
 // before the rebuild). Each turn the live game is copied into the old shape: the relations the rules no
 // longer keep come from a shadow this agent keeps for each game (updated each turn by the old rules, from
-// what it sees happen), and the old personalities, difficulty and trained weights are put back. The old court
-// acts on that copy exactly as it always has; its moves are read back as the nearest plan (src/ai/translate.ts),
-// and that plan is what is played on the real game. So it plays by the same rules, through the same plans,
-// as every other agent.
+// what it sees happen), and the old personalities, the game's difficulty (Hard when it has none) and the
+// trained weights are put back. The old court acts on that copy exactly as it always has; its moves are read
+// back as the nearest plan (src/ai/translate.ts), and that plan is what is played on the real game. So it
+// plays by the same rules, through the same plans, as every other agent.
 //
 // Peace and alliances must now be sought by both courts. The old AI only ever answered offers (acceptsPeace,
 // acceptsAlliance), so the agent seeks back whatever the old rules would have accepted.
 
-import type { Agent } from '../../src/ai/agents.ts';
-import type { Plan } from '../../src/ai/plan.ts';
-import { agreement, movesOf, planFromMoves } from '../../src/ai/translate.ts';
-import { cloneState } from '../../src/engine/sim.ts';
-import type { FactionId, GameState } from '../../src/engine/types.ts';
-import { pairKey } from '../../src/engine/util.ts';
+import { cloneState } from '../../engine/sim.ts';
+import type { FactionId, GameState } from '../../engine/types.ts';
+import { pairKey } from '../../engine/util.ts';
+import type { Agent } from '../agents.ts';
+import type { Plan } from '../plan.ts';
+import { agreement, movesOf, planFromMoves } from '../translate.ts';
 import * as OLD from './engine/index.ts';
 import type { GameState as OldState } from './engine/types.ts';
 import { PERSONALITIES, RELATIONS } from './old-data.ts';
@@ -55,7 +56,7 @@ function toOld(G: GameState, sh: Shadow): OldState {
   const S = cloneState(G) as unknown as OldState & Record<string, unknown>;
   S.rel = JSON.parse(JSON.stringify(sh.rel));
   S.base = sh.base;
-  S.difficulty = 'hard';
+  S.difficulty = G.difficulty ?? 'hard';
   S.levels = 2;
   S.style = 'feudal';
   for (const f in S.factions) S.factions[f].pers = { ...(PERSONALITIES[f] as object), ...S.factions[f].pers } as never;
@@ -155,7 +156,7 @@ export function legacyTurn(
   return { plan, agreement: agreement(after, G, f) };
 }
 
-/** The old computer court. With `lookahead` it plans with its two-turn lookahead (slow, and stronger). */
+/** The classic computer court. With `lookahead` it plans with its two-turn lookahead, as the original game did (slower, and stronger). */
 export function legacyAgent(lookahead = false): Agent {
   return {
     name: lookahead ? 'legacy+lookahead' : 'legacy',

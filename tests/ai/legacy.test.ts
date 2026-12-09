@@ -1,11 +1,11 @@
-// The old computer courts, read back as plans (tools/legacy), must stay close to what they really did: the
+// The old computer courts, read back as plans (src/ai/classic), must stay close to what they really did: the
 // first network learns from these plans, and they are the yardstick the new AI is measured against.
-// (Temporary: goes with tools/legacy once the new AI has beaten it.)
+// They are also the Classic AI players can choose on the start screen.
 import { describe, expect, it } from 'vitest';
 import { courtsOf } from '../../src/ai/agents.ts';
+import { legacyTurn } from '../../src/ai/classic/agent.ts';
 import EDATA from '../../src/data/index.ts';
 import E from '../../src/engine/index.ts';
-import { legacyTurn } from '../../tools/legacy/agent.ts';
 
 describe('legacy courts as plans', () => {
   it('march at least 95% of their men the way the old AI did', () => {

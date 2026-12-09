@@ -12,8 +12,10 @@ export function victoryBar(_G: GameState) {
 
 // The power far enough ahead that the rest start to band together against it, whoever plays it.
 // G.alarm says how hard they push: 0 at balanceLow, 1 at the hegemon line, 2 at balanceHigh.
+// On Easy there is none: every court looks after itself.
 export function findHegemon(G: GameState) {
   G.alarm = 0;
+  if (G.difficulty === 'easy') return null;
   let best: FactionId | null = null;
   G.order.forEach((f) => {
     if (G.factions[f].alive && (!best || income(G, f) > income(G, best))) best = f;

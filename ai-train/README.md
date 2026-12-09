@@ -47,7 +47,7 @@ encoder reads or what a plan can say and the networks must be trained again from
 
 ## 1. Imitation (the first networks)
 
-The old rule-based AI, frozen in `tools/legacy/`, plays games under the current rules, and every court's turns
+The old rule-based AI, frozen in `src/ai/classic/`, plays games under the current rules, and every court's turns
 are written down:
 
 ```sh

@@ -2,7 +2,7 @@
 
 import type { GameState } from '../engine/types.ts';
 import { E, S } from './core.ts';
-import { COURTS_NAME } from './courts.ts';
+import { courtsName } from './courts.ts';
 import { year } from './format.ts';
 import { resetUi, stop } from './turn.ts';
 
@@ -51,10 +51,10 @@ export function writeSave(id: string, label: string) {
     return false;
   }
 }
-// What Past games groups a game under: the computer courts it was played against (games from before the AI
-// was rebuilt carry the difficulty and play style of the time).
-export function modeName(_G: GameState) {
-  return COURTS_NAME;
+// What Past games groups a game under: the computer courts it was played against, and for the classic courts
+// the difficulty (games from before the AI was rebuilt carry the difficulty and play style of the time).
+export function modeName(G: GameState) {
+  return courtsName(G);
 }
 // Saves and records from before version 40 (no lv: 2) carry the level names of the time: Fair, Hard and Very hard.
 export const OLD_ID: Record<string, string> = { fair: 'easy', hard: 'medium', veryhard: 'hard' },

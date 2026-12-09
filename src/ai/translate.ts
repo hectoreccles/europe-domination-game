@@ -1,6 +1,6 @@
 // Reading moves made straight on the game as a plan.
 //
-// A person, or the old computer courts (tools/legacy), act on the game directly: they declare war, recruit,
+// A person, or the old computer courts (src/ai/classic), act on the game directly: they declare war, recruit,
 // give orders and so on. To learn from them we compare the game before and after, and write what changed
 // down as the tokens of a plan (plan.ts). Plans are coarser than such moves (a march takes an eighth, a
 // quarter… or all of a garrison, for instance), so the plan is the nearest one, not an exact copy:

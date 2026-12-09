@@ -6,19 +6,47 @@
 // when it started. When watching, the courts play the network's first instinct (no search), to keep pace.
 //
 // If the networks cannot be loaded (an old browser, or the files missing), the scripted courts play instead.
+//
+// A game against the classic courts (G.ai 'classic', chosen on the start screen with a difficulty) is played by
+// the original rule-based AI (src/ai/classic), loaded only when such a game is played. It plans on the page when
+// the turn ends, with its two-turn lookahead as the original game did (about a fifth of a second a turn); when
+// watching, without it.
 
 import { applying, computerCourts, courtsOf, ScriptedAgent } from '../ai/agents.ts';
 import type { Courts } from '../engine/agent.ts';
 import { cloneState } from '../engine/sim.ts';
-import type { FactionId, GameState } from '../engine/types.ts';
+import type { Difficulty, FactionId, GameState } from '../engine/types.ts';
 
 /** How long the search may think about a turn (it starts when the turn does). */
 const THINK_MS = 3000;
 
 const scripted = courtsOf(() => ScriptedAgent);
 
-/** Their name in Past games. */
-export const COURTS_NAME = 'Trained courts';
+export const DIFF_NAME: Record<Difficulty, string> = {
+  easy: 'Easy',
+  medium: 'Medium',
+  hard: 'Hard',
+  veryhard: 'Very Hard',
+  extreme: 'Extremely Hard',
+  outrageous: 'Outrageous',
+  absurd: 'Absurd',
+};
+
+/** The courts G is played against, as Past games and the saves name them. */
+export function courtsName(G: GameState) {
+  return G.ai === 'classic' ? `Classic · ${DIFF_NAME[G.difficulty ?? 'hard']}` : 'Trained courts';
+}
+
+/** The classic courts' hook, with and without the lookahead (loaded on first use). */
+let classic: Promise<{ look: Courts; quick: Courts }> | null = null;
+function classicCourts() {
+  classic ??= import('../ai/classic/agent.ts').then(({ legacyAgent }) => {
+    const look = legacyAgent(true),
+      quick = legacyAgent(false);
+    return { look: courtsOf(() => look), quick: courtsOf(() => quick) };
+  });
+  return classic;
+}
 
 let worker: Worker | null = null;
 let ready: Promise<boolean> | null = null;
@@ -79,6 +107,10 @@ let pondering: { seed: number; turn: number; player: FactionId | null; plans: Pr
 /** Starts the courts thinking about this turn (call when your turn begins). */
 export function ponder(G: GameState) {
   if (G.winner || G.pending) return;
+  if (G.ai === 'classic') {
+    void classicCourts(); // they plan when the turn ends; meanwhile, load them
+    return;
+  }
   pondering = { seed: G.seed, turn: G.turn, player: G.player, plans: ask(G, THINK_MS) };
 }
 
@@ -87,6 +119,10 @@ export function ponder(G: GameState) {
  * starting it now). With `quick`, the network's first instinct without search (when watching).
  */
 export async function courtsFor(G: GameState, quick = false): Promise<Courts> {
+  if (G.ai === 'classic') {
+    const c = await classicCourts();
+    return quick ? c.quick : c.look;
+  }
   let plans: [FactionId, number[]][] | null;
   if (!quick && pondering && pondering.seed === G.seed && pondering.turn === G.turn && pondering.player === G.player)
     plans = await pondering.plans;

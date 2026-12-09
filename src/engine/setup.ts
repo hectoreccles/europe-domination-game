@@ -41,6 +41,8 @@ export function newGame(data: GameData, opts?: GameOptions): GameState {
     offer: null,
     cardDue: [],
   } as unknown as GameState; // rand comes next: it needs G itself
+  if (opts.ai) G.ai = opts.ai;
+  if (opts.difficulty) G.difficulty = opts.difficulty;
   G.rand = makeRand(G);
   if (opts.events !== false) G.events = initEvents(G);
   data.provinces.forEach((p, i) => {

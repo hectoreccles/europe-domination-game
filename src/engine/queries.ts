@@ -2,7 +2,7 @@
 
 import { copyArmy, subArmy, total, UNITS, VS } from './army.ts';
 import { wall } from './combat.ts';
-import { CFG, REBELS } from './config.ts';
+import { CFG, COURT_BONUS, REBELS } from './config.ts';
 import type { Army, Faction, FactionId, GameState, Kind, ProvIndex, Province } from './types.ts';
 import { pairKey } from './util.ts';
 
@@ -78,12 +78,18 @@ export function factionStrength(G: GameState, f: FactionId) {
 export function income(G: GameState, f: FactionId) {
   return grossIncome(G, f) * efficiency(G, f);
 }
-// The gold a power collects each turn: every court, the player's included, collects its income.
-export function revenue(G: GameState, f: FactionId) {
-  return income(G, f);
+// The gold a power collects each turn: its income, plus the computer courts' bonus on Extremely Hard and above.
+export function courtBonus(G: GameState, f: FactionId) {
+  const k = G.difficulty && COURT_BONUS[G.difficulty];
+  return k && !G.factions[f].isPlayer ? CFG[k] : 0;
 }
-export function taxRate(_G: GameState) {
-  return CFG.tax;
+export function revenue(G: GameState, f: FactionId) {
+  return income(G, f) * (1 + courtBonus(G, f));
+}
+// The tax on large realms: lighter on Easy and Medium, steeper from Very Hard (a game with no level: Hard's).
+export function taxRate(G: GameState) {
+  const d = G.difficulty;
+  return d === 'easy' || d === 'medium' ? CFG.taxLow : d && d !== 'hard' ? CFG.taxVeryHard : CFG.tax;
 }
 export function grossIncome(G: GameState, f: FactionId) {
   let g = 0;

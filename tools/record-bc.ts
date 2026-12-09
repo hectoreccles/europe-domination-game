@@ -1,5 +1,5 @@
 // Records the old computer courts' play as training data for the first network (behaviour cloning).
-// Every court is the old AI (tools/legacy), read back as plans; a share of court-turns is written down.
+// Every court is the old AI (src/ai/classic), read back as plans; a share of court-turns is written down.
 //
 //   npm run record-bc -- --games 2000 --out ai-train/data/bc [--sample 0.25] [--turns 200] [--base 1] [--workers 13]
 //
@@ -8,11 +8,11 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { aiRand, applying, computerCourts } from '../src/ai/agents.ts';
+import { legacyTurn } from '../src/ai/classic/agent.ts';
 import { encode } from '../src/ai/encode.ts';
 import { GameRecorder, hiddenOf } from '../src/ai/shards.ts';
 import type { Courts } from '../src/engine/agent.ts';
 import { cloneState } from '../src/engine/sim.ts';
-import { legacyTurn } from './legacy/agent.ts';
 import { E, EDATA } from './lib/engine.ts';
 import { defaultWorkers, isMainThread, runJobs, serveJobs, workerSettings } from './lib/pool.ts';
 import { writeGame } from './lib/write.ts';

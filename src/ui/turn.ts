@@ -1,5 +1,5 @@
 // Driving the game: watching the computer, new games and ending turns.
-import type { FactionId } from '../engine/types.ts';
+import type { FactionId, GameOptions } from '../engine/types.ts';
 import { $, D, E, S } from './core.ts';
 import { courtsFor, ponder } from './courts.ts';
 import { showEvents } from './events.ts';
@@ -118,7 +118,7 @@ export function showStart() {
   openBoard();
 }
 /** Starts a game as a court, or with nobody playing to watch the computer courts. */
-export function newGame(who: FactionId | null, opts: { events?: boolean; leaders?: boolean } = {}) {
+export function newGame(who: FactionId | null, opts: Pick<GameOptions, 'events' | 'leaders' | 'ai' | 'difficulty'> = {}) {
   stop();
   S.G = E.newGame(D, { player: who, manual: !!who, cards: true, cardsAll: true, ...opts });
   resetUi(who || '');

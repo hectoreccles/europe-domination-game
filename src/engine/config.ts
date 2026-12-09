@@ -1,5 +1,5 @@
 // Rules constants: every tunable number of the game.
-import type { FactionId } from './types.ts';
+import type { Difficulty, FactionId } from './types.ts';
 
 // biome-ignore format: aligned table
 const DEFAULTS = {
@@ -43,7 +43,9 @@ const DEFAULTS = {
   // Brakes on runaway empires (the experiments behind them are in old-ai/stages.js, in git history).
   // Large realms are taxed on the wealth of the land they hold, never on what development adds to it,
   // so conquest is braked and building up a province pays in full (less the realm's tax share).
-  tax: 0.006,           // share of all income lost per point of land wealth beyond taxFree
+  tax: 0.006,           // share of all income lost per point of land wealth beyond taxFree (and on Hard)
+  taxLow: 0.0045,       // the same rate on Easy and Medium
+  taxVeryHard: 0.008,   // and on Very Hard and above
   taxFree: 50,
   sprawl: 0,            // the old brake, by province count: income lost per province beyond sprawlFree...
   sprawl2: 0,           // ...plus this times the square of the provinces beyond it
@@ -58,6 +60,11 @@ const DEFAULTS = {
   // Early victory, judged on income.
   victoryShare: 0.4,    // share of the whole map's income
   victoryRatio: 1.5,    // times the income of the next biggest earner
+  // Extremely Hard and above: every computer court collects this much gold on top of its income. It is gold only:
+  // income shares, the victory lines and the balance of power all read the income without it.
+  courtBonus: 0.15,
+  courtBonusOutrageous: 0.3,   // the same on Outrageous
+  courtBonusAbsurd: 0.5,       // and on Absurd
   // The leading power, shown on the chart: the alarm is gradual, nothing below balanceLow, rising steadily to
   // full at balanceHigh.
   balanceLow: 0.20,     // share of the map's income at which the courts start to worry...
@@ -113,4 +120,12 @@ const DEFAULTS = {
  */
 export const CFG: typeof DEFAULTS & Record<string, number | boolean | Record<string, number>> = DEFAULTS;
 
+/** The levels of the original game, easiest first. They change the rules (tax, the computer courts' gold, and on
+ *  Easy no balance of power) and how the classic courts play. A game with none has the rules of Hard. */
+export const DIFFS: Difficulty[] = ['easy', 'medium', 'hard', 'veryhard', 'extreme', 'outrageous', 'absurd'];
+export const COURT_BONUS: Partial<Record<Difficulty, 'courtBonus' | 'courtBonusOutrageous' | 'courtBonusAbsurd'>> = {
+  extreme: 'courtBonus',
+  outrageous: 'courtBonusOutrageous',
+  absurd: 'courtBonusAbsurd',
+};
 export const REBELS: FactionId = 'rebels';

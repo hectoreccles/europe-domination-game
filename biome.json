@@ -1,7 +1,16 @@
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "files": {
-    "includes": ["src/**", "tests/**", "tools/**", "*.config.ts", "!tests/**/fixtures", "!src/data/geometry.json", "!tools/legacy/engine", "!tools/_*.ts"]
+    "includes": [
+      "src/**",
+      "tests/**",
+      "tools/**",
+      "*.config.ts",
+      "!tests/**/fixtures",
+      "!src/data/geometry.json",
+      "!src/ai/classic/engine",
+      "!tools/_*.ts"
+    ]
   },
   "formatter": {
     "indentStyle": "space",

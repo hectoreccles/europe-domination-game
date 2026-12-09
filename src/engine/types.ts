@@ -288,8 +288,15 @@ export interface Proposal {
   against?: FactionId;
 }
 
+/** The original game's levels, for the classic computer courts (see config.ts DIFFS). */
+export type Difficulty = 'easy' | 'medium' | 'hard' | 'veryhard' | 'extreme' | 'outrageous' | 'absurd';
+/** Which computer courts play: the trained network and search (src/ai), or the original rule-based AI (src/ai/classic). */
+export type CourtsAI = 'trained' | 'classic';
+
 export interface GameOptions {
   seed?: number;
+  ai?: CourtsAI;
+  difficulty?: Difficulty;
   player?: FactionId | null;
   manual?: boolean;
   cards?: boolean;
@@ -344,6 +351,10 @@ export interface GameState {
   eventSeq?: number;
   events?: Events;
   leaders?: boolean;
+  /** Who plays the computer courts. Unset (saves from before the classic AI returned): trained. */
+  ai?: CourtsAI;
+  /** The level, for games against the classic courts. Unset: the rules as the trained AI learnt them (Hard's). */
+  difficulty?: Difficulty;
   alarm?: number;
   hegemon?: FactionId | null;
   /** The map as it stood when orders were given, and mid-turn. */

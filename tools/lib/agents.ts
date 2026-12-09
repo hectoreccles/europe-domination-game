@@ -3,9 +3,9 @@ import { existsSync } from 'node:fs';
 import * as ort from 'onnxruntime-node';
 import { type Agent, RandomAgent, ScriptedAgent } from '../../src/ai/agents.ts';
 import { blueprintAgent } from '../../src/ai/blueprint.ts';
+import { legacyAgent } from '../../src/ai/classic/agent.ts';
 import { Model, type Runtime } from '../../src/ai/model.ts';
 import { type SearchOptions, searchAgent } from '../../src/ai/search.ts';
-import { legacyAgent } from '../legacy/agent.ts';
 import { BOT_NAMES, type BotName, bot } from './bots.ts';
 
 const models = new Map<string, Promise<Model>>();

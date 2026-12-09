@@ -1,8 +1,10 @@
 // The start screen's panel beside the board: continue a game, load one, or choose a court to play. The court picked
 // (or under the mouse) is lit on the map (MapView's startLit).
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import type { FactionId, FactionRow, GameState } from '../../engine/types.ts';
+import { DIFFS } from '../../engine/config.ts';
+import type { CourtsAI, Difficulty, FactionId, FactionRow, GameState } from '../../engine/types.ts';
 import { D, E, S } from '../core.ts';
+import { DIFF_NAME } from '../courts.ts';
 import { ago, year } from '../format.ts';
 import { renderAll } from '../frame.ts';
 import { hoverCourt } from '../map/map.ts';
@@ -154,11 +156,42 @@ function Saves({ back }: { back: () => void }) {
   );
 }
 
+/** What each level of the classic courts changes, as the original game described it. */
+const DIFF_NOTE: Record<Difficulty, string> = {
+  easy: 'Every court looks after itself; large realms are taxed lightly.',
+  medium: 'Adds the balance of power: the courts gang up on whoever leads.',
+  hard: 'Medium, with a steeper tax on large realms.',
+  veryhard: 'Hard, with a steeper tax still.',
+  extreme: `Very Hard, and every computer court collects ${Math.round(E.CFG.courtBonus * 100)}% more gold than its income.`,
+  outrageous: `As Extremely Hard, with ${Math.round(E.CFG.courtBonusOutrageous * 100)}% more gold.`,
+  absurd: `As Extremely Hard, with ${Math.round(E.CFG.courtBonusAbsurd * 100)}% more gold.`,
+};
+
+/** The opponents last chosen, kept for the next visit. */
+const OPP_KEY = 'fow-opponents';
+function savedOpponents(): { ai: CourtsAI; difficulty: Difficulty } {
+  try {
+    const o = JSON.parse(localStorage.getItem(OPP_KEY) || '{}');
+    return { ai: o.ai === 'classic' ? 'classic' : 'trained', difficulty: DIFFS.includes(o.difficulty) ? o.difficulty : 'medium' };
+  } catch (_e) {
+    return { ai: 'trained', difficulty: 'medium' };
+  }
+}
+
 export function StartPanel() {
   const G = S.G;
   const [view, setView] = useState<'pick' | 'saves'>('pick');
   const [events, setEvents] = useState(true);
   const [leaders, setLeaders] = useState(true);
+  const [opp, setOpp] = useState(savedOpponents);
+  const setOpponents = (o: Partial<typeof opp>) => {
+    const next = { ...opp, ...o };
+    setOpp(next);
+    try {
+      localStorage.setItem(OPP_KEY, JSON.stringify(next));
+    } catch (_e) {}
+  };
+  const gameOpts = () => ({ events, leaders, ai: opp.ai, difficulty: opp.ai === 'classic' ? opp.difficulty : undefined });
   // Read each time the start screen opens, and again on coming back from the saves (the autosave may be deleted there).
   const cont = useMemo(autoLabel, [G, view]);
   const courts = useMemo(() => byDifficulty(D.factions), []);
@@ -176,9 +209,9 @@ export function StartPanel() {
   };
   const begin = () => {
     SFX.turn();
-    newGame(pick, { events, leaders });
+    newGame(pick, gameOpts());
   };
-  const watch = () => newGame(null, { events, leaders });
+  const watch = () => newGame(null, gameOpts());
   const resume = () => {
     if (loadSave('auto')) SFX.turn();
   };
@@ -280,15 +313,42 @@ export function StartPanel() {
       </div>
 
       <footer class="start-foot">
+        <div class="start-opponents">
+          <label>
+            Computer
+            <select value={opp.ai} onChange={(e) => setOpponents({ ai: (e.target as HTMLSelectElement).value as CourtsAI })}>
+              <option value="trained">Trained AI</option>
+              <option value="classic">Classic AI</option>
+            </select>
+          </label>
+          {opp.ai === 'classic' ? (
+            <label>
+              Difficulty
+              <select
+                value={opp.difficulty}
+                onChange={(e) => setOpponents({ difficulty: (e.target as HTMLSelectElement).value as Difficulty })}
+              >
+                {DIFFS.map((d) => (
+                  <option value={d}>{DIFF_NAME[d]}</option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+          <p class="hint">
+            {opp.ai === 'classic'
+              ? `The original rule-based courts. ${DIFF_NOTE[opp.difficulty]}`
+              : 'Courts that learnt by playing themselves, and think while you do.'}
+          </p>
+        </div>
         <details class="start-opts">
           <summary>Options</summary>
           <label>
-            <input type="checkbox" class="tick" checked={events} onChange={(e) => setEvents((e.target as HTMLInputElement).checked)} /> Random events
-            (plague, famine, raiders, schism)
+            <input type="checkbox" class="tick" checked={events} onChange={(e) => setEvents((e.target as HTMLInputElement).checked)} />{' '}
+            Random events (plague, famine, raiders, schism)
           </label>
           <label>
-            <input type="checkbox" class="tick" checked={leaders} onChange={(e) => setLeaders((e.target as HTMLInputElement).checked)} /> Named rulers
-            who can be captured in battle
+            <input type="checkbox" class="tick" checked={leaders} onChange={(e) => setLeaders((e.target as HTMLInputElement).checked)} />{' '}
+            Named rulers who can be captured in battle
           </label>
         </details>
         <div class="start-go">
