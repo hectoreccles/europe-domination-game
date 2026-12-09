@@ -608,3 +608,152 @@
 .veil.startveil {
   opacity: 0.62;
 }
+
+/* The ledger: the side panel set like a bound book. Tabs are index tabs cut into the top edge, section heads are
+   printed in the display face with a rule running out after them, the Chronicle is dated like a journal, and a
+   faint double margin rule runs down the page. Figures in running text are old style; tables and stats keep
+   lining figures so their columns still line up. */
+.tabs {
+  gap: 1px;
+  padding: 6px 3px 0;
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 30%, transparent);
+}
+.tabs button {
+  margin-bottom: -1px;
+  padding: 7px 1px 6px;
+  font-family: var(--display);
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+  border: 1px solid transparent;
+  border-bottom: 0;
+}
+.tabs button:hover:not(:disabled) {
+  color: var(--ink);
+  border-color: transparent;
+}
+/* The open tab is the page itself: same paper, its frame joins the page, and a ribbon of the accent along its top. */
+.tabs button[aria-selected="true"] {
+  color: var(--ink);
+  background: var(--grain), var(--panel);
+  border-color: color-mix(in srgb, var(--ink) 30%, transparent);
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+.pane {
+  font-variant-numeric: oldstyle-nums proportional-nums;
+  background-image: linear-gradient(
+    to right,
+    transparent 6px,
+    var(--margin-rule) 6px 7px,
+    transparent 7px 9px,
+    var(--margin-rule) 9px 10px,
+    transparent 10px
+  );
+  --margin-rule: color-mix(in srgb, var(--war) 22%, transparent);
+}
+.pane .num,
+.pane table,
+.pane input,
+.pane [class*="stat"] {
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+/* Section heads: small capitals in the display face, with a hairline running out to the margin. */
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--display);
+  font-size: 15px;
+  text-transform: none;
+  letter-spacing: 0.02em;
+  color: color-mix(in srgb, var(--ink) 78%, transparent);
+}
+.eyebrow::after {
+  content: "";
+  flex: 1 1 auto;
+  min-width: 12px;
+  border-top: 1px solid var(--line);
+}
+
+/* An engraved rule between the Command tab's sections, as a printer would set between chapters: two lines meeting
+   at a lozenge. It is a mask, so it takes the ink colour of either theme. */
+.cmd-section + .cmd-section::before {
+  content: "";
+  display: block;
+  height: 10px;
+  margin: -4px auto 14px;
+  width: 132px;
+  background: color-mix(in srgb, var(--ink) 38%, transparent);
+  mask:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='132' height='10'%3E%3Cpath d='M0 5H54M78 5H132' stroke='black'/%3E%3Ccircle cx='57' cy='5' r='1.6'/%3E%3Ccircle cx='75' cy='5' r='1.6'/%3E%3Cpath d='M66 0.5L70.5 5L66 9.5L61.5 5Z'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+
+/* Filters read as an index line: plain small capitals, the chosen one inked and underlined. */
+.filters {
+  gap: 4px 14px;
+}
+.filters label {
+  position: relative;
+  cursor: pointer;
+  font-family: var(--display);
+  font-size: 14.5px;
+}
+.filters label:hover {
+  color: var(--ink);
+}
+.filters input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+}
+.filters label:has(input:checked) {
+  color: var(--ink);
+  text-decoration: underline 1.5px var(--accent);
+  text-underline-offset: 4px;
+}
+.filters label:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Last turn's news is a dispatch: ruled above and below, no box. */
+.news {
+  border: 0;
+  border-block: var(--rule);
+  border-radius: 0;
+  padding: 8px 2px 10px;
+  background: none;
+}
+
+/* The Chronicle: a journal with the year in the margin and a rule where each year begins. */
+.chron:not(.rp) {
+  gap: 5px;
+  line-height: 1.4;
+}
+.chron .t {
+  font-family: var(--display);
+  font-size: 13.5px;
+  font-variant-numeric: oldstyle-nums;
+  padding-top: 0;
+}
+.chron:not(.rp) li.newyear {
+  margin-top: 6px;
+  padding-top: 7px;
+  border-top: 1px solid var(--line);
+}
+.chron:not(.rp) li.newyear:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+.chron.rp .grp {
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: 15px;
+}

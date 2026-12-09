@@ -99,14 +99,20 @@ export function Chronicle() {
             <span class="hint">Nothing yet.</span>
           </li>
         )}
-        {items.map((l) => (
-          <li class={`k-${l.type}`}>
-            <span class="t">T{l.turn}</span>
-            <span>
-              <Painted text={l.text} />
-            </span>
-          </li>
-        ))}
+        {/* Dated like a journal: the year stands at the first entry of each turn, and the entries under it leave it blank. */}
+        {items.map((l, k) => {
+          const same = k > 0 && items[k - 1]!.turn === l.turn;
+          return (
+            <li class={`k-${l.type}${same ? '' : ' newyear'}`}>
+              <span class="t" title={`Turn ${l.turn}`}>
+                {same ? '' : year(l.turn)}
+              </span>
+              <span>
+                <Painted text={l.text} />
+              </span>
+            </li>
+          );
+        })}
       </ul>
     </div>
   );
