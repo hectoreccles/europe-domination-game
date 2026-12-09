@@ -190,3 +190,169 @@ body {
     transition: none;
   }
 }
+
+/* Atlas pieces: cards, dispatches, seals, the map's lettering and tokens, and the motion of ink. */
+
+/* Rarity is a metal (iron, bronze, silver, gold, set at the top of game.css), and a card's picture is a struck
+   medallion of it: lit from the upper left, with a darker rim. */
+:root {
+  --medal-ink: #fbf5e6;
+  --wax: #8e2a1c;
+  --wax-ink: #fbf0e2;
+  --wash: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='600'%3E%3Cfilter id='w'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.006 .009' numOctaves='4' seed='11' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .33 0 0 0 0 .2 0 0 0 .55 -.12'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23w)'/%3E%3C/svg%3E");
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --medal-ink: #1c1408;
+    --wax: #a83a28;
+  }
+}
+:root[data-theme="dark"] {
+  --medal-ink: #1c1408;
+  --wax: #a83a28;
+}
+.cbadge,
+.cbadge.sm {
+  border: 1px solid color-mix(in srgb, var(--rc) 65%, #000);
+  border-radius: 50%;
+  color: var(--medal-ink);
+  background: radial-gradient(
+    circle at 32% 28%,
+    color-mix(in srgb, var(--rc) 45%, #fff) 0,
+    var(--rc) 48%,
+    color-mix(in srgb, var(--rc) 70%, #000) 100%
+  );
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--rc) 80%, #fff);
+}
+.cbadge.r-legendary {
+  box-shadow:
+    inset 0 0 0 2px color-mix(in srgb, var(--rc) 80%, #fff),
+    0 0 0 3px color-mix(in srgb, var(--rc) 25%, transparent);
+}
+.cbadge.sm.r-legendary {
+  box-shadow:
+    inset 0 0 0 1.5px color-mix(in srgb, var(--rc) 80%, #fff),
+    0 0 0 2px color-mix(in srgb, var(--rc) 25%, transparent);
+}
+.ctype,
+.rname {
+  font-family: var(--display);
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0.03em;
+  text-transform: none;
+}
+
+/* A card offered is a decree: grained paper inside a double rule in its metal, with the medallion as its seal. */
+.fcard {
+  border: 3px double var(--rc);
+  background: var(--grain), var(--panel);
+}
+.fcard:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--rc) 70%, var(--ink));
+  box-shadow: var(--shadow-lift);
+}
+
+/* Dialogs are dispatches: the heading ruled off from the letter, and the sheet unfolds as it opens. */
+dialog .rhead {
+  padding-bottom: 10px;
+  border-bottom: var(--rule);
+  margin-bottom: 8px;
+}
+#cardwin[open],
+#recruit[open],
+#rules[open],
+#past[open] {
+  transform-origin: 50% 0;
+  animation: unfold 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes unfold {
+  from {
+    opacity: 0;
+    transform: perspective(900px) rotateX(-16deg) scaleY(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* The main actions are sealed in wax: a red disc's sheen with a pressed rim, and a press as you stamp it. */
+button.primary {
+  color: var(--wax-ink);
+  border-color: color-mix(in srgb, var(--wax) 70%, #000);
+  background: radial-gradient(
+    ellipse at 30% 20%,
+    color-mix(in srgb, var(--wax) 78%, #fff) 0,
+    var(--wax) 55%,
+    color-mix(in srgb, var(--wax) 78%, #000) 100%
+  );
+  box-shadow:
+    inset 0 0 0 2px color-mix(in srgb, var(--wax) 75%, #000),
+    inset 0 0 0 3px color-mix(in srgb, var(--wax) 80%, #fff),
+    var(--shadow-lift);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.3);
+}
+button.primary:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--wax) 55%, #000);
+  filter: brightness(1.06);
+}
+button.primary:active:not(:disabled) {
+  transform: translateY(1px) scale(0.97);
+  box-shadow:
+    inset 0 0 0 2px color-mix(in srgb, var(--wax) 75%, #000),
+    inset 0 2px 4px rgba(0, 0, 0, 0.35);
+}
+.endturn {
+  font-family: var(--display);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+}
+
+/* The map's lettering is engraved: the display face's small capitals, spaced out. */
+.plabel {
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: 15.5px;
+  letter-spacing: 0.03em;
+}
+
+/* Watercolour: the paper's pigment pools unevenly over the whole sheet, darker in some places than others. */
+.mapcard::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: var(--wash) center / 100% 100% no-repeat;
+  mix-blend-mode: multiply;
+  opacity: 0.55;
+}
+
+/* Ink: a conquered province's new colour runs out from its seat, and an order's arrow is drawn along its path. */
+.inkold {
+  pointer-events: none;
+  stroke: var(--border);
+  stroke-width: 0.8;
+}
+.arrow.draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: inkdraw 0.5s ease-out forwards;
+}
+@keyframes inkdraw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #cardwin[open],
+  #recruit[open],
+  #rules[open],
+  #past[open],
+  .arrow.draw {
+    animation: none;
+  }
+  .arrow.draw {
+    stroke-dashoffset: 0;
+  }
+}

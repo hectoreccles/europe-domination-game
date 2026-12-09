@@ -22,6 +22,51 @@ const SEA_LINKS: [ProvIndex, ProvIndex][] = (() => {
   return D.sea.filter((e) => !land[e]).map((e) => e.split('-').map((id) => idx[id]!) as [ProvIndex, ProvIndex]);
 })();
 
+/** Provinces that changed hands a moment ago. The old owner's colour stays over the province under a mask, and a
+ *  ragged hole spreads out of it from the seat, so the new colour seems to run across the land like ink. */
+interface Inking {
+  i: ProvIndex;
+  n: number;
+  at: number;
+  old: string;
+}
+const INK_MS = 1300;
+let inked: Inking[] = [],
+  seenOwner: FactionId[] = [],
+  inkN = 0;
+const startInk = (el: SVGAnimateElement | null) => {
+  if (el && !el.dataset.go) {
+    el.dataset.go = '1';
+    el.beginElement();
+  }
+};
+/** How far a province reaches from its seat: the ink must run that far, plus its ragged edge, to cover it. */
+const reachOf: number[] = [];
+function reach(i: ProvIndex) {
+  if (reachOf[i] == null) {
+    const [x, y] = pos[i]!,
+      n = (EGEO.prov[i] as string).match(/-?\d+(\.\d+)?/g)!.map(Number);
+    let r = 0;
+    for (let k = 0; k + 1 < n.length; k += 2) r = Math.max(r, Math.hypot(n[k]! - x, n[k + 1]! - y));
+    reachOf[i] = r + 30;
+  }
+  return reachOf[i]!;
+}
+const stillMotion = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+function inkings(owners: FactionId[]) {
+  const now = performance.now(),
+    changed: ProvIndex[] = [];
+  if (seenOwner.length === owners.length)
+    owners.forEach((o, i) => {
+      if (o !== seenOwner[i]) changed.push(i);
+    });
+  // A new or loaded game changes a great deal at once: that is no conquest, so no ink.
+  if (changed.length <= 12 && !stillMotion()) for (const i of changed) inked.push({ i, n: ++inkN, at: now, old: color(seenOwner[i]!) });
+  seenOwner = owners.slice();
+  inked = inked.filter((k) => now - k.at < INK_MS);
+  return inked;
+}
+
 /** On the start screen, the court lit on the map: the one under the mouse, else the one picked. */
 export const startLit = () => (S.screen === 'start' ? S.startHover || S.startFocus : null);
 
@@ -93,6 +138,12 @@ function Rings({ G, dims }: { G: GameState; dims: boolean[] | null }) {
   );
 }
 
+/** A heater shield around the seat, s times the usual size: the garrison's token. */
+const shield = (s: number) => {
+  const n = (v: number) => (v * s).toFixed(1);
+  return `M${n(-13)},${n(-13)} H${n(13)} V${n(-1)} C${n(13)},${n(8)} ${n(7)},${n(13.5)} 0,${n(17)} C${n(-7)},${n(13.5)} ${n(-13)},${n(8)} ${n(-13)},${n(-1)} Z`;
+};
+
 /** One province's name, garrison badge and development pips, as the owner (or the playback) has it. */
 function ProvMarks({ G, i, V, dim }: { G: GameState; i: ProvIndex; V: ReplayView | null; dim: boolean }) {
   const p = G.provinces[i]!,
@@ -111,8 +162,8 @@ function ProvMarks({ G, i, V, dim }: { G: GameState; i: ProvIndex; V: ReplayView
         {D.provinces[i]![1]}
       </text>
       <g class={`badge${dim ? ' dim' : ''}${!V && p.u.lead ? ' lead' : ''}`} id={`bdg${i}`} transform="translate(0,3)">
-        <circle r={men >= 100 ? 17.5 : 14} fill={owner === R ? '#8d8676' : c} />
-        <text fill={owner === R || dark ? '#fff' : '#1c2329'}>{men}</text>
+        <path class="shield" d={shield(men >= 100 ? 1.25 : 1)} fill={owner === R ? '#8d8676' : c} />
+        <text fill={owner === R || dark ? '#fff' : '#2b2118'}>{men}</text>
         <text class="crownmk" x="13" y="-12" aria-hidden="true">
           ♛
         </text>
@@ -127,7 +178,8 @@ function ProvMarks({ G, i, V, dim }: { G: GameState; i: ProvIndex; V: ReplayView
 /** Everything inside svg#map. The arrows are drawn into g#arrows on their own (Arrows), as they change more often. */
 export function MapView({ G }: { G: GameState }) {
   const V = S.replay ? S.replay.view : null,
-    dims = dimSet(G);
+    dims = dimSet(G),
+    ink = inkings(G.provinces.map((p, i) => (V ? V.owner[i]! : p.owner)));
   return (
     <>
       <defs>
@@ -141,6 +193,38 @@ export function MapView({ G }: { G: GameState }) {
         <pattern id="seaHatch" width="9" height="7" patternUnits="userSpaceOnUse">
           <path class="hatch" d="M0,3.5 H9" />
         </pattern>
+        {/* Each spreading ink has a ragged edge. Its filter covers a fixed square round the province: one sized from
+            the growing circle would be fixed while the circle is still a point, and hide it. */}
+        {ink.map((k) => {
+          const [x, y] = pos[k.i]!,
+            r = reach(k.i) + 30;
+          return (
+            <filter key={k.n} id={`inkEdge${k.n}`} filterUnits="userSpaceOnUse" x={x - r} y={y - r} width={2 * r} height={2 * r}>
+              <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7" />
+              <feDisplacementMap in="SourceGraphic" scale="40" />
+            </filter>
+          );
+        })}
+        {ink.map((k) => (
+          <mask key={k.n} id={`ink${k.n}`} maskUnits="userSpaceOnUse" x="0" y="0" width={MW} height={MH}>
+            <rect width={MW} height={MH} fill="white" />
+            <circle cx={pos[k.i]![0]} cy={pos[k.i]![1]} r="0" fill="black" filter={`url(#inkEdge${k.n})`}>
+              {/* CSS does not animate inside a mask, so the circle grows by SMIL, started as it is drawn. */}
+              <animate
+                attributeName="r"
+                from="0"
+                to={reach(k.i)}
+                dur="1.1s"
+                fill="freeze"
+                begin="indefinite"
+                calcMode="spline"
+                keyTimes="0;1"
+                keySplines="0.3 0.6 0.4 1"
+                ref={startInk}
+              />
+            </circle>
+          </mask>
+        ))}
         <clipPath id="frameClip">
           <rect width={MW} height={MH} />
         </clipPath>
@@ -169,6 +253,9 @@ export function MapView({ G }: { G: GameState }) {
         </text>
         {EGEO.prov.map((d: string, i: number) => (
           <path class="prov" data-i={i} d={d} style={{ fill: color(V ? V.owner[i]! : G.provinces[i]!.owner) }} />
+        ))}
+        {ink.map((k) => (
+          <path key={k.n} class="inkold" d={EGEO.prov[k.i]} style={{ fill: k.old }} mask={`url(#ink${k.n})`} />
         ))}
         <g clip-path="url(#strokeClip)">
           <path class="coasts" d={EGEO.coast} />
@@ -271,10 +358,12 @@ export function Arrows({ G }: { G: GameState }) {
       layer = o.faint ? 'faint' : 'bold';
     lines[layer].push(
       <>
-        <path class="arrow halo" d={d} />
+        {/* Orders given (not drafts) are inked in along their path when they first appear. */}
+        <path class={`arrow halo${o.draft ? '' : ' draw'}`} d={d} pathLength={o.draft ? undefined : 1} />
         <path
-          class={`arrow ${atk ? 'atk' : 'mv'}`}
+          class={`arrow ${atk ? 'atk' : 'mv'}${o.draft ? '' : ' draw'}`}
           d={d}
+          pathLength={o.draft ? undefined : 1}
           marker-end={`url(#${atk ? 'ahAtk' : 'ahMv'})`}
           stroke-dasharray={o.draft ? '6 5' : undefined}
         />

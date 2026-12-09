@@ -53,6 +53,31 @@ export const SFX = (function () {
     src.start(t);
     tone(freq ? freq / 3.5 : 90, at, 0.18, 'sine', (vol || 0.5) * 0.4, 50);
   }
+  /** A burst of noise through a band-pass filter that sweeps from f0 to f1: paper, quills and wax. */
+  function rustle(at: number, dur: number, f0: number, f1: number, q: number, vol: number) {
+    const c = ac();
+    if (!c) return;
+    const t = c.currentTime + at,
+      len = Math.floor(c.sampleRate * dur),
+      buf = c.createBuffer(1, len, c.sampleRate),
+      d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    const src = c.createBufferSource(),
+      f = c.createBiquadFilter(),
+      g = c.createGain();
+    src.buffer = buf;
+    f.type = 'bandpass';
+    f.Q.value = q;
+    f.frequency.setValueAtTime(f0, t);
+    f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + dur * 0.25);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(f);
+    f.connect(g);
+    g.connect(c.destination);
+    src.start(t);
+  }
   return {
     on: function () {
       return on;
@@ -66,6 +91,21 @@ export const SFX = (function () {
     },
     tick: function () {
       tone(880, 0, 0.05, 'triangle', 0.05);
+    },
+    /** A quill's three quick strokes: an order written down. */
+    quill: function () {
+      rustle(0, 0.07, 3200, 4800, 2.5, 0.09);
+      rustle(0.08, 0.06, 4200, 3000, 2.5, 0.07);
+      rustle(0.15, 0.1, 3600, 5200, 2.5, 0.08);
+    },
+    /** A seal pressed into wax: a soft thud and the squeeze of the wax. */
+    seal: function () {
+      thump(0, 320, 0.55);
+      rustle(0.02, 0.16, 900, 500, 1.2, 0.07);
+    },
+    /** A page turned: a swish rising through the paper. */
+    page: function () {
+      rustle(0, 0.22, 700, 2600, 0.9, 0.06);
     },
     select: function () {
       tone(520, 0, 0.07, 'triangle', 0.08);

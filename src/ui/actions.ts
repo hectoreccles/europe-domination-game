@@ -222,7 +222,7 @@ export function onPane(e: Event) {
       var rest = E.orderable(G, from);
       if (rest > 0)
         S.msg += ' ' + (rest === 1 ? '1 man' : rest + ' men') + ' still in ' + G.provinces[from]!.name + ' can be given another order.';
-      SFX.order();
+      SFX.quill();
     }
     S.sel = dest;
     S.moveFrom = S.moveTo = null;

@@ -50,24 +50,24 @@
   }
 }
 :root {
-  --r-common: #7d868d;
-  --r-uncommon: #2e8b3e;
-  --r-rare: #c0392b;
-  --r-legendary: #8e44ad;
+  --r-common: #5f574d;
+  --r-uncommon: #94612a;
+  --r-rare: #4f7389;
+  --r-legendary: #a87b12;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --r-common: #a3acb3;
-    --r-uncommon: #5cc46a;
-    --r-rare: #ec6f62;
-    --r-legendary: #b98ae8;
+    --r-common: #a2988a;
+    --r-uncommon: #d39a5c;
+    --r-rare: #a9c3d4;
+    --r-legendary: #e6bd4f;
   }
 }
 :root[data-theme="dark"] {
-  --r-common: #a3acb3;
-  --r-uncommon: #5cc46a;
-  --r-rare: #ec6f62;
-  --r-legendary: #b98ae8;
+  --r-common: #a2988a;
+  --r-uncommon: #d39a5c;
+  --r-rare: #a9c3d4;
+  --r-legendary: #e6bd4f;
 }
 :root[data-theme="dark"] {
   --bg: #17120d;
@@ -773,9 +773,10 @@ table.send input {
 .badge {
   pointer-events: none;
 }
-.badge circle {
-  stroke: #fff;
+.badge .shield {
+  stroke: #f4ecda;
   stroke-width: 1.5;
+  stroke-linejoin: round;
 }
 #past .stats {
   display: grid;
@@ -1166,7 +1167,7 @@ table.send input {
 .badge.lead .crownmk {
   display: inline;
 }
-.badge.lead circle {
+.badge.lead .shield {
   stroke: #f2c94c;
   stroke-width: 3px;
 }

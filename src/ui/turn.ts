@@ -139,6 +139,7 @@ export async function endTurn() {
     renderOrders();
     return;
   }
+  SFX.seal();
   S.msg = '';
   S.moveFrom = S.moveTo = null;
   S.dialog = null;

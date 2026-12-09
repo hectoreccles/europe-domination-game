@@ -149,7 +149,7 @@ export function init() {
       finishReplay();
       S.tab = t;
       S.msg = '';
-      SFX.tick();
+      SFX.page();
       renderPane();
     };
   });
