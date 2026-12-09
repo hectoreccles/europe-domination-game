@@ -168,6 +168,48 @@ input[type="number"] {
 .bar .top {
   margin-left: auto;
 }
+/* The light / dark switch: the sun turns away and shrinks as the moon turns in, and back. */
+.themeSlot {
+  display: contents;
+}
+.themeBtn {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+}
+.themeBtn:hover:not(:disabled) {
+  background: var(--panel);
+}
+.themeBtn svg {
+  grid-area: 1 / 1;
+  width: 1.2rem;
+  height: 1.2rem;
+  transition: transform 0.3s ease;
+}
+.themeBtn .sun {
+  transform: rotate(0deg) scale(1);
+}
+.themeBtn .moon {
+  transform: rotate(90deg) scale(0);
+}
+.themeBtn.dark .sun {
+  transform: rotate(-90deg) scale(0);
+}
+.themeBtn.dark .moon {
+  transform: rotate(0deg) scale(1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .themeBtn svg {
+    transition: none;
+  }
+}
 /* Setting up a game and the house-keeping buttons live under Menu, so the map gets the height. */
 .tools {
   display: none;
