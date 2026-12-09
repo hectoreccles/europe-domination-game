@@ -6,6 +6,7 @@ import { showEvents } from './events.ts';
 import { renderAll } from './frame.ts';
 import { renderOrders } from './map/orders.ts';
 import { popWars } from './news.ts';
+import { recordResult } from './past.ts';
 import { afterTurn, endOfTurn, startOfTurn } from './recorder.ts';
 import { finishReplay, replayItems, replaySpeed, startReplay, stepReplay } from './replay.ts';
 import { byDifficulty } from './rules.ts';
@@ -51,7 +52,6 @@ export function setMenu(open: boolean) {
     m = $('menuBtn');
   b.classList.toggle('menu-open', open);
   m.setAttribute('aria-expanded', String(open));
-  m.textContent = open ? 'Close' : 'Menu';
   // The menu never reaches past the bottom of the screen: it scrolls inside itself instead.
   if (open) $('tools').style.maxHeight = `${Math.max(120, window.innerHeight - Math.max(0, b.getBoundingClientRect().bottom) - 16)}px`;
 }
@@ -124,6 +124,23 @@ export function newGame(who: FactionId | null, opts: { events?: boolean; leaders
   S.G = E.newGame(D, { player: who, manual: !!who, cards: true, cardsAll: true, ...opts });
   resetUi(who || '');
   if (!who) start();
+}
+
+/** Concedes the game: it ends here and goes into Past games as a surrender. A card offer still open is dropped. */
+export function surrender() {
+  const G = S.G;
+  if (!G.player || G.winner || G.surrendered) return;
+  finishReplay();
+  G.surrendered = G.turn;
+  G.offer = null;
+  G.offerQueue = [];
+  S.dialog = null;
+  S.sel = null;
+  S.moveFrom = S.moveTo = null;
+  SFX.defeat();
+  recordResult(G);
+  writeSave('auto', gameLabel(G));
+  renderAll();
 }
 
 export async function endTurn() {

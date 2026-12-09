@@ -1,5 +1,5 @@
 // The card on the map: a province, an army being drawn up to move, the fortune cards on offer,
-// a battle that needs your answer, the turn's battle reports, saves, and the surrender and victory prompts.
+// a battle that needs your answer, the turn's battle reports, saves, and the victory prompts.
 import type { ComponentChildren } from 'preact';
 import type { Army, Faction, FactionId, GameState, Kind, Province } from '../../engine/types.ts';
 import { RARITY_NAME } from '../cards.ts';
@@ -770,23 +770,7 @@ function SavesCard() {
   );
 }
 
-function SurrenderCard({ F }: { F: Faction }) {
-  return (
-    <div class="victory">
-      <div class="eyebrow">Concede the game</div>
-      <h2>Surrender?</h2>
-      <p>{F.name} lay down their arms. The game ends here and goes into Past games as a surrender.</p>
-      <div class="action">
-        <button class="primary" data-act="surrender">
-          Surrender
-        </button>
-        <button data-act="close">Keep fighting</button>
-      </div>
-    </div>
-  );
-}
-
-export type CardKind = 'picker' | 'battle' | 'saves' | 'surrender' | 'move' | 'pick' | 'province' | 'report' | null;
+export type CardKind = 'picker' | 'battle' | 'saves' | 'move' | 'pick' | 'province' | 'report' | null;
 
 /** Which card the map shows now, if any. */
 export function cardKind(G: GameState): CardKind {
@@ -796,7 +780,6 @@ export function cardKind(G: GameState): CardKind {
   if (G.offer && me) return 'picker';
   if (G.pending && me) return E.pendingBattle(G) ? 'battle' : null;
   if (S.dialog === 'saves') return 'saves';
-  if (S.dialog === 'surrender') return 'surrender';
   if (canAct && S.moveFrom != null && S.moveTo != null) return 'move';
   if (canAct && S.moveFrom != null) return 'pick';
   if (S.sel != null) return 'province';
@@ -814,7 +797,6 @@ export function OrdersCard({ kind, showMsg }: { kind: CardKind; showMsg: boolean
   if (kind === 'picker') card = <CardPicker G={G} me={me!} />;
   else if (kind === 'battle') card = <BattleCard G={G} me={me!} />;
   else if (kind === 'saves') card = <SavesCard />;
-  else if (kind === 'surrender') card = <SurrenderCard F={F!} />;
   else if (kind === 'move') card = <MoveCard G={G} me={me!} />;
   else if (kind === 'pick') card = <PickTarget G={G} />;
   else if (kind === 'province') card = <ProvinceCard G={G} me={me} canAct={canAct} />;

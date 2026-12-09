@@ -6,7 +6,6 @@ import { E, S } from './core.ts';
 import { menText, oddsPct, turnsText } from './format.ts';
 import { renderAll, renderPane } from './frame.ts';
 import { moveAll, moveClick, renderOrders } from './map/orders.ts';
-import { recordResult } from './past.ts';
 import { openRecruit } from './recruit.ts';
 import { finishReplay } from './replay.ts';
 import { deleteSave, gameLabel, loadSave, writeSave } from './saves.ts';
@@ -238,12 +237,6 @@ export function onPane(e: Event) {
         E.removeOrder(G, x);
       });
     SFX.cancel();
-  } else if (act === 'surrender') {
-    G.surrendered = G.turn;
-    S.dialog = null;
-    SFX.defeat();
-    recordResult(G);
-    writeSave('auto', gameLabel(G));
   } else if (act === 'close') {
     S.sel = null;
     S.moveFrom = S.moveTo = null;

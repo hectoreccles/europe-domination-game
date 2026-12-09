@@ -7,8 +7,6 @@
 <div class="wrap">
   <header class="bar">
     <div class="brand"><h1>Europe – Domination <span class="ed">Fortunes of War</span></h1><span class="turn">Turn <b id="turnNo" class="num">1</b> <span id="year"></span></span></div>
-    <button class="menuBtn" id="menuBtn" aria-expanded="false" aria-controls="tools">Menu</button>
-    <span class="themeSlot" id="themeSlot"></span>
     <div class="controls top" id="watchControls">
       <label for="speed">Speed</label>
       <select id="speed"><option value="1">1 turn/s</option><option value="3" selected>3 turns/s</option><option value="8">8 turns/s</option><option value="30">30 turns/s</option><option value="200">Fastest</option></select>
@@ -17,21 +15,51 @@
     </div>
     <div class="controls top" id="playControls" hidden>
       <span id="treasury" class="gold num" tabindex="0"></span>
-      <button id="surrenderBtn" title="Concede this game. It is recorded in Past games as a surrender.">Surrender</button>
       <button class="primary endturn" id="endTurnBtn">End turn</button>
     </div>
-    <div class="tools" id="tools">
-      <div class="controls group">
-        <button id="newBtn">New game…</button>
-        <button id="rulesBtn">Rules</button>
-        <button id="saveBtn">Save / Load</button>
-        <button id="pastBtn">Past games</button>
-        <button id="soundBtn" aria-pressed="true">Sound on</button>
-        <label for="replaySel">Turn replay<span class="qm" tabindex="0" role="button" aria-label="How the turn is shown after End turn: each battle in turn on the map, the same but faster, or the result at once." data-tip="How the turn is shown after End turn: each battle in turn on the map, the same but faster, or the result at once.">?</span></label>
-        <select id="replaySel"><option value="1000">Battle by battle</option><option value="200">Fast</option><option value="0">Off</option></select>
-        <label for="recordChk"><input type="checkbox" id="recordChk"> Record my games<span class="qm" tabindex="0" role="button" aria-label="Keeps what you see and do each turn on this device, to help train the computer courts. Nothing leaves your device unless you export it." data-tip="Keeps what you see and do each turn on this device, to help train the computer courts. Nothing leaves your device unless you export it.">?</span></label>
-        <button id="exportRecBtn">Export recordings</button>
-        <button id="surrender2" class="mobileonly">Surrender</button>
+    <div class="menuWrap">
+      <button class="menuBtn" id="menuBtn" aria-expanded="false" aria-controls="tools" aria-haspopup="true" aria-label="Menu" title="Menu"><span class="mi" data-icon="menu"></span></button>
+      <div class="tools" id="tools" aria-label="Menu">
+        <div class="menu-sec menu-game">
+          <button class="menu-item" id="newBtn"><span class="mi" data-icon="new"></span><span class="menu-label">New game…</span><span class="menu-hint">Choose a court</span></button>
+          <button class="menu-item" id="saveBtn"><span class="mi" data-icon="save"></span><span class="menu-label">Save / Load</span></button>
+        </div>
+        <div class="menu-sec">
+          <button class="menu-item" id="rulesBtn"><span class="mi" data-icon="rules"></span><span class="menu-label">How to play</span></button>
+          <button class="menu-item" id="pastBtn"><span class="mi" data-icon="past"></span><span class="menu-label">Past games</span></button>
+        </div>
+        <div class="menu-sec menu-settings">
+          <div class="menu-head">Settings</div>
+          <div class="menu-row menu-stack">
+            <div class="menu-rowhead"><span class="mi" data-icon="theme"></span><span class="menu-label" id="themeLbl">Theme</span></div>
+            <div class="seg" id="themeSel" role="radiogroup" aria-labelledby="themeLbl">
+              <button role="radio" data-v="light" aria-checked="false">Light</button>
+              <button role="radio" data-v="dark" aria-checked="false">Dark</button>
+              <button role="radio" data-v="system" aria-checked="true">System</button>
+            </div>
+          </div>
+          <div class="menu-row">
+            <span class="mi" data-icon="sound"></span><span class="menu-label" id="soundLbl">Sound</span>
+            <button class="switch" id="soundBtn" role="switch" aria-checked="true" aria-labelledby="soundLbl"></button>
+          </div>
+          <div class="menu-row menu-stack">
+            <div class="menu-rowhead"><span class="mi" data-icon="replay"></span><span class="menu-label" id="replayLbl">Turn replay</span></div>
+            <div class="seg" id="replaySel" role="radiogroup" aria-labelledby="replayLbl">
+              <button role="radio" data-v="1000" aria-checked="true">Each battle</button>
+              <button role="radio" data-v="200" aria-checked="false">Fast</button>
+              <button role="radio" data-v="0" aria-checked="false">Off</button>
+            </div>
+          </div>
+          <div class="menu-row">
+            <span class="mi" data-icon="record"></span><span class="menu-label" id="recordLbl">Record my games</span><span class="qm" tabindex="0" role="button" aria-label="Keeps what you see and do each turn on this device, to help train the computer courts. Nothing leaves your device unless you export it." data-tip="Keeps what you see and do each turn on this device, to help train the computer courts. Nothing leaves your device unless you export it.">?</span>
+            <input type="checkbox" class="switch" id="recordChk" role="switch" aria-labelledby="recordLbl">
+          </div>
+          <div class="menu-export"><button class="linkish" id="exportRecBtn">Export recordings</button><span class="menu-note" id="exportNote" aria-live="polite"></span></div>
+        </div>
+        <div class="menu-sec menu-quit">
+          <button class="menu-item danger" id="surrender2"><span class="mi" data-icon="flag"></span><span class="menu-label">Surrender</span><span class="menu-hint">Ends this game</span></button>
+        </div>
+        <div class="menu-foot" id="menuFoot"></div>
       </div>
     </div>
   </header>
@@ -71,6 +99,16 @@
 <dialog id="recruit" aria-labelledby="recTitle">
   <div class="rhead"><h2 id="recTitle">Raise troops</h2><span class="hint" id="recWhere"></span><button class="help" id="recHelp" data-rhelp="1" aria-pressed="false" aria-label="How raising troops works" title="How raising troops works">?</button><button class="close" id="recClose" aria-label="Close">×</button></div>
   <div class="rbody" id="recBody"></div>
+</dialog>
+
+<dialog id="surrenderDlg" class="confirm" aria-labelledby="surTitle" aria-describedby="surText">
+  <div class="confirm-icon" data-icon="flag" aria-hidden="true"></div>
+  <h2 id="surTitle">Surrender?</h2>
+  <p id="surText"></p>
+  <div class="confirm-acts">
+    <button id="surKeep" autofocus>Keep fighting</button>
+    <button class="danger-fill" id="surYes">Surrender</button>
+  </div>
 </dialog>
 
 <dialog id="cardwin" aria-labelledby="cardwinTitle">

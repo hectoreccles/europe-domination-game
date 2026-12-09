@@ -176,77 +176,8 @@ input[type="number"] {
   align-items: center;
   gap: 10px 16px;
 }
-.bar .top {
-  margin-left: auto;
-}
-/* The light / dark switch: the sun turns away and shrinks as the moon turns in, and back. */
-.themeSlot {
-  display: contents;
-}
-.themeBtn {
-  position: relative;
-  display: inline-grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius);
-  background: transparent;
-  color: var(--ink);
-}
-.themeBtn:hover:not(:disabled) {
-  background: var(--panel);
-}
-.themeBtn svg {
-  grid-area: 1 / 1;
-  width: 1.2rem;
-  height: 1.2rem;
-  transition: transform 0.3s ease;
-}
-.themeBtn .sun {
-  transform: rotate(0deg) scale(1);
-}
-.themeBtn .moon {
-  transform: rotate(90deg) scale(0);
-}
-.themeBtn.dark .sun {
-  transform: rotate(-90deg) scale(0);
-}
-.themeBtn.dark .moon {
-  transform: rotate(0deg) scale(1);
-}
-@media (prefers-reduced-motion: reduce) {
-  .themeBtn svg {
-    transition: none;
-  }
-}
-/* Setting up a game and the house-keeping buttons live under Menu, so the map gets the height. */
-.tools {
-  display: none;
-  position: absolute;
-  top: calc(100% + 8px);
-  left: 0;
-  z-index: 20;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 12px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 14px 16px;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-.bar.menu-open .tools {
-  display: flex;
-}
-.tools .group {
-  padding-left: 0;
-  border-left: 0;
-  border-top: 1px solid var(--line);
-  padding-top: 12px;
+.bar .brand {
+  margin-right: auto;
 }
 .endturn {
   font-size: 17px;
@@ -2178,7 +2109,7 @@ table.provs {
     font-size: 15px;
   }
   .bar .top {
-    margin-left: 0;
+    order: 1;
     width: 100%;
     justify-content: space-between;
   }
@@ -2188,19 +2119,6 @@ table.provs {
   .brand {
     margin-right: auto;
   }
-  .tools {
-    top: 100%;
-    right: 0;
-    gap: 10px;
-    border-radius: 0 0 10px 10px;
-    padding: 12px 14px 14px;
-  } /* drops over the map, so opening it never makes the header taller */
-  .tools .group {
-    flex-wrap: wrap;
-    gap: 8px;
-    padding-top: 10px;
-  }
-  #surrenderBtn,
   #year,
   .tname,
   .tprov {

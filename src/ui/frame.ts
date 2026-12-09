@@ -53,11 +53,14 @@ export function renderAll() {
     rp = S.replay,
     shown = rp ? rp.t0 : G.turn; // while the turn is played back, the header stays on the turn being shown
   document.body.dataset.screen = S.screen;
+  $('soundBtn').setAttribute('aria-checked', String(SFX.on()));
   if (S.screen === 'start') {
     // The start screen: the board as a game begins, and the courts to choose from in place of the side panel.
     render(h(StartPanel, {}), $('start'));
     renderMap();
     $('banner').hidden = true;
+    // Nothing from the game left on the board (a card offer, a battle…): it is saved, and comes back on Continue.
+    $('orders').hidden = true;
     return;
   }
   render(null, $('start'));
@@ -69,8 +72,6 @@ export function renderAll() {
   }
   $('endTurnBtn').textContent = thinking ? 'The courts deliberate…' : rp && !rp.wait ? 'Skip' : G.pending ? 'To the battle' : 'End turn';
   ($('endTurnBtn') as HTMLButtonElement).disabled = thinking;
-  $('soundBtn').textContent = SFX.on() ? 'Sound on' : 'Sound off';
-  $('soundBtn').setAttribute('aria-pressed', String(SFX.on()));
   renderMap();
   renderPane();
   renderOrders();
@@ -80,11 +81,9 @@ export function renderAll() {
     recordResult(G);
     writeSave('auto', gameLabel(G));
   }
-  const surrender = $('surrenderBtn') as HTMLButtonElement,
-    surrender2 = $('surrender2') as HTMLButtonElement;
+  const surrender = $('surrender2') as HTMLButtonElement;
   surrender.disabled = !me || !!G.winner || !!G.surrendered || !alive;
-  surrender2.disabled = surrender.disabled;
-  surrender2.hidden = !me;
+  $('surrender2').closest<HTMLElement>('.menu-sec')!.hidden = !me; // watching the computer: nothing to surrender
   if (G.surrendered && !G.winner) {
     $('banner').hidden = false;
     $('bannerTitle').textContent = `${G.factions[me!]!.name} surrendered`;

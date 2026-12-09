@@ -10,6 +10,7 @@ type Battle = Report & { armies: ReportArmy[] };
 import { renderAll, renderPane } from './frame.ts';
 import { flash, renderMap } from './map/map.ts';
 import { renderOrders } from './map/orders.ts';
+import { replayDelay } from './menu.ts';
 import { otherCard } from './panes/Chronicle.tsx';
 import { SFX } from './sound.ts';
 import { turnDone } from './turn.ts';
@@ -20,7 +21,7 @@ import { turnDone } from './turn.ts';
 // battles in the same order and stops at a province of yours whose garrison may fall back; the playback
 // stops there too (rp.wait) and shows the battle card, then carries on with your answer.
 export function replaySpeed() {
-  return +$<HTMLSelectElement>('replaySel').value || 0;
+  return replayDelay();
 }
 export const OPENING = 'Every army sets out at the same moment. Each turns bold when its battle comes up.';
 export function itemText(it: ReplayItem) {

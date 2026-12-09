@@ -10,10 +10,11 @@ import '../styles/panes.css';
 
 import { onPane, onPaneInput } from './actions.ts';
 import { onChartLeave, onChartMove, renderChart } from './chart.ts';
-import { $, S } from './core.ts';
+import { $, E, S } from './core.ts';
 import { renderAll, renderPane, TABS } from './frame.ts';
 import { buildMap } from './map/map.ts';
 import { renderOrders } from './map/orders.ts';
+import { initMenu } from './menu.ts';
 import { openPast, PAST_KEY, showPast } from './past.ts';
 import { exportRecorded, recording, setRecording, startOfTurn } from './recorder.ts';
 import { holdStop, onMoveDown, onRecruitClick, onRecruitDown } from './recruit.ts';
@@ -23,7 +24,7 @@ import { saveOnLeave } from './saves.ts';
 import { SFX } from './sound.ts';
 import { applySavedTheme, initTheme } from './theme.ts';
 import { initTips } from './tips.ts';
-import { endTurn, foldMenuOnPhone, openBoard, setMenu, showStart, start, stop, tick } from './turn.ts';
+import { endTurn, foldMenuOnPhone, openBoard, setMenu, showStart, start, stop, surrender, tick } from './turn.ts';
 
 /** The element an event happened on. */
 const at = (e: Event) => e.target as Element;
@@ -44,31 +45,18 @@ export function init() {
   $('speed').onchange = function () {
     if (S.running) start();
   };
-  try {
-    var r0 = localStorage.getItem('edf-replay');
-    if (r0 === '500') r0 = '1000';
-    if (r0 === '1000' || r0 === '200' || r0 === '0') $<HTMLSelectElement>('replaySel').value = r0;
-  } catch (_e) {}
-  $('replaySel').onchange = function () {
-    try {
-      localStorage.setItem('edf-replay', $<HTMLSelectElement>('replaySel').value);
-    } catch (_e) {}
-  };
+  initMenu();
   $<HTMLInputElement>('recordChk').checked = recording();
   $('recordChk').onchange = function () {
     setRecording($<HTMLInputElement>('recordChk').checked);
     if (recording()) startOfTurn(S.G);
   };
   $('exportRecBtn').onclick = function () {
+    // The result is said in the menu, under the button.
+    const note = (t: string) => ($('exportNote').textContent = t);
     exportRecorded().then(
-      (n) => {
-        S.msg = n ? `Exported ${n} recorded game${n > 1 ? 's' : ''}.` : 'No games recorded yet: tick Record my games and play.';
-        renderAll();
-      },
-      () => {
-        S.msg = 'The recordings could not be exported.';
-        renderAll();
-      },
+      (n) => note(n ? `Exported ${n} recorded game${n > 1 ? 's' : ''}.` : 'No games recorded yet: turn on Record my games and play.'),
+      () => note('The recordings could not be exported.'),
     );
   };
   // A new game goes back to the start screen to choose a court; a game of yours in play is saved for Continue.
@@ -89,7 +77,10 @@ export function init() {
     if (!at(e).closest('.bar') && bar().classList.contains('menu-open') && !at(e).closest('dialog')) setMenu(false);
   });
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && bar().classList.contains('menu-open')) setMenu(false);
+    if (e.key === 'Escape' && bar().classList.contains('menu-open')) {
+      setMenu(false);
+      $('menuBtn').focus();
+    }
   });
   $('pastBtn').onclick = function () {
     foldMenuOnPhone();
@@ -107,19 +98,30 @@ export function init() {
       showPast();
     }
   });
-  // Surrender asks first, in the map card; the second button sits outside the menu.
-  const askSurrender = function () {
-    finishReplay();
-    S.dialog = 'surrender';
-    S.sel = null;
-    SFX.tick();
-    renderOrders();
-  };
+  // Surrender asks first, in a dialog of its own over whatever the map shows (a card offer, a battle…).
+  const surDlg = dialog('surrenderDlg');
   $('surrender2').onclick = function () {
-    $('menuBtn').click();
-    askSurrender();
+    const G = S.G,
+      me = G.player;
+    if (!me) return;
+    setMenu(false);
+    finishReplay();
+    $('surText').textContent =
+      `${G.factions[me]!.name} lay down their arms in turn ${G.turn}, holding ${E.size(G, me)} provinces. ` +
+      'The game ends here and goes into Past games as a surrender.';
+    SFX.tick();
+    surDlg.showModal();
   };
-  $('surrenderBtn').onclick = askSurrender;
+  $('surKeep').onclick = function () {
+    surDlg.close();
+  };
+  $('surYes').onclick = function () {
+    surDlg.close();
+    surrender();
+  };
+  surDlg.addEventListener('click', function (e) {
+    if (e.target === surDlg) surDlg.close();
+  });
   $('rulesClose').onclick = function () {
     dialog('rules').close();
   };
