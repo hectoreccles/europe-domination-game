@@ -14,6 +14,20 @@ uv run pytest           # the tests
 
 Commands that play games (`npm run …`) run from the repository root; the Python ones from here.
 
+## The campaign and its dashboard
+
+The whole pipeline, from the imitation network to an AI that beats the old one, runs unattended:
+
+```sh
+uv run python -m aitrain.campaign      # resumes where it stopped; keeps the Mac awake while it runs
+uv run python -m aitrain.dashboard     # http://localhost:8765: stage, progress, training curves, results
+```
+
+It finishes imitation, measures the networks against the old AI, then iterates self-play and training until
+the champion's search plays a court surely better than the old AI does in the same seat of the same games
+(`npm run compare` gives the same paired figure for any two arena runs saved with `--out`), and finally checks
+the other way round. Everything it does is in `runs/campaign/`.
+
 ## The networks
 
 One transformer encoder reads the board as one court sees it (98 province tokens, 11 court tokens and a global

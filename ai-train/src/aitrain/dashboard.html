@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI training · Fortunes of War</title>
+<link rel="icon" href="data:,">
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink-2: #666666;
+  --grid: #e7e7e7; --axis: #c2c2c2; --ring: rgba(11,11,11,0.10);
+  --s1: #257de0; --s2: #f47230;
+  --good: #0aac23; --good-text: #006c10; --warn: #fbb315; --bad: #dc3c3d;
+  --track: #efefef;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c;
+    --grid: #303030; --axis: #474747; --ring: rgba(255,255,255,0.10);
+    --s1: #338ced; --s2: #e76624;
+    --good: #0aac23; --good-text: #53c556; --warn: #fbb315; --bad: #dc3c3d;
+    --track: #2a2a2a;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+header { display: flex; align-items: center; gap: 12px; padding: 16px 24px 8px; flex-wrap: wrap; }
+h1 { font-size: 18px; margin: 0; font-weight: 600; }
+h2 { font-size: 14px; margin: 0 0 2px; font-weight: 600; }
+.sub { color: var(--ink-2); font-size: 12.5px; margin: 0 0 12px; }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px; font-size: 12.5px; border: 1px solid var(--ring); background: var(--surface); }
+.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.spacer { flex: 1; }
+.muted { color: var(--ink-2); }
+main { padding: 8px 24px 32px; display: grid; gap: 16px; grid-template-columns: repeat(12, 1fr); max-width: 1400px; }
+.card { background: var(--surface); border: 1px solid var(--ring); border-radius: 10px; padding: 16px; min-width: 0; }
+.w12 { grid-column: span 12; } .w8 { grid-column: span 8; } .w7 { grid-column: span 7; } .w5 { grid-column: span 5; } .w4 { grid-column: span 4; }
+@media (max-width: 1000px) { .w8, .w7, .w5, .w4 { grid-column: span 12; } }
+.tiles { display: grid; grid-template-columns: 2fr 1.3fr 1fr 1fr; gap: 16px; grid-column: span 12; }
+@media (max-width: 1000px) { .tiles { grid-template-columns: 1fr 1fr; } }
+.label { color: var(--ink-2); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 6px; }
+.big { font-size: 30px; font-weight: 600; line-height: 1.1; }
+.bar { height: 8px; border-radius: 4px; background: var(--track); overflow: hidden; margin: 10px 0 6px; }
+.bar > div { height: 100%; background: var(--s1); border-radius: 4px; transition: width .6s; }
+.verdict { display: inline-flex; gap: 6px; align-items: center; margin-top: 8px; font-size: 13px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--grid); font-variant-numeric: tabular-nums; white-space: nowrap; }
+th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
+th { color: var(--ink-2); font-weight: 500; }
+.events { max-height: 360px; overflow: auto; font-size: 13px; }
+.event { display: grid; grid-template-columns: 64px 14px 1fr; gap: 6px; padding: 4px 0; border-bottom: 1px solid var(--grid); }
+.event time { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 12.5px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--ring); background: transparent; color: var(--ink-2); cursor: pointer; }
+.tabs button[aria-pressed="true"] { color: var(--ink); border-color: var(--ink-2); }
+.legend { display: flex; gap: 14px; color: var(--ink-2); font-size: 12.5px; margin-bottom: 4px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+svg text { fill: var(--ink-2); font-size: 11px; font-variant-numeric: tabular-nums; }
+.chart { position: relative; }
+.tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--ring); border-radius: 8px; padding: 8px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); display: none; min-width: 160px; z-index: 2; }
+.tip b { font-weight: 600; }
+.tip .row { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+.empty { color: var(--ink-2); padding: 32px 0; text-align: center; }
+pre { white-space: pre-wrap; font-size: 12px; color: var(--ink-2); max-height: 200px; overflow: auto; }
+</style>
+</head>
+<body>
+<header>
+  <h1>AI training · Fortunes of War</h1>
+  <span class="pill" id="state"><span class="dot"></span><span>…</span></span>
+  <span class="spacer"></span>
+  <span class="muted" id="power"></span>
+  <span class="muted" id="updated"></span>
+</header>
+<main>
+  <section class="tiles">
+    <div class="card">
+      <div class="label">Now</div>
+      <div><b id="stageName">…</b> <span class="muted" id="stageDetail"></span></div>
+      <div class="bar"><div id="stageBar" style="width:0"></div></div>
+      <div class="muted" id="stageNums"></div>
+    </div>
+    <div class="card">
+      <div class="label">Against the original AI</div>
+      <div class="big" id="goalBig">–</div>
+      <div class="muted" id="goalSub"></div>
+      <div class="verdict" id="goalVerdict"></div>
+    </div>
+    <div class="card">
+      <div class="label">Champion</div>
+      <div class="big" id="champBig">–</div>
+      <div class="muted" id="champSub"></div>
+    </div>
+    <div class="card">
+      <div class="label">Campaign</div>
+      <div class="big" id="iterBig">–</div>
+      <div class="muted" id="iterSub"></div>
+    </div>
+  </section>
+
+  <section class="card w7">
+    <h2>How a court does against the original AI, by iteration</h2>
+    <p class="sub">The AI plays one court among ten of the original AI, on the same 110 games the original AI played that court itself. Each point is the AI's share of all income at the end minus the original AI's, in the same seat of the same game, with its 95% interval. Above zero, it plays a court better; the goal is an interval wholly above zero.</p>
+    <div class="legend"><span><i class="dot" style="background:var(--s1)"></i>With search</span><span><i class="dot" style="background:var(--s2)"></i>Network alone</span><span><i class="dot" style="border:2px solid var(--s1);width:10px;height:10px"></i>Not made champion</span><span>0 = as good as the original AI</span></div>
+    <div class="chart" id="evalChart"></div>
+  </section>
+
+  <section class="card w5">
+    <h2>Training</h2>
+    <p class="sub">Loss on the training data every 100 steps, and on held-out games at each check (lower is better).</p>
+    <div class="tabs" id="runTabs"></div>
+    <div class="legend"><span><i class="dot" style="background:var(--s1)"></i>Training</span><span><i class="dot" style="background:var(--s2)"></i>Held out</span></div>
+    <div class="chart" id="lossChart"></div>
+    <div class="muted" id="runNums"></div>
+  </section>
+
+  <section class="card w7">
+    <h2>Evaluations</h2>
+    <p class="sub">Every measurement against the original AI. Share: the court's share of all income at the end of the game. Score: 1 for a win, else its share of the squared shares at the turn limit.</p>
+    <div id="evalTable"></div>
+  </section>
+
+  <section class="card w5">
+    <h2>Log</h2>
+    <p class="sub">What the campaign has done, latest first.</p>
+    <div class="events" id="events"></div>
+    <pre id="error" hidden></pre>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const pct = (x, d = 1) => (x == null || isNaN(x) ? '–' : `${(x * 100).toFixed(d)}%`);
+const signed = (x, d = 1) => (x == null ? '–' : `${x >= 0 ? '+' : '−'}${Math.abs(x * 100).toFixed(d)}`);
+const clock = (t) => new Date(t * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+function dur(s) {
+  if (!isFinite(s) || s < 0) return '–';
+  s = Math.round(s);
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+  return h ? `${h} h ${m} min` : m ? `${m} min` : `${s} s`;
+}
+function el(tag, attrs = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  for (const k of kids) e.append(k);
+  return e;
+}
+const NS = 'http://www.w3.org/2000/svg';
+function s(tag, attrs = {}, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (text != null) e.textContent = text;
+  return e;
+}
+function ticks(lo, hi, n = 5) {
+  const span = hi - lo || 1, step0 = span / n, mag = 10 ** Math.floor(Math.log10(step0));
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((x) => x >= step0);
+  const out = [];
+  for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-12; v += step) out.push(+v.toFixed(10));
+  return out;
+}
+function tooltip(box, html, x, y) {
+  let t = box.querySelector('.tip');
+  if (!t) { t = el('div', { class: 'tip' }); box.append(t); }
+  t.replaceChildren(...html);
+  t.style.display = 'block';
+  const w = box.clientWidth;
+  t.style.left = `${Math.min(Math.max(0, x + 12), w - t.offsetWidth)}px`;
+  t.style.top = `${Math.max(0, y - t.offsetHeight - 8)}px`;
+}
+function hideTip(box) { const t = box.querySelector('.tip'); if (t) t.style.display = 'none'; }
+function row(color, label, value) {
+  const r = el('div', { class: 'row' });
+  const l = el('span');
+  if (color) { const d = el('i', { class: 'dot' }); d.style.background = color; l.append(d, ' '); }
+  l.append(label);
+  r.append(l, el('b', {}, value));
+  return r;
+}
+
+// ---- Chart 1: paired difference against the original AI, by iteration.
+function evalChart(history) {
+  const box = $('evalChart');
+  box.replaceChildren();
+  if (!history.length) { box.append(el('div', { class: 'empty' }, 'No measurements yet: the first comes once imitation finishes.')); return; }
+  const W = box.clientWidth || 600, H = 280, m = { l: 48, r: 16, t: 12, b: 30 };
+  const xs = history.map((h) => h.iteration), xmax = Math.max(1, ...xs);
+  let lo = Math.min(0, ...history.map((h) => h.paired.m - h.paired.h)), hi = Math.max(0, ...history.map((h) => h.paired.m + h.paired.h));
+  const pad = (hi - lo) * 0.1 || 0.01; lo -= pad; hi += pad;
+  const X = (i) => m.l + ((i + 0.5) / (xmax + 1)) * (W - m.l - m.r);
+  const Y = (v) => m.t + (1 - (v - lo) / (hi - lo)) * (H - m.t - m.b);
+  const svg = s('svg', { width: W, height: H, role: 'img', 'aria-label': 'Paired income-share difference against the original AI by iteration' });
+  for (const v of ticks(lo, hi)) {
+    svg.append(s('line', { x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v), stroke: v === 0 ? 'var(--axis)' : 'var(--grid)', 'stroke-width': 1 }));
+    svg.append(s('text', { x: m.l - 6, y: Y(v) + 4, 'text-anchor': 'end' }, Math.abs(v) < 1e-9 ? '0' : `${signed(v, Math.abs(hi - lo) < 0.05 ? 1 : 0)}`));
+  }
+  const step = Math.max(1, Math.ceil((xmax + 1) / 12));
+  for (let i = 0; i <= xmax; i += step) svg.append(s('text', { x: X(i), y: H - 10, 'text-anchor': 'middle' }, i === 0 ? 'start' : `${i}`));
+  const shift = { search: 4, blueprint: -4 };
+  for (const h of history) {
+    const color = h.agent === 'search' ? 'var(--s1)' : 'var(--s2)', x = X(h.iteration) + (shift[h.agent] || 0);
+    const g = s('g', { tabindex: 0 });
+    g.append(s('line', { x1: x, x2: x, y1: Y(h.paired.m - h.paired.h), y2: Y(h.paired.m + h.paired.h), stroke: color, 'stroke-width': 2, 'stroke-linecap': 'round' }));
+    g.append(s('circle', { cx: x, cy: Y(h.paired.m), r: 5, fill: h.promoted === false ? 'var(--surface)' : color, stroke: h.promoted === false ? color : 'var(--surface)', 'stroke-width': 2 }));
+    g.append(s('rect', { x: x - 10, y: m.t, width: 20, height: H - m.t - m.b, fill: 'transparent' }));
+    const show = (ev) => {
+      const r = box.getBoundingClientRect();
+      tooltip(box, [
+        el('div', {}, el('b', {}, `${h.iteration === 0 ? 'Start' : `Iteration ${h.iteration}`} · ${h.agent === 'search' ? 'with search' : 'network alone'}`)),
+        row(null, 'Against the original AI', `${signed(h.paired.m)} ± ${(h.paired.h * 100).toFixed(1)} pts`),
+        row(null, 'Better / worse games', `${h.paired.better} / ${h.paired.worse}`),
+        row(null, 'Its income share', pct(h.share)),
+        row(null, 'Won outright', pct(h.won)),
+        ...(h.promoted != null ? [row(null, 'Champion?', h.promoted ? 'promoted' : 'not promoted')] : []),
+      ], (ev.clientX ?? r.left + x) - r.left, (ev.clientY ?? r.top + Y(h.paired.m)) - r.top);
+    };
+    g.addEventListener('pointermove', show); g.addEventListener('focus', show);
+    g.addEventListener('pointerleave', () => hideTip(box)); g.addEventListener('blur', () => hideTip(box));
+    svg.append(g);
+  }
+  box.append(svg);
+}
+
+// ---- Chart 2: training loss of one run.
+let selectedRun = null;
+function lossChart(runs) {
+  const tabs = $('runTabs'), box = $('lossChart');
+  tabs.replaceChildren(); box.replaceChildren();
+  if (!runs.length) { box.append(el('div', { class: 'empty' }, 'No training yet.')); $('runNums').textContent = ''; return; }
+  if (!runs.some((r) => r.name === selectedRun)) selectedRun = runs[runs.length - 1].name;
+  for (const r of runs.slice(-6)) {
+    const b = el('button', { 'aria-pressed': String(r.name === selectedRun) }, r.name);
+    b.onclick = () => { selectedRun = r.name; lossChart(runs); };
+    tabs.append(b);
+  }
+  const run = runs.find((r) => r.name === selectedRun), key = run.kind === 'value' ? 'value' : 'policy';
+  const pts = run.steps.filter((p) => p[key] != null), ho = run.heldOut.filter((p) => p[key] != null);
+  const W = box.clientWidth || 400, H = 240, m = { l: 44, r: 12, t: 10, b: 28 };
+  const all = [...pts.map((p) => p[key]), ...ho.map((p) => p[key])];
+  let lo = Math.min(...all), hi = Math.max(...all); const pad = (hi - lo) * 0.08 || 0.1; lo -= pad; hi += pad;
+  const smax = Math.max(run.progress?.steps || 0, ...pts.map((p) => p.step), 1);
+  const X = (st) => m.l + (st / smax) * (W - m.l - m.r), Y = (v) => m.t + (1 - (v - lo) / (hi - lo)) * (H - m.t - m.b);
+  const svg = s('svg', { width: W, height: H, role: 'img', 'aria-label': `${run.name} ${key} loss` });
+  for (const v of ticks(lo, hi, 4)) {
+    svg.append(s('line', { x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v), stroke: 'var(--grid)' }));
+    svg.append(s('text', { x: m.l - 6, y: Y(v) + 4, 'text-anchor': 'end' }, v.toFixed(v < 10 ? 2 : 1)));
+  }
+  for (const st of ticks(0, smax, 4)) svg.append(s('text', { x: X(st), y: H - 8, 'text-anchor': 'middle' }, st >= 1000 ? `${st / 1000}k` : `${st}`));
+  svg.append(s('line', { x1: m.l, x2: W - m.r, y1: H - m.b, y2: H - m.b, stroke: 'var(--axis)' }));
+  if (pts.length) svg.append(s('path', { d: pts.map((p, i) => `${i ? 'L' : 'M'}${X(p.step).toFixed(1)},${Y(p[key]).toFixed(1)}`).join(''), fill: 'none', stroke: 'var(--s1)', 'stroke-width': 2, 'stroke-linejoin': 'round' }));
+  for (const p of ho) svg.append(s('circle', { cx: X(p.step), cy: Y(p[key]), r: 4.5, fill: 'var(--s2)', stroke: 'var(--surface)', 'stroke-width': 2 }));
+  const hair = s('line', { y1: m.t, y2: H - m.b, stroke: 'var(--axis)', visibility: 'hidden' });
+  svg.append(hair);
+  svg.addEventListener('pointermove', (ev) => {
+    const r = svg.getBoundingClientRect(), st = ((ev.clientX - r.left - m.l) / (W - m.l - m.r)) * smax;
+    const p = pts.reduce((a, b) => (Math.abs(b.step - st) < Math.abs(a.step - st) ? b : a), pts[0]);
+    if (!p) return;
+    const h = ho.find((q) => Math.abs(q.step - p.step) < 1);
+    hair.setAttribute('x1', X(p.step)); hair.setAttribute('x2', X(p.step)); hair.setAttribute('visibility', 'visible');
+    tooltip(box, [
+      el('div', {}, el('b', {}, `Step ${p.step}`)),
+      row('var(--s1)', 'Training', p[key].toFixed(3)),
+      ...(h ? [row('var(--s2)', 'Held out', h[key].toFixed(3))] : []),
+      ...(p.acc != null ? [row(null, 'Plan tokens right', pct(p.acc))] : []),
+    ], X(p.step), Y(p[key]));
+  });
+  svg.addEventListener('pointerleave', () => { hair.setAttribute('visibility', 'hidden'); hideTip(box); });
+  box.append(svg);
+  const pr = run.progress;
+  $('runNums').textContent = pr ? `Step ${pr.step} of ${pr.steps} · ${Math.round(pr.rate)} samples/s${pr.best != null ? ` · best held-out ${key} loss ${pr.best.toFixed(3)}` : ''}` : '';
+}
+
+function evalTable(history, legacy) {
+  const box = $('evalTable');
+  box.replaceChildren();
+  if (!history.length) { box.append(el('div', { class: 'empty' }, 'No measurements yet.')); return; }
+  const t = el('table');
+  t.append(el('thead', {}, el('tr', {}, ...['Iteration', 'AI', 'Share', 'Score', 'Won', 'vs original AI (share)', 'vs champion', 'Champion'].map((x) => el('th', {}, x)))));
+  const b = el('tbody');
+  if (legacy) b.append(el('tr', {}, el('td', {}, '–'), el('td', {}, 'Original AI (yardstick)'), el('td', {}, pct(legacy.share)), el('td', {}, pct(legacy.score)), el('td', {}, pct(legacy.won)), el('td', {}, '0'), el('td', {}, ''), el('td', {}, '')));
+  for (const h of [...history].reverse())
+    b.append(el('tr', {},
+      el('td', {}, h.iteration === 0 ? 'start' : `${h.iteration}`),
+      el('td', {}, h.agent === 'search' ? 'With search' : 'Network alone'),
+      el('td', {}, pct(h.share)), el('td', {}, pct(h.score)), el('td', {}, pct(h.won)),
+      el('td', {}, `${signed(h.paired.m)} ± ${(h.paired.h * 100).toFixed(1)}`),
+      el('td', {}, h.vsChampion ? `${signed(h.vsChampion.m)} ± ${(h.vsChampion.h * 100).toFixed(1)}` : ''),
+      el('td', {}, h.promoted ? '✓ promoted' : h.promoted === false ? '–' : '')));
+  t.append(b);
+  box.append(t);
+}
+
+function events(list) {
+  const box = $('events');
+  box.replaceChildren();
+  const icon = { good: ['✓', 'var(--good)'], warn: ['!', 'var(--warn)'], error: ['✕', 'var(--bad)'], info: ['·', 'var(--ink-2)'] };
+  for (const e of [...list].reverse()) {
+    const [i, c] = icon[e.level] || icon.info;
+    const ic = el('span', {}, i); ic.style.color = c; ic.style.fontWeight = '700';
+    box.append(el('div', { class: 'event' }, el('time', {}, clock(e.t)), ic, el('span', {}, e.text)));
+  }
+  if (!list.length) box.append(el('div', { class: 'empty' }, 'Nothing yet.'));
+}
+
+const STAGE_NAMES = { imitation: 'Imitation', export: 'Exporting', evaluate: 'Measuring', 'self-play': 'Self-play', 'train policy': 'Training the policy', 'train value': 'Training the value network', stopped: 'Stopped' };
+
+function render(d) {
+  const S = d.status || {}, st = d.stage || {}, pr = d.progress;
+  // Header.
+  const [label, color] = d.running ? ['Running', 'var(--good)'] : S.complete ? ['Goal reached', 'var(--good)'] : S.error ? ['Failed', 'var(--bad)'] : ['Not running', 'var(--ink-2)'];
+  const pill = $('state'); pill.querySelector('.dot').style.background = color; pill.lastElementChild.textContent = label;
+  const sys = d.system || {};
+  $('power').textContent = sys.power === 'battery' ? `⚠ On battery (${sys.battery}%): training slows and may pause — plug in` : sys.power ? `On mains power · load ${sys.load?.toFixed(1)} on ${sys.cpus} cores` : '';
+  $('power').style.color = sys.power === 'battery' ? 'var(--bad)' : '';
+  $('updated').textContent = S.updated ? `updated ${clock(S.updated)}` : '';
+  // Stage.
+  $('stageName').textContent = STAGE_NAMES[st.name] || st.name || '–';
+  $('stageDetail').textContent = st.detail || '';
+  let done = null, total = null, started = st.started, unit = st.kind === 'steps' ? 'steps' : 'games';
+  if (pr) {
+    if (st.kind === 'steps') { done = pr.step; total = pr.steps; started = pr.started; }
+    else { done = pr.done; total = pr.total; started = pr.started / 1000; }
+  }
+  const frac = total ? done / total : 0;
+  $('stageBar').style.width = `${(frac * 100).toFixed(1)}%`;
+  const el_ = d.now - (started || d.now), eta = frac > 0.01 ? el_ * (1 - frac) / frac : NaN;
+  $('stageNums').textContent = total ? `${done} of ${total} ${unit} · ${dur(el_)} so far · about ${dur(eta)} to go` : st.started ? `${dur(d.now - st.started)} so far` : '';
+  // Goal.
+  const hist = (S.history || []).filter((h) => h.paired);
+  const champ = S.champion, champEval = hist.filter((h) => h.agent === 'search' && (h.promoted || h.iteration === 0)).pop();
+  if (champEval) {
+    const p = champEval.paired;
+    $('goalBig').textContent = `${signed(p.m)} pts`;
+    $('goalSub').textContent = `± ${(p.h * 100).toFixed(1)} pts: the champion's share of income minus the original AI's, same seat, same game`;
+    const v = $('goalVerdict'); v.replaceChildren();
+    const ok = p.m - p.h > 0, worse = p.m + p.h < 0;
+    const ic = el('b', {}, ok ? '✓' : worse ? '✕' : '…'); ic.style.color = ok ? 'var(--good)' : worse ? 'var(--bad)' : 'var(--warn)';
+    v.append(ic, ok ? 'Surely better than the original AI' : worse ? 'Still surely worse than the original AI' : 'Not yet surely better');
+  } else { $('goalBig').textContent = '–'; $('goalSub').textContent = 'Measured once imitation finishes'; }
+  $('champBig').textContent = champ ? (champ.iteration ? `Iteration ${champ.iteration}` : 'Imitation') : '–';
+  $('champSub').textContent = champ ? 'what public/ai holds, and the game plays' : '';
+  $('iterBig').textContent = `${S.iteration || 0}`;
+  $('iterSub').textContent = S.started ? `iterations done · running since ${new Date(S.started * 1000).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}` : 'not started';
+  evalChart(hist);
+  lossChart(d.training || []);
+  evalTable(hist, S.legacy);
+  events(d.events || []);
+  const err = $('error'); err.hidden = !S.error; err.textContent = S.error || '';
+}
+
+let last = null;
+async function tick() {
+  try { last = await (await fetch('/api/state')).json(); render(last); }
+  catch (e) { $('state').lastElementChild.textContent = 'Dashboard server not answering'; }
+}
+tick();
+setInterval(tick, 5000);
+addEventListener('resize', () => last && render(last));
+</script>
+</body>
+</html>
