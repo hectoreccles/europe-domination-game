@@ -4,14 +4,19 @@ import { Qm } from '../components/common.tsx';
 import { E, S } from '../core.ts';
 import { shade } from '../format.ts';
 
+/** How the player stands with f, when it is more than plain peace. */
+export function relOf(G: GameState, me: FactionId | null, f: FactionId): 'war' | 'ally' | 'truce' | null {
+  if (!me || f === me) return null;
+  if (E.atWar(G, me, f)) return 'war';
+  if (E.allied(G, me, f)) return 'ally';
+  return G.truces[me < f ? `${me}|${f}` : `${f}|${me}`] ? 'truce' : null;
+}
+const REL_NAME = { war: 'War', ally: 'Ally', truce: 'Truce' };
+
 /** War, Ally or Truce: how the player stands with f. */
 export function RelChip({ G, me, f }: { G: GameState; me: FactionId | null; f: FactionId }) {
-  if (!me || f === me) return null;
-  if (E.atWar(G, me, f)) return <span class="chip war">War</span>;
-  if (E.allied(G, me, f)) return <span class="chip ally">Ally</span>;
-  const k = me < f ? `${me}|${f}` : `${f}|${me}`;
-  if (G.truces[k]) return <span class="chip truce">Truce</span>;
-  return null;
+  const r = relOf(G, me, f);
+  return r ? <span class={`chip ${r}`}>{REL_NAME[r]}</span> : null;
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;

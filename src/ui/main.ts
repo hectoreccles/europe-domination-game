@@ -23,6 +23,7 @@ import { finishReplay } from './replay.ts';
 import { openRules } from './rules.ts';
 import { resumeAuto, saveOnLeave } from './saves.ts';
 import { SFX } from './sound.ts';
+import { applySavedTheme, initTheme } from './theme.ts';
 import { initTips } from './tips.ts';
 import { endTurn, foldMenuOnPhone, newGame, openBoard, setMenu, start, stop, tick } from './turn.ts';
 
@@ -32,6 +33,7 @@ const dialog = (id: string) => $<HTMLDialogElement>(id);
 const bar = () => document.querySelector('.bar')!;
 
 export function init() {
+  applySavedTheme();
   initTips();
   var sel = $('who');
   render(h(FactionOptions, {}), sel);
@@ -138,6 +140,9 @@ export function init() {
     SFX.tick();
     renderOrders();
   };
+  initTheme(function () {
+    if (S.G) renderAll();
+  });
   $('soundBtn').onclick = function () {
     SFX.toggle();
     renderAll();

@@ -404,11 +404,7 @@ export function Command() {
       <Proposals />
       <section class="cmd-section">
         <div class="eyebrow cmd-eyebrow">Orders this turn{orders ? <span class="cmd-count">{orders}</span> : null}</div>
-        {orders ? (
-          <OrderLines G={G} me={me} />
-        ) : (
-          <p class="hint cmd-none">None yet.</p>
-        )}
+        {orders ? <OrderLines G={G} me={me} /> : <p class="hint cmd-none">None yet.</p>}
       </section>
       <VictoryMeter G={G} me={me} />
       <div class="cmd-tiles">

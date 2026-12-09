@@ -732,6 +732,10 @@ table.send input {
   fill: #fff;
   stroke: rgba(0, 0, 0, 0.45);
 }
+/* The garrison badge is part of its province: hover and clicks go through to the province under it. */
+.badge {
+  pointer-events: none;
+}
 .badge circle {
   stroke: #fff;
   stroke-width: 1.5;

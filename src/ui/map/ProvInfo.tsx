@@ -1,9 +1,8 @@
-// What the page says about a province: the hover tip, and the notes (plague, famine, its army, a leader)
-// that the tip and the province card share.
-import type { FactionId, GameState, ProvIndex, Province } from '../../engine/types.ts';
+// What the page says about a province beyond its numbers: plague, famine, its army and a leader.
+// The province card shows these as notes; the hover tip (tip.ts) uses the same words.
+import type { FactionId, GameState, Province } from '../../engine/types.ts';
 import { Qm } from '../components/common.tsx';
-import { E, R } from '../core.ts';
-import { RelChip } from '../panes/Standings.tsx';
+import { E } from '../core.ts';
 import { armyText, leaderOf } from '../recruit.ts';
 
 export const Crown = () => (
@@ -13,33 +12,42 @@ export const Crown = () => (
 );
 export const turnWord = (n: number) => (n === 1 ? 'turn' : 'turns');
 
-/** Plague, a failed harvest, the army by kind and the leader if he is there. With explain, each carries its ? (the hover tip cannot take a pointer). */
-export function ProvNotes({ G, me, p, explain }: { G: GameState; me: FactionId | null; p: Province; explain: boolean }) {
-  const C = E.CFG;
-  const plagueNear =
+/** The plague here or next door, in words, or null. */
+export function plagueText(G: GameState, me: FactionId | null, p: Province) {
+  if (p.plague! > 0) return `Plague, ${p.plague} more ${turnWord(p.plague!)}`;
+  const near =
     p.owner === me &&
     p.men > 0 &&
     p.adj.some((j) => G.provinces[j]!.plague! > 0) &&
-    E.eventStatus(G).active.some((a) => a.type === 'plague' && G.turn < a.start + C.plagueSpread && p.plagueId !== a.id);
+    E.eventStatus(G).active.some((a) => a.type === 'plague' && G.turn < a.start + E.CFG.plagueSpread && p.plagueId !== a.id);
+  return near ? 'Plague next door' : null;
+}
+/** A failed harvest here, in words, or null. */
+export function famineText(p: Province) {
+  return p.famine! > 0 ? `Failed harvest, ${p.famine} more ${turnWord(p.famine!)}` : null;
+}
+
+/** Plague, a failed harvest, the army by kind and the leader if he is there. With explain, each carries its ? (the hover tip cannot take a pointer). */
+export function ProvNotes({ G, me, p, explain }: { G: GameState; me: FactionId | null; p: Province; explain: boolean }) {
+  const C = E.CFG,
+    plague = plagueText(G, me, p),
+    famine = famineText(p);
   const why = (tip: string) => (explain ? <Qm tip={tip} /> : null);
   return (
     <>
-      {p.plague! > 0 ? (
+      {plague ? (
         <p class="hint evhint">
-          Plague, {p.plague} more {turnWord(p.plague!)}
+          {plague}
           {why(
-            `The garrison loses ${Math.round(C.plagueToll * 100)}% a turn, and the plague spreads to neighbouring provinces that hold troops.`,
+            p.plague! > 0
+              ? `The garrison loses ${Math.round(C.plagueToll * 100)}% a turn, and the plague spreads to neighbouring provinces that hold troops.`
+              : 'While troops are here it may spread in. Empty the province to keep it out.',
           )}
         </p>
-      ) : plagueNear ? (
-        <p class="hint evhint">
-          Plague next door
-          {why('While troops are here it may spread in. Empty the province to keep it out.')}
-        </p>
       ) : null}
-      {p.famine! > 0 ? (
+      {famine ? (
         <p class="hint evhint">
-          Failed harvest, {p.famine} more {turnWord(p.famine!)}
+          {famine}
           {why(`Pays ${Math.round(C.harvestCut * 100)}% less, and the garrison loses ${Math.round(C.harvestLoss * 100)}% a turn.`)}
         </p>
       ) : null}
@@ -59,35 +67,6 @@ export function ProvNotes({ G, me, p, explain }: { G: GameState; me: FactionId |
           )}
         </p>
       ) : null}
-    </>
-  );
-}
-
-/** One line of the hover tip. */
-const Row = ({ k, v }: { k: string; v: string | number }) => (
-  <div class="row">
-    <span>{k}</span>
-    <span class="num">{v}</span>
-  </div>
-);
-
-/** The tip under the pointer: everything known about a province. Clicking it opens the orders it allows instead. */
-export function ProvTip({ G, i }: { G: GameState; i: ProvIndex }) {
-  const p = G.provinces[i]!,
-    me = G.player;
-  return (
-    <>
-      <h3>{p.name}</h3>
-      <div class="hint tip-owner">
-        {E.fname(G, p.owner)}
-        {p.owner !== me && p.owner !== R ? <RelChip G={G} me={me} f={p.owner} /> : null}
-      </div>
-      <Row k="Army" v={p.men + (p.men ? ` · quality ${p.q.toFixed(1)}` : '')} />
-      <Row k="Defence" v={Math.round(E.defenceOf(p, G))} />
-      <Row k="Development" v={`${p.level} of ${E.CFG.levelMax}`} />
-      <Row k="Wealth" v={p.wealth} />
-      <Row k="Income" v={`${E.provIncome(p).toFixed(1)} gold`} />
-      <ProvNotes G={G} me={me} p={p} explain={false} />
     </>
   );
 }

@@ -8,7 +8,7 @@ import { SFX } from '../sound.ts';
 import { QT } from '../tips.ts';
 import { Arrows, MapView } from './MapView.tsx';
 import { moveAll } from './orders.ts';
-import { ProvTip } from './ProvInfo.tsx';
+import { hideTip, moveTip, staleTip } from './tip.ts';
 
 /** A province's shape on the map. */
 export const provEl = (i: ProvIndex) => $('map').querySelector(`.prov[data-i="${i}"]`) as SVGPathElement;
@@ -34,7 +34,7 @@ export function flash(i: ProvIndex) {
 export function renderMap() {
   const G = S.G;
   render(h(MapView, { G }), $('map'));
-  TIP.at = null; // the tip is drawn afresh at the next movement, with the game as it now stands
+  staleTip();
   // Flash provinces that changed hands since the last draw.
   for (; S.logSeen < G.log.length; S.logSeen++) {
     const l = G.log[S.logSeen]!;
@@ -54,34 +54,11 @@ export function provFromEvent(e: Event) {
   return t ? +t.getAttribute('data-i')! : null;
 }
 
-/** The province the hover tip shows, and the tip's size, measured when its contents change. */
-const TIP: { at: ProvIndex | null; w: number; h: number } = { at: null, w: 0, h: 0 };
-export function hideTip() {
-  $('tip').hidden = true;
-  TIP.at = null;
-}
-// The tip's contents are drawn only when the pointer reaches another province; between, it only moves,
-// by a transform, so the map under it is not repainted on every movement of the mouse.
 export function onMapHover(e: PointerEvent) {
-  const i = provFromEvent(e),
-    tip = $('tip');
+  const i = provFromEvent(e);
   if (i == null || S.replay) {
-    if (!tip.hidden) hideTip();
-    return;
-  }
-  if (i !== TIP.at || tip.hidden) {
-    render(h(ProvTip, { G: S.G, i }), tip);
-    tip.hidden = false;
-    TIP.at = i;
-    TIP.w = tip.offsetWidth;
-    TIP.h = tip.offsetHeight;
-  }
-  const box = $('mapcard').getBoundingClientRect();
-  let x = e.clientX - box.left + 14,
-    y = e.clientY - box.top + 14;
-  if (x + TIP.w > box.width - 4) x -= TIP.w + 28;
-  if (y + TIP.h > box.height - 4) y -= TIP.h + 28;
-  tip.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`;
+    if (!$('tip').hidden) hideTip();
+  } else moveTip(e, i);
 }
 /** Whether the player can give orders now: a court of their own, alive, in a game not yet over. */
 function canOrder(G: typeof S.G) {
