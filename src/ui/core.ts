@@ -102,7 +102,6 @@ export interface UiState {
   /** The held card the player is about to discard. */
   discardI?: number | null;
   retreatTo?: ProvIndex | null;
-  watchHint?: boolean;
   /** Provinces held before the turn, to say what was won or lost. */
   before?: number;
   /** The turn the playback starts from. */
@@ -112,7 +111,7 @@ export interface UiState {
 
 export const S: UiState = {
   G: null as unknown as GameState, // set by newGame() or a save before anything is drawn
-  running: true,
+  running: false,
   timer: null,
   tab: 'standings',
   sel: null,

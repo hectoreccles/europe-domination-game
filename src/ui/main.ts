@@ -24,7 +24,7 @@ import { openRules } from './rules.ts';
 import { resumeAuto, saveOnLeave } from './saves.ts';
 import { SFX } from './sound.ts';
 import { initTips } from './tips.ts';
-import { endTurn, foldMenuOnPhone, newGame, setMenu, start, stop, tick } from './turn.ts';
+import { endTurn, foldMenuOnPhone, newGame, openBoard, setMenu, start, stop, tick } from './turn.ts';
 
 /** The element an event happened on. */
 const at = (e: Event) => e.target as Element;
@@ -220,12 +220,16 @@ export function init() {
   window.addEventListener('resize', function () {
     if (S.G && $('chart')) renderChart();
   });
+  // Faction colours are shaded for the theme (format.ts shade), so a change of system theme redraws them.
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () {
+    if (S.G) renderAll();
+  });
   // Orders given this turn are kept when the window is hidden or closed.
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'hidden') saveOnLeave();
   });
   window.addEventListener('pagehide', saveOnLeave);
-  if (!resumeAuto()) newGame();
+  if (!resumeAuto()) openBoard();
 }
 
 init();

@@ -6,7 +6,7 @@ import EGEO from '../../data/geometry.ts';
 import type { FactionId, GameState, ProvIndex } from '../../engine/types.ts';
 import { offerLand } from '../cards.ts';
 import { D, E, R, type ReplayView, S } from '../core.ts';
-import { color, farRoad, lum } from '../format.ts';
+import { color, farRoad, lum, shade } from '../format.ts';
 import { MARKS, MH, MW } from './view.ts';
 
 const pos = EGEO.pos as [number, number][];
@@ -255,7 +255,7 @@ export function Arrows({ G }: { G: GameState }) {
             width={w}
             height="18"
             rx="9"
-            stroke={o.color || (atk ? '#b23a2e' : '#2f6db5')}
+            stroke={(o.color && shade(o.color)) || (atk ? '#b23a2e' : '#2f6db5')}
             style={o.color ? 'stroke-width:3px' : undefined}
           />
           <text x={lx.toFixed(1)} y={ly.toFixed(1)}>
@@ -275,30 +275,6 @@ export function Arrows({ G }: { G: GameState }) {
       ) : null}
       {lines.bold}
       {labels.bold}
-    </>
-  );
-}
-
-/** One line of the hover tip. */
-const Row = ({ k, v }: { k: string; v: string | number }) => (
-  <div class="row">
-    <span>{k}</span>
-    <span class="num">{v}</span>
-  </div>
-);
-
-/** The tip under the pointer: a province's owner, army, defence and money. */
-export function ProvTip({ G, i }: { G: GameState; i: ProvIndex }) {
-  const p = G.provinces[i]!;
-  return (
-    <>
-      <h3>{p.name}</h3>
-      <div class="hint">{E.fname(G, p.owner)}</div>
-      <Row k="Army" v={p.men + (p.men ? ` · quality ${p.q.toFixed(1)}` : '')} />
-      <Row k="Defence" v={Math.round(E.defenceOf(p, G))} />
-      <Row k="Development" v={`${p.level} of ${E.CFG.levelMax}`} />
-      <Row k="Wealth" v={p.wealth} />
-      <Row k="Income" v={`${E.provIncome(p).toFixed(1)} gold`} />
     </>
   );
 }

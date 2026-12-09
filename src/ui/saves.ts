@@ -4,7 +4,6 @@ import type { GameState } from '../engine/types.ts';
 import { $, E, S } from './core.ts';
 import { COURTS_NAME } from './courts.ts';
 import { year } from './format.ts';
-import { renderAll } from './frame.ts';
 import { resetUi, stop } from './turn.ts';
 
 export const SAVE_INDEX = 'edf-saves',
@@ -98,10 +97,7 @@ export function resumeAuto() {
   } catch (_e) {
     return false;
   }
-  if (!loadSave('auto')) return false;
-  S.msg = 'Your game picked up where you left it, turn ' + S.G.turn + '.';
-  renderAll();
-  return true;
+  return loadSave('auto');
 }
 export function saveOnLeave() {
   if (live(S.G)) writeSave('auto', gameLabel(S.G));

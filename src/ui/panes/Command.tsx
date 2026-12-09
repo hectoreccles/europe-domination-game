@@ -407,7 +407,7 @@ export function Command() {
         {orders ? (
           <OrderLines G={G} me={me} />
         ) : (
-          <p class="hint cmd-none">None yet. Pick one of your provinces, pick its army, then pick where it should go.</p>
+          <p class="hint cmd-none">None yet.</p>
         )}
       </section>
       <VictoryMeter G={G} me={me} />

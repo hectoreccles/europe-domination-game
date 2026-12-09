@@ -12,23 +12,12 @@ import { RelChip } from '../panes/Standings.tsx';
 import { armyText, beats, leaderOf } from '../recruit.ts';
 import { conquestRule, settlingText } from '../rules.ts';
 import { saveIndex } from '../saves.ts';
+import { QT } from '../tips.ts';
 import { cameFrom, clampMove, MOVE_BLURB, MOVE_MODES, MOVE_NAME, stayText } from './orders.ts';
+import { Crown, ProvNotes } from './ProvInfo.tsx';
 
-const Crown = () => (
-  <span class="crown" aria-hidden="true">
-    ♛
-  </span>
-);
-const turnWord = (n: number) => (n === 1 ? 'turn' : 'turns');
-
-/** The facts about a province: army, defence, development, events, and the leader if he is there. */
+/** The facts about a province, for a screen without a pointer to hover the map with (the hover tip has them otherwise). */
 function ProvinceStats({ G, me, p }: { G: GameState; me: FactionId | null; p: Province }) {
-  const C = E.CFG;
-  const plagueNear =
-    p.owner === me &&
-    p.men > 0 &&
-    p.adj.some((j) => G.provinces[j]!.plague! > 0) &&
-    E.eventStatus(G).active.some((a) => a.type === 'plague' && G.turn < a.start + C.plagueSpread && p.plagueId !== a.id);
   return (
     <>
       <div class="kv pstats">
@@ -41,48 +30,14 @@ function ProvinceStats({ G, me, p }: { G: GameState; me: FactionId | null; p: Pr
         <span>{Math.round(E.defenceOf(p, G))}</span>
         <span>Development</span>
         <span>
-          {p.level} of {C.levelMax}
+          {p.level} of {E.CFG.levelMax}
         </span>
         <span>Wealth</span>
         <span>{p.wealth}</span>
         <span>Income</span>
         <span>{E.provIncome(p).toFixed(1)}</span>
       </div>
-      {p.plague! > 0 ? (
-        <p class="hint evhint">
-          Plague, {p.plague} more {turnWord(p.plague!)}
-          <Qm
-            tip={`The garrison loses ${Math.round(C.plagueToll * 100)}% a turn, and the plague spreads to neighbouring provinces that hold troops.`}
-          />
-        </p>
-      ) : plagueNear ? (
-        <p class="hint evhint">
-          Plague next door
-          <Qm tip="While troops are here it may spread in. Empty the province to keep it out." />
-        </p>
-      ) : null}
-      {p.famine! > 0 ? (
-        <p class="hint evhint">
-          Failed harvest, {p.famine} more {turnWord(p.famine!)}
-          <Qm tip={`Pays ${Math.round(C.harvestCut * 100)}% less, and the garrison loses ${Math.round(C.harvestLoss * 100)}% a turn.`} />
-        </p>
-      ) : null}
-      {p.men ? <p class="kindline">{armyText(G, p.owner, p.u)}</p> : null}
-      {p.u.lead ? (
-        <p class="leadline">
-          <Crown />{' '}
-          {p.owner === me ? (
-            <>
-              Your leader, <b>{leaderOf(G, me)}</b>, is here.
-            </>
-          ) : (
-            <>
-              <b>{leaderOf(G, p.owner)}</b> is here
-              <Qm tip={`He leads ${E.fname(G, p.owner)}. Beat this army and he may fall, and with him their realm.`} />
-            </>
-          )}
-        </p>
-      ) : null}
+      <ProvNotes G={G} me={me} p={p} explain />
     </>
   );
 }
@@ -190,34 +145,19 @@ function ForeignProvince({ G, me, p }: { G: GameState; me: FactionId; p: Provinc
   );
 }
 
-function ProvinceCard({ G, me, F, canAct }: { G: GameState; me: FactionId | null; F: Faction | null; canAct: boolean }) {
+function ProvinceCard({ G, me, canAct }: { G: GameState; me: FactionId | null; canAct: boolean }) {
   const p = G.provinces[S.sel!]!;
-  // The facts about the province come after the orders, so the buttons are on screen without scrolling on a phone.
-  const stats = <ProvinceStats G={G} me={me} p={p} />;
-  let body: ComponentChildren = null;
-  if (!me)
-    body = (
-      <p class="hint">
-        To give orders, open <b>Menu</b>, choose a faction under <b>Play as</b> and press <b>New game</b>.
-      </p>
-    );
-  else if (canAct) body = p.owner === me ? <OwnProvince G={G} me={me} F={F!} p={p} /> : <ForeignProvince G={G} me={me} p={p} />;
+  const F = me ? G.factions[me]! : null;
   return (
     <>
       <div class="eyebrow">{p.name}</div>
-      <div class="fname" style={{ marginBottom: '6px' }}>
+      <div class="fname card-owner">
         <Sw f={p.owner} />
         {E.fname(G, p.owner)}
-        {p.owner !== me && p.owner !== R ? (
-          <>
-            {' '}
-            <RelChip G={G} me={me} f={p.owner} />
-          </>
-        ) : null}
+        {p.owner !== me && p.owner !== R ? <RelChip G={G} me={me} f={p.owner} /> : null}
       </div>
-      {me && canAct ? body : null}
-      {stats}
-      {me ? null : body}
+      {me && canAct ? p.owner === me ? <OwnProvince G={G} me={me} F={F!} p={p} /> : <ForeignProvince G={G} me={me} p={p} /> : null}
+      {QT.touch ? <ProvinceStats G={G} me={me} p={p} /> : null}
     </>
   );
 }
@@ -866,7 +806,7 @@ function SurrenderCard({ F }: { F: Faction }) {
   );
 }
 
-export type CardKind = 'picker' | 'battle' | 'saves' | 'surrender' | 'move' | 'pick' | 'province' | 'report' | 'watch' | null;
+export type CardKind = 'picker' | 'battle' | 'saves' | 'surrender' | 'move' | 'pick' | 'province' | 'report' | null;
 
 /** Which card the map shows now, if any. */
 export function cardKind(G: GameState): CardKind {
@@ -881,7 +821,6 @@ export function cardKind(G: GameState): CardKind {
   if (canAct && S.moveFrom != null) return 'pick';
   if (S.sel != null) return 'province';
   if (S.report) return 'report';
-  if (!me && S.watchHint) return 'watch';
   return null;
 }
 
@@ -898,15 +837,8 @@ export function OrdersCard({ kind, showMsg }: { kind: CardKind; showMsg: boolean
   else if (kind === 'surrender') card = <SurrenderCard F={F!} />;
   else if (kind === 'move') card = <MoveCard G={G} me={me!} />;
   else if (kind === 'pick') card = <PickTarget G={G} />;
-  else if (kind === 'province') card = <ProvinceCard G={G} me={me} F={F} canAct={canAct} />;
+  else if (kind === 'province') card = <ProvinceCard G={G} me={me} canAct={canAct} />;
   else if (kind === 'report') card = <ReportCard G={G} me={me} />;
-  else if (kind === 'watch')
-    card = (
-      <p class="hint" style={{ margin: '0' }}>
-        You are watching the computer play. To give orders, open <b>Menu</b>, choose a faction under <b>Play as</b> and press{' '}
-        <b>New game</b>.
-      </p>
-    );
   return (
     <>
       {G.offer && me ? null : (

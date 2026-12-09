@@ -111,7 +111,7 @@ export function Cards() {
           .map((f) => {
             const on = atWork(G, f);
             return (
-              <>
+              <div class="courtrow">
                 <span class="fname">
                   <Sw f={f} />
                   {E.fname(G, f)}
@@ -130,7 +130,7 @@ export function Cards() {
                     <span class="hint">none</span>
                   )}
                 </span>
-              </>
+              </div>
             );
           })}
       </div>

@@ -235,7 +235,7 @@ function GivingOrders() {
       <h3>Giving orders</h3>
       <ul>
         <li>
-          Click or tap any province to see it. In one of yours, pick its army, then pick the neighbour it should go to, or a distant
+          Hover over a province to see it; click one to give orders there. In one of yours, pick its army, then pick the neighbour it should go to, or a distant
           province of yours for a march, and choose who goes: <b>All</b>, <b>Half</b>, <b>Strike</b> (the horsemen and men-at-arms), or{' '}
           <b>By kind</b> with − and + for each kind. It opens on All. Max sends every free man of a kind. Provinces the army cannot reach
           are dimmed. Men you do not send stay to defend the province and can be given another order.

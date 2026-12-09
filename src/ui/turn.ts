@@ -69,7 +69,6 @@ export function resetUi(who: FactionId | '') {
   S.msg = '';
   S.report = null;
   S.dialog = null;
-  S.watchHint = false;
   S.logSeen = S.G.log.length;
   S.chron = 'major';
   $('watchControls').hidden = !!who;
@@ -101,6 +100,14 @@ export function resetUi(who: FactionId | '') {
   startOfTurn(S.G);
   if (who) ponder(S.G);
   renderAll();
+}
+/** The page as it opens with no game to pick up: the board at the start, nothing moving, the menu open to choose a court. */
+export function openBoard() {
+  stop();
+  const sel = $('who') as HTMLSelectElement;
+  if (!sel.value && sel.options.length > 1) sel.selectedIndex = 1; // the easiest court, so New game starts a game to play
+  S.G = E.newGame(D, { player: null, manual: false, cards: true, cardsAll: true });
+  resetUi('');
 }
 export function newGame() {
   stop();

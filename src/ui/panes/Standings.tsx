@@ -2,6 +2,7 @@
 import type { FactionId, GameState } from '../../engine/types.ts';
 import { Qm } from '../components/common.tsx';
 import { E, S } from '../core.ts';
+import { shade } from '../format.ts';
 
 /** War, Ally or Truce: how the player stands with f. */
 export function RelChip({ G, me, f }: { G: GameState; me: FactionId | null; f: FactionId }) {
@@ -52,7 +53,7 @@ export function Standings() {
               <tr class={(F.alive ? '' : 'dead') + (f === me ? ' me' : '')} data-f={f}>
                 <td>
                   <div class="fname stand-name">
-                    <span class="sw" style={{ background: F.color }} />
+                    <span class="sw" style={{ background: shade(F.color) }} />
                     <span class="stand-who">
                       {F.name}
                       {f === me ? ' (you)' : ''}
@@ -60,7 +61,7 @@ export function Standings() {
                     {F.alive && me && f !== me ? <RelChip G={G} me={me} f={f} /> : null}
                     <span class="relline stand-note">{note}</span>
                   </div>
-                  <div class="stand-bar" style={{ width: `${(inc[f]! / scale) * 100}%`, background: F.color }} />
+                  <div class="stand-bar" style={{ width: `${(inc[f]! / scale) * 100}%`, background: shade(F.color) }} />
                 </td>
                 <td>{Math.round(inc[f]!)}</td>
                 <td>{E.size(G, f)}</td>

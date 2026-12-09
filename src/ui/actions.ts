@@ -247,7 +247,6 @@ export function onPane(e: Event) {
   } else if (act === 'close') {
     S.sel = null;
     S.moveFrom = S.moveTo = null;
-    S.watchHint = false;
     S.report = null;
     S.dialog = null;
   } else if (act === 'save') {

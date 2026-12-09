@@ -1043,16 +1043,24 @@ table.send input {
   margin-top: 8px;
 }
 .courtcards {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 6px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+/* One court: its name, then its badges beside it, or on a line of their own when they don't fit. */
+.courtrow {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
+  gap: 4px 10px;
 }
 .courtcards .mini {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
   justify-content: flex-end;
+  margin-left: auto;
 }
 .plaguering {
   fill: #4d6b1f;
@@ -1270,6 +1278,9 @@ table.kinds tr.leadrow td:first-child {
 }
 .tip {
   position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform;
   pointer-events: none;
   background: var(--panel);
   border: 1px solid var(--line);
@@ -1283,6 +1294,22 @@ table.kinds tr.leadrow td:first-child {
 .tip h3 {
   font-size: 17px;
   margin-bottom: 2px;
+}
+.tip-owner {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+.tip .kindline,
+.tip .leadline,
+.tip .evhint {
+  max-width: 240px;
+  margin: 4px 0 0;
+  font-size: 12.5px;
+}
+.card-owner {
+  margin-bottom: 6px;
 }
 .tip .row {
   display: flex;

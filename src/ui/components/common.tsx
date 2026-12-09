@@ -2,10 +2,10 @@
 import type { ComponentChildren } from 'preact';
 import type { FactionId, GameState } from '../../engine/types.ts';
 import { E, R, S } from '../core.ts';
-import { dots } from '../format.ts';
+import { dots, shade } from '../format.ts';
 
 const REBEL_SWATCH = '#8d8676';
-const swatch = (f: FactionId) => (f === R ? REBEL_SWATCH : S.G.factions[f]!.color);
+const swatch = (f: FactionId) => (f === R ? REBEL_SWATCH : shade(S.G.factions[f]!.color));
 
 /** A faction's colour as an inline square. */
 export function Sw({ f }: { f: FactionId }) {

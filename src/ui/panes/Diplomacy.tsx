@@ -2,7 +2,7 @@
 import type { FactionId, GameState } from '../../engine/types.ts';
 import { Painted, Sw } from '../components/common.tsx';
 import { E, S } from '../core.ts';
-import { alliesWarn } from '../format.ts';
+import { alliesWarn, shade } from '../format.ts';
 import { RelChip } from './Standings.tsx';
 
 const names = (G: GameState, list: FactionId[]) => list.map((f) => G.factions[f]!.name).join(', ');
@@ -125,7 +125,7 @@ function CourtRow({ G, me, f }: { G: GameState; me: FactionId; f: FactionId }) {
   return (
     <div class="dip-row">
       <div class="fname dip-name">
-        <span class="sw" style={{ background: G.factions[f]!.color }} />
+        <span class="sw" style={{ background: shade(G.factions[f]!.color) }} />
         <span class="dip-who">{name}</span>
         <RelChip G={G} me={me} f={f} />
       </div>
