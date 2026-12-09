@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { FactionId, FactionRow, GameState } from '../../engine/types.ts';
 import { D, E, S } from '../core.ts';
-import { shade, year } from '../format.ts';
+import { ago, shade, year } from '../format.ts';
 import { renderAll } from '../frame.ts';
 import { hoverCourt } from '../map/map.ts';
 import { openPast, pastGames } from '../past.ts';
@@ -238,7 +238,12 @@ export function StartPanel() {
         <div class="start-continue">
           <div>
             <div class="eyebrow">Game in progress</div>
-            <b>{cont}</b>
+            <b>{cont.label}</b>
+            {cont.at ? (
+              <div class="start-continue-when" title={new Date(cont.at).toLocaleString()}>
+                Last played {ago(cont.at)}
+              </div>
+            ) : null}
           </div>
           <button type="button" class="primary" onClick={resume} aria-keyshortcuts="C">
             Continue

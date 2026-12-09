@@ -87,12 +87,15 @@ export function loadSave(id: string) {
 export function live(G: GameState | null) {
   return !!(G && G.player && !G.winner && !G.surrendered && G.factions[G.player]!.alive);
 }
-/** The autosave's label when it is a game of yours still in play, for the start screen's Continue; else null. */
-export function autoLabel() {
+/** The autosave when it is a game of yours still in play, for the start screen's Continue: its label and when it was
+ *  last saved (null if unknown); else null. */
+export function autoLabel(): { label: string; at: number | null } | null {
   try {
     const str = localStorage.getItem(SAVE_KEY + 'auto');
     const G = str ? E.deserialize(str) : null;
-    return G && live(G) ? gameLabel(G) : null;
+    if (!G || !live(G)) return null;
+    const entry = (saveIndex() || []).find((x) => x.id === 'auto');
+    return { label: gameLabel(G), at: entry ? entry.at : null };
   } catch (_e) {
     return null;
   }

@@ -24,6 +24,16 @@ export function color(f: FactionId) {
 export function year(t: number) {
   return 1087 + t * 2;
 }
+/** How long ago a time (ms since the epoch) was, in words: just now, 5 minutes ago, yesterday, 3 days ago, or a date. */
+export function ago(at: number, now = Date.now()) {
+  const s = Math.max(0, (now - at) / 1000),
+    rtf = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
+  if (s < 60) return 'just now';
+  if (s < 3600) return rtf.format(-Math.floor(s / 60), 'minute');
+  if (s < 86400) return rtf.format(-Math.floor(s / 3600), 'hour');
+  if (s < 7 * 86400) return rtf.format(-Math.floor(s / 86400), 'day');
+  return new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+}
 export function pct(p: number) {
   return `${Math.round(p * 100)}%`;
 }

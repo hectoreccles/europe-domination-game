@@ -457,6 +457,11 @@
 .start-continue .eyebrow {
   margin: 0 0 2px;
 }
+.start-continue-when {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--muted);
+}
 .start-continue .primary {
   flex: none;
   padding: 8px 18px;
