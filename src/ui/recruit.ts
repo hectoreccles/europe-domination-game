@@ -3,6 +3,7 @@ import { h, render } from 'preact';
 import type { Army, Faction, FactionId, GameState, Kind, ProvIndex } from '../engine/types.ts';
 import { $, E, S } from './core.ts';
 import { RecruitBody } from './dialogs/Recruit.tsx';
+import { goldText } from './format.ts';
 import { renderAll } from './frame.ts';
 import { moveStep, refreshMove } from './map/orders.ts';
 import { SFX } from './sound.ts';
@@ -115,7 +116,7 @@ export function leaderOf(G: GameState, f: FactionId) {
   return F && F.leader ? F.leader : 'Your leader';
 }
 export function signed(x: number) {
-  return (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(1);
+  return (x >= 0 ? '+' : '−') + goldText(Math.abs(x));
 }
 // A redraw keeps the same button elements, so a held − or + keeps counting.
 export function refreshRecruit() {

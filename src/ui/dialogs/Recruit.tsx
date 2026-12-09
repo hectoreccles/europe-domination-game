@@ -1,5 +1,7 @@
 // The Raise troops dialog: pick a ready-made mix and a number of men, or set each kind yourself.
+
 import type { FactionId, GameState, Kind } from '../../engine/types.ts';
+import { TroopGlyph } from '../components/TroopGlyph.tsx';
 import { E, S } from '../core.ts';
 import { menText } from '../format.ts';
 import { armyText, beats, MIX_BLURB, MIX_NAME, mixSplit, REC_MODES, signed } from '../recruit.ts';
@@ -117,7 +119,9 @@ function RecruitMain({ G, me }: { G: GameState; me: FactionId }) {
           return (
             <li id={`rr-${k}`} class={R.u[k] ? 'on' : ''} title={`${U.blurb} ${beats(k)}`}>
               <div class="rk">
-                <b>{U.name}</b>
+                <b>
+                  <TroopGlyph k={k} /> {U.name}
+                </b>
                 <BoostTag G={G} f={me} k={k} />
                 <small>
                   {E.unitCost(F, k)} gold{p.u[k] ? ` · ${p.u[k]} here` : ''}

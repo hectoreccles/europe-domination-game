@@ -935,6 +935,10 @@ table.send input {
   color: var(--muted);
   margin: 1px 0 0 19px;
 }
+.foefrom .troops {
+  margin: 0 0 1px;
+  color: var(--ink);
+}
 .choices {
   display: grid;
   gap: 6px;
@@ -1368,36 +1372,130 @@ table.kinds tr.leadrow td:first-child {
   padding: 8px 10px;
   font-size: 13px;
   box-shadow: var(--shadow-lift);
-  min-width: 170px;
+  min-width: 220px;
+  max-width: 300px;
   z-index: 5;
-}
-.tip h3 {
-  font-size: 17px;
-  margin-bottom: 2px;
-}
-.tip-owner {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 4px;
 }
 .tip .kindline,
 .tip .leadline,
 .tip .evhint {
-  max-width: 240px;
-  margin: 4px 0 0;
+  max-width: 260px;
+  margin: 5px 0 0;
   font-size: 12.5px;
 }
 .card-owner {
   margin-bottom: 6px;
 }
-.tip .row {
+
+/* A province at a glance (ProvSummary): the hover tip, and the province card on a touch screen. */
+.ps-head {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 5px;
+  margin-bottom: 6px;
+}
+.ps-head h3 {
+  font-family: var(--display);
+  font-size: 18px;
+  line-height: 1.15;
+  margin: 0;
+}
+/* Who holds it reads as a heading's byline, not as one more figure: a small shield, italic small capitals. */
+.ps-owner {
   display: flex;
-  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  font-size: 12px;
+  font-style: italic;
+  font-variant: small-caps;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+.ps-shield {
+  flex: none;
+  width: 10px;
+  height: 12px;
+  border-radius: 1px 1px 5px 5px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.3);
+}
+.ps-owner .chip {
+  margin-left: auto;
+  font-style: normal;
+  font-variant: normal;
+  letter-spacing: 0;
+}
+.ps-bands {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 12px;
 }
-.tip .row span:first-child {
+.ps-bands section + section {
+  border-left: 1px solid var(--line);
+  padding-left: 12px;
+}
+.ps-bands h4 {
+  font-family: var(--display);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.1em;
   color: var(--muted);
+  margin: 0;
+}
+.ps-big {
+  font-size: 12.5px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.ps-big b {
+  font-size: 19px;
+  font-weight: 600;
+  color: var(--ink);
+  margin-right: 2px;
+}
+.ps-sub {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.ps-look {
+  margin: 5px 0 0;
+  font-size: 12.5px;
+}
+.ps-look.good b {
+  color: var(--ally);
+}
+.ps-look.bad b {
+  color: var(--war);
+}
+
+/* An army as troop marks and counts. */
+.troops {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  margin-top: 6px;
+  font-size: 12.5px;
+}
+.troop {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+}
+.glyph {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  vertical-align: -2px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.glyph .fill {
+  fill: currentColor;
+  stroke: none;
 }
 .banner {
   position: absolute;

@@ -41,6 +41,15 @@ export function pct(p: number) {
 export function oddsPct(p: number) {
   return `${Math.max(1, Math.min(99, Math.round(p * 100)))}%`;
 }
+/** A unit quality as the player reads it: a whole level. The exact average (merged troops) stays in the odds. */
+export function qualText(q: number) {
+  return String(Math.round(q));
+}
+/** Gold to one decimal, without a needless ".0": 3, 4.5, 1.7. */
+export function goldText(x: number) {
+  const r = Math.round(x * 10) / 10;
+  return Number.isInteger(r) ? String(r) : r.toFixed(1);
+}
 export function menText(n: number) {
   return n + (n === 1 ? ' man' : ' men');
 }

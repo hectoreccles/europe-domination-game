@@ -1,7 +1,7 @@
 // The Provinces tab: the player's provinces by income, with their upgrades.
 import { Painted, Qm } from '../components/common.tsx';
 import { E, S } from '../core.ts';
-import { payback } from '../format.ts';
+import { goldText, payback } from '../format.ts';
 import { settlingText } from '../rules.ts';
 
 export function Provinces() {
@@ -57,7 +57,7 @@ export function Provinces() {
                     ))}
                   </span>
                 </td>
-                <td>{E.provIncome(p).toFixed(1)}</td>
+                <td>{goldText(E.provIncome(p))}</td>
                 <td>
                   {p.level >= E.CFG.levelMax ? (
                     <span class="hint">Max</span>
@@ -66,7 +66,7 @@ export function Provinces() {
                       data-act="dev"
                       data-i={p.i}
                       disabled={F.gold < cost}
-                      title={`+${gain.toFixed(1)} income per turn${taxed ? ' after tax' : ''}${payback(cost, gain)}`}
+                      title={`+${goldText(gain)} income per turn${taxed ? ' after tax' : ''}${payback(cost, gain)}`}
                     >
                       Upgrade · {cost}g
                     </button>

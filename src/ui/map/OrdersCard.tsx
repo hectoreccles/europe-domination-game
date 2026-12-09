@@ -5,8 +5,9 @@ import type { Army, Faction, FactionId, GameState, Kind, Province } from '../../
 import { RARITY_NAME } from '../cards.ts';
 import { CardBadge, CardLine, SortTag } from '../components/Cards.tsx';
 import { FChip, Painted, Qm, Sw, Tipq } from '../components/common.tsx';
+import { TroopGlyph, TroopRow } from '../components/TroopGlyph.tsx';
 import { E, R, S } from '../core.ts';
-import { alliesWarn, farRoad, marchNote, menText, nameList, oddsPct, paybackTip, pct, turnsText } from '../format.ts';
+import { alliesWarn, farRoad, goldText, marchNote, menText, nameList, oddsPct, paybackTip, pct, qualText, turnsText } from '../format.ts';
 import { OrdersSummary } from '../panes/Command.tsx';
 import { RelChip } from '../panes/Standings.tsx';
 import { armyText, beats, leaderOf } from '../recruit.ts';
@@ -14,33 +15,7 @@ import { conquestRule, settlingText } from '../rules.ts';
 import { saveIndex } from '../saves.ts';
 import { QT } from '../tips.ts';
 import { cameFrom, clampMove, MOVE_BLURB, MOVE_MODES, MOVE_NAME, stayText } from './orders.ts';
-import { Crown, ProvNotes } from './ProvInfo.tsx';
-
-/** The facts about a province, for a screen without a pointer to hover the map with (the hover tip has them otherwise). */
-function ProvinceStats({ G, me, p }: { G: GameState; me: FactionId | null; p: Province }) {
-  return (
-    <>
-      <div class="kv pstats">
-        <span>Army</span>
-        <span>
-          {p.men}
-          {p.men ? ` · quality ${p.q.toFixed(1)}` : ''}
-        </span>
-        <span>Defence</span>
-        <span>{Math.round(E.defenceOf(p, G))}</span>
-        <span>Development</span>
-        <span>
-          {p.level} of {E.CFG.levelMax}
-        </span>
-        <span>Wealth</span>
-        <span>{p.wealth}</span>
-        <span>Income</span>
-        <span>{E.provIncome(p).toFixed(1)}</span>
-      </div>
-      <ProvNotes G={G} me={me} p={p} explain />
-    </>
-  );
-}
+import { Crown, ProvSummary } from './ProvInfo.tsx';
 
 /** One of your provinces: its army, orders out and in, and what you can build or raise there. */
 function OwnProvince({ G, me, F, p }: { G: GameState; me: FactionId; F: Faction; p: Province }) {
@@ -104,7 +79,7 @@ function OwnProvince({ G, me, F, p }: { G: GameState; me: FactionId; F: Faction;
       {p.level < C.levelMax ? (
         <div class="action" title={paybackTip(cost, gain)}>
           <button data-act="improve" disabled={F.gold < cost} title={paybackTip(cost, gain)}>
-            Develop to level {p.level + 1} · {cost}g · +{gain.toFixed(1)} income
+            Develop to level {p.level + 1} · {cost}g · +{goldText(gain)} income
           </button>
         </div>
       ) : null}
@@ -157,7 +132,7 @@ function ProvinceCard({ G, me, canAct }: { G: GameState; me: FactionId | null; c
         {p.owner !== me && p.owner !== R ? <RelChip G={G} me={me} f={p.owner} /> : null}
       </div>
       {me && canAct ? p.owner === me ? <OwnProvince G={G} me={me} F={F!} p={p} /> : <ForeignProvince G={G} me={me} p={p} /> : null}
-      {QT.touch ? <ProvinceStats G={G} me={me} p={p} /> : null}
+      {QT.touch ? <ProvSummary G={G} me={me} p={p} head={false} explain /> : null}
     </>
   );
 }
@@ -168,7 +143,9 @@ const kindLabel = (G: GameState, me: FactionId, k: Kind) =>
       <Crown /> {leaderOf(G, me)}
     </>
   ) : (
-    E.UNITS[k]!.name
+    <>
+      <TroopGlyph k={k} /> {E.UNITS[k]!.name}
+    </>
   );
 
 /** The summary, the odds of an attack and the order button. */
@@ -593,10 +570,12 @@ function BattleCard({ G, me }: { G: GameState; me: FactionId }) {
           Your garrison
         </span>
         <span class="num">
-          {t.men} men · quality {t.q.toFixed(1)}
+          {t.men} men · quality {qualText(t.q)}
         </span>
       </div>
-      <div class="foefrom">{armyText(G, me, t.u)}</div>
+      <div class="foefrom">
+        <TroopRow u={t.u} lead={leaderOf(G, me)} />
+      </div>
       {B.attackers.map((a) => (
         <>
           <div class="foe">
@@ -605,11 +584,12 @@ function BattleCard({ G, me }: { G: GameState; me: FactionId }) {
               {E.fname(G, a.f)}
             </span>
             <span class="num">
-              {a.men} men · quality {a.q.toFixed(1)}
+              {a.men} men · quality {qualText(a.q)}
             </span>
           </div>
           <div class="foefrom">
-            {armyText(G, a.f, a.u)} from {cameFrom(G, a)}
+            <TroopRow u={a.u} lead={leaderOf(G, a.f)} />
+            From {cameFrom(G, a)}
           </div>
         </>
       ))}
