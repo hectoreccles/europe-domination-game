@@ -283,11 +283,11 @@ export function StartPanel() {
         <details class="start-opts">
           <summary>Options</summary>
           <label>
-            <input type="checkbox" checked={events} onChange={(e) => setEvents((e.target as HTMLInputElement).checked)} /> Random events
+            <input type="checkbox" class="tick" checked={events} onChange={(e) => setEvents((e.target as HTMLInputElement).checked)} /> Random events
             (plague, famine, raiders, schism)
           </label>
           <label>
-            <input type="checkbox" checked={leaders} onChange={(e) => setLeaders((e.target as HTMLInputElement).checked)} /> Named rulers
+            <input type="checkbox" class="tick" checked={leaders} onChange={(e) => setLeaders((e.target as HTMLInputElement).checked)} /> Named rulers
             who can be captured in battle
           </label>
         </details>
