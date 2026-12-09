@@ -42,7 +42,7 @@ export function Cards() {
   const G = S.G,
     me = G.player,
     C = E.CFG;
-  const odds = `Each card offered is ${E.RARITIES.map((r) => `${RARITY_NAME[r]!.toLowerCase()} ${Math.round(C.cardOdds[r]! * 100)}%`).join(', ')}. Hover or tap a badge for what it does.`;
+  const odds = `Each card offered is ${E.RARITIES.map((r) => `${RARITY_NAME[r]!.toLowerCase()} ${Math.round(C.cardOdds[r]! * 100)}%`).join(', ')}.`;
   const mine = me && G.factions[me]!.alive ? me : null;
   let hand = null;
   if (mine) {
@@ -96,14 +96,7 @@ export function Cards() {
     <>
       {hand}
       <div class="eyebrow" style={me ? undefined : { marginTop: '4px' }}>
-        {me ? (
-          'Other courts’ cards at work'
-        ) : (
-          <>
-            Cards at work
-            <Qm tip={odds} />
-          </>
-        )}
+        {me ? 'Other courts’ cards at work' : 'Cards at work'}
       </div>
       <div class="courtcards">
         {G.order

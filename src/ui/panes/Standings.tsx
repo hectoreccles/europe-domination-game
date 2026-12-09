@@ -91,7 +91,6 @@ export function Standings() {
       ) : null}
       <div class="stand-chart-head">
         <span class="eyebrow">Provinces held</span>
-        <Qm tip="Hover or tap the chart to read any turn. Hover a court in the table to trace its line. The reading shows how close the top earner is to dominating Europe." />
       </div>
       <div class="stand-chart-box">
         <svg id="chart" class="stand-chart" preserveAspectRatio="none" />

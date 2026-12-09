@@ -7,7 +7,7 @@ import { CardBadge, CardLine, SortTag } from '../components/Cards.tsx';
 import { FChip, Painted, Qm, Sw, Tipq } from '../components/common.tsx';
 import { TroopGlyph, TroopRow } from '../components/TroopGlyph.tsx';
 import { E, R, S } from '../core.ts';
-import { alliesWarn, farRoad, goldText, marchNote, menText, nameList, oddsPct, paybackTip, pct, qualText, turnsText } from '../format.ts';
+import { alliesWarn, farRoad, goldText, marchNote, menText, nameList, oddsPct, paybackTip, qualText, turnsText } from '../format.ts';
 import { OrdersSummary } from '../panes/Command.tsx';
 import { RelChip } from '../panes/Standings.tsx';
 import { armyText, beats, leaderOf } from '../recruit.ts';
@@ -30,12 +30,7 @@ function OwnProvince({ G, me, F, p }: { G: GameState; me: FactionId; F: Faction;
     gain = p.wealth * 0.5 * E.marginalKeep(G, me);
   return (
     <>
-      {(p.unrest || 0) > 0 ? (
-        <p class="hint">
-          Pays {Math.round(E.settled(p) * 100)}% while it settles
-          <Qm tip={settlingText(p)} />
-        </p>
-      ) : null}
+      {(p.unrest || 0) > 0 ? <p class="hint">{settlingText(p)}</p> : null}
       {evw &&
       evw.type === 'unrest' &&
       ((evw.lose && (evw.lose[me] || []).indexOf(p.i) >= 0) || (evw.targets && evw.targets[me] === p.i)) ? (
@@ -513,9 +508,7 @@ function CardPicker({ G, me }: { G: GameState; me: FactionId }) {
       {head}
       <h2>
         Pick one
-        <Qm
-          tip={`Every battle ${leaderOf(G, me)} wins offers ${C.cardOffer} cards. The other courts draw cards too. Turn them all down for ${C.cardSkipGold} gold.`}
-        />
+        <Qm tip={`Every battle ${leaderOf(G, me)} wins offers ${C.cardOffer} cards. The other courts draw cards too.`} />
       </h2>
       <div class="choices">
         {offer.map((c, k) => {
@@ -606,9 +599,6 @@ function BattleCard({ G, me }: { G: GameState; me: FactionId }) {
         <p class="leadline">
           <Crown /> <b>{leaderOf(G, me)} is here.</b> Your realm falls with him: about {oddsPct(r.p * r.p)} if you stand
           {r.can ? ', none if you retreat' : ''}.
-          <Qm
-            tip={`If you stand and lose, he gets away only with your ${oddsPct(1 - r.p)} chance of holding.${r.can ? ' If you retreat he goes with the garrison, safely.' : ''}`}
-          />
         </p>
       ) : null}
       {r.can ? (
@@ -626,9 +616,6 @@ function BattleCard({ G, me }: { G: GameState; me: FactionId }) {
               );
             })}
           </select>
-          <Qm
-            tip={`Retreating abandons ${t.name}. The road costs ${Math.round(E.CFG.retreatToll * 100)}% of what losing would (${pct(r.share)} of the garrison at these odds), less for horsemen.`}
-          />
         </div>
       ) : null}
       <div class="choices">
